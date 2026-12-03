@@ -6,6 +6,7 @@ import { getXlsxLib, normalizeExcelKey, readExcelRows } from '../../utils/excelH
 interface AccountsTabProps {
   currentUser: UserProfile;
   usersList: UserProfile[];
+  isDark?: boolean;
   cardBg: string;
   inputBg: string;
   appendLog: (msg: string) => void;
@@ -15,6 +16,7 @@ interface AccountsTabProps {
 export function AccountsTab({
   currentUser,
   usersList,
+  isDark = true,
   cardBg,
   inputBg,
   appendLog,
@@ -282,7 +284,13 @@ export function AccountsTab({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold">Quản lý Tài khoản Thành viên trong Gia đình</h1>
+          <h1 className={`text-xl font-bold ${isDark ? 'text-slate-100' : 'text-slate-950'}`}>
+            👥 Quản lý Tài khoản Thành viên trong Gia đình
+          </h1>
+          <p className={`text-[13px] font-medium mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+            Cấp tài khoản phụ (Admin / Member / Guest) • Hỗ trợ nhập/xuất hàng loạt qua Excel (cột:
+            HoTen, Email, MatKhau, VaiTro)
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -296,14 +304,22 @@ export function AccountsTab({
           <button
             type="button"
             onClick={() => userExcelInputRef.current?.click()}
-            className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 text-xs font-semibold transition"
+            className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition ${
+              isDark
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                : 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100'
+            }`}
           >
             Nhập Excel
           </button>
           <button
             type="button"
             onClick={handleExportUsersExcel}
-            className="px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/25 text-xs font-semibold transition"
+            className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition ${
+              isDark
+                ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25'
+                : 'bg-sky-50 border-sky-400 text-sky-900 hover:bg-sky-100'
+            }`}
           >
             Xuất Excel
           </button>
@@ -321,7 +337,7 @@ export function AccountsTab({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-cyan-400">
-                    webDanh sách kiểm tra dữ liệu từ file: {excelFileName}
+                    📋 Danh sách kiểm tra dữ liệu từ file: {excelFileName}
                   </h2>
                   <div className="flex flex-wrap items-center gap-3 mt-1 text-xs">
                     <span className="text-slate-400">
@@ -527,16 +543,22 @@ export function AccountsTab({
 
       {/* Bảng danh sách thành viên hiện tại */}
       <div className={`rounded-2xl border overflow-hidden ${cardBg}`}>
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-900/80 text-slate-400 uppercase text-[11px]">
+        <table className="w-full text-left text-[13px]">
+          <thead
+            className={`uppercase text-xs font-bold ${
+              isDark
+                ? 'bg-slate-900/80 text-slate-300'
+                : 'bg-slate-100 text-slate-800 border-b border-slate-300'
+            }`}
+          >
             <tr>
-              <th className="p-3">Tên thành viên</th>
-              <th className="p-3">Email</th>
-              <th className="p-3">Vai trò</th>
-              <th className="p-3 text-right">Thao tác</th>
+              <th className="p-3.5">Tên thành viên</th>
+              <th className="p-3.5">Email</th>
+              <th className="p-3.5">Vai trò</th>
+              <th className="p-3.5 text-right">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/70">
+          <tbody className={isDark ? 'divide-y divide-slate-800/70' : 'divide-y divide-slate-200'}>
             {(usersList.length > 0 ? usersList : [currentUser]).map((u) => {
               const isCurrentSelf =
                 u.email.trim().toLowerCase() === currentUser.email.trim().toLowerCase();
@@ -552,9 +574,17 @@ export function AccountsTab({
                       </span>
                     )}
                   </td>
-                  <td className="p-3 font-mono text-slate-400">{u.email}</td>
-                  <td className="p-3">
-                    <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 font-semibold">
+                  <td className={`p-3.5 font-mono font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                    {u.email}
+                  </td>
+                  <td className="p-3.5">
+                    <span
+                      className={`px-2.5 py-0.5 rounded font-bold text-xs ${
+                        isDark
+                          ? 'bg-cyan-500/15 text-cyan-300'
+                          : 'bg-sky-100 text-sky-900 border border-sky-300'
+                      }`}
+                    >
                       {u.role}
                     </span>
                   </td>

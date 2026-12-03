@@ -39,40 +39,72 @@ export function TopHeader({
     <header
       className={`px-6 py-3 border-b flex flex-wrap items-center justify-between gap-3 ${sidebarBg}`}
     >
-      <div className="px-3 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs text-slate-300">
-        🗄️ : <strong className="text-white">{housesCount}</strong> nhà •{' '}
-        <strong className="text-white">{roomsCount}</strong> phòng •{' '}
-        <strong className="text-white">{devicesCount}</strong> thiết bị
+      <div
+        className={`px-3.5 py-1.5 rounded-xl border text-[13px] font-semibold ${
+          isDark
+            ? 'bg-slate-900/70 border-slate-800 text-slate-300'
+            : 'bg-slate-100 border-slate-300 text-slate-800'
+        }`}
+      >
+        🗄️ : <strong className={isDark ? 'text-white' : 'text-slate-950'}>{housesCount}</strong> nhà •{' '}
+        <strong className={isDark ? 'text-white' : 'text-slate-950'}>{roomsCount}</strong> phòng •{' '}
+        <strong className={isDark ? 'text-white' : 'text-slate-950'}>{devicesCount}</strong> thiết bị
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {/* <span
-          className={`px-3 py-1 rounded-full border font-medium ${
+          className={`px-3 py-1.5 rounded-full border font-bold ${
             wsConnected
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-              : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+              ? isDark
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+              : isDark
+              ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+              : 'bg-amber-50 border-amber-300 text-amber-800'
+          }`}
+        > */}
+          {/* • WebSocket: {wsConnected ? 'Connected' : 'Reconnecting'} */}
+        {/* </span>
+
+        <span
+          className={`px-3 py-1.5 rounded-full border font-bold ${
+            isDark
+              ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+              : 'bg-sky-50 border-sky-300 text-sky-800'
+          }`}
+        > */}
+          {/* • MQTT Broker: Online */}
+        {/* </span> */}
+
+        <span
+          className={`px-3 py-1.5 rounded-full border font-semibold ${
+            isDark
+              ? 'bg-amber-500/10 border-amber-500/30 text-slate-300'
+              : 'bg-amber-50 border-amber-300 text-slate-800'
           }`}
         >
-          • WebSocket: {wsConnected ? 'Connected' : 'Reconnecting'}
-        </span>
-
-        <span className="px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-400 font-medium">
-          • MQTT Broker: Online
-        </span> */}
-
-        <span className="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-slate-300">
-          Vai trò: <strong className="text-amber-400">{userRole}</strong>
+          Vai trò: <strong className={isDark ? 'text-amber-400' : 'text-amber-800'}>{userRole}</strong>
         </span>
 
         <button
           onClick={onToggleTheme}
-          className="w-8 h-8 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-amber-300 hover:bg-slate-700"
+          className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${
+            isDark
+              ? 'bg-slate-800/80 border-slate-700 text-amber-300 hover:bg-slate-700'
+              : 'bg-slate-100 border-slate-300 text-amber-600 hover:bg-slate-200'
+          }`}
           title="Đổi giao diện Sáng / Tối"
         >
           {isDark ? '🌙' : '☀️'}
         </button>
 
-        <span className="px-3 py-1 rounded-full bg-slate-900/80 border border-slate-800 font-mono text-slate-300">
+        <span
+          className={`px-3 py-1.5 rounded-full border font-mono font-bold ${
+            isDark
+              ? 'bg-slate-900/80 border-slate-800 text-slate-200'
+              : 'bg-slate-100 border-slate-300 text-slate-900'
+          }`}
+        >
           {clockText}
         </span>
       </div>

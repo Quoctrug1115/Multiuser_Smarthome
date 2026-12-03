@@ -13,7 +13,6 @@ import { useSmartHomeSocket } from './hooks/useSmartHomeSocket';
 import type {
   ActiveTab,
   AiAlert,
-  AiSuggestion,
   AutomationRule,
   Device,
   EnergyPoint,
@@ -41,7 +40,6 @@ function SmartHomeWorkspace() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [automations, setAutomations] = useState<AutomationRule[]>([]);
   const [aiAlerts, setAiAlerts] = useState<AiAlert[]>([]);
-  const [aiSuggestions, setAiSuggestions] = useState<AiSuggestion[]>([]);
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [sensorData, setSensorData] = useState<SensorData | null>(null);
 
@@ -67,7 +65,6 @@ function SmartHomeWorkspace() {
     setDevices([]);
     setAutomations([]);
     setAiAlerts([]);
-    setAiSuggestions([]);
     setSensorData(null);
     setEnergyData({ total_kwh: 0, estimated_cost: 0, peak_watt: 0, daily: [] });
     setActiveTab('overview');
@@ -83,7 +80,7 @@ function SmartHomeWorkspace() {
     const activePeriod = periodOverride || energyPeriod;
 
     try {
-      const [meRes, housesRes, roomsRes, devicesRes, autoRes, energyRes, aiRes, sugRes] =
+      const [meRes, housesRes, roomsRes, devicesRes, autoRes, energyRes, aiRes] =
         await Promise.all([
           fetch(`${API_BASE}/auth/me`, { headers }).catch(() => null),
           fetch(`${API_BASE}/houses`, { headers }).catch(() => null),
@@ -94,7 +91,6 @@ function SmartHomeWorkspace() {
             () => null
           ),
           fetch(`${API_BASE}/ai/alerts`, { headers }).catch(() => null),
-          fetch(`${API_BASE}/ai/suggestions`, { headers }).catch(() => null),
         ]);
 
       if (meRes && meRes.status === 401) {
@@ -162,11 +158,6 @@ function SmartHomeWorkspace() {
         setAiAlerts(Array.isArray(data) ? data : []);
       }
 
-      if (sugRes && sugRes.ok) {
-        const data = await sugRes.json();
-        setAiSuggestions(Array.isArray(data) ? data : []);
-      }
-
       const roleLower = effectiveRole.trim().toLowerCase();
       if (roleLower === 'owner' || roleLower === 'admin') {
         const usersRes = await fetch(`${API_BASE}/users`, { headers }).catch(() => null);
@@ -196,7 +187,6 @@ function SmartHomeWorkspace() {
     setSensorData,
     setDevices,
     setAiAlerts,
-    setAiSuggestions,
     appendLog,
   });
 
@@ -235,16 +225,14 @@ function SmartHomeWorkspace() {
   }
 
   // ==================== STYLING HELPERS ====================
-  const pageBg = isDark
-    ? 'dark-theme bg-[#080d1a] text-slate-100'
-    : 'light-theme bg-[#F0F4F9] text-slate-900';
-  const sidebarBg = isDark ? 'bg-[#0b1121] border-slate-800/80' : 'bg-white border-slate-200';
+  const pageBg = isDark ? 'bg-[#080d1a] text-slate-100' : 'bg-slate-100 text-slate-950';
+  const sidebarBg = isDark ? 'bg-[#0b1121] border-slate-800/80' : 'bg-white border-slate-300';
   const cardBg = isDark
-    ? 'bg-[#0e1629] border-slate-800/80'
-    : 'bg-white border-slate-200/90 shadow-sm';
+    ? 'bg-[#0e1629] border-slate-800/80 text-slate-100'
+    : 'bg-white border-slate-300 text-slate-950 shadow-xs';
   const inputBg = isDark
-    ? 'bg-[#131c31] border-slate-700 text-slate-100 placeholder-slate-500'
-    : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400';
+    ? 'bg-[#131c31] border-slate-700 text-slate-100 placeholder-slate-400'
+    : 'bg-white border-slate-300 text-slate-950 placeholder-slate-500 font-medium';
 
   return (
     <div className={`min-h-screen flex ${pageBg}`}>
@@ -259,6 +247,7 @@ function SmartHomeWorkspace() {
         automationsCount={automations.length}
         aiAlertsCount={aiAlerts.length}
         usersCount={usersList.length}
+        isDark={isDark}
         sidebarBg={sidebarBg}
       />
 
@@ -288,6 +277,7 @@ function SmartHomeWorkspace() {
               onClearLogs={() => setSystemLogs([])}
               onNavigateTab={setActiveTab}
               onToggleDevice={handleToggleDevice}
+              isDark={isDark}
               cardBg={cardBg}
             />
           )}
@@ -299,6 +289,7 @@ function SmartHomeWorkspace() {
               devices={devices}
               sensorData={sensorData}
               isOwnerOrAdmin={isOwnerOrAdmin}
+              isDark={isDark}
               cardBg={cardBg}
               inputBg={inputBg}
               appendLog={appendLog}
@@ -311,7 +302,9 @@ function SmartHomeWorkspace() {
             <AutomationsTab
               automations={automations}
               setAutomations={setAutomations}
+              devices={devices}
               isOwnerOrAdmin={isOwnerOrAdmin}
+              isDark={isDark}
               cardBg={cardBg}
               inputBg={inputBg}
               appendLog={appendLog}
@@ -333,14 +326,11 @@ function SmartHomeWorkspace() {
             />
           )}
 
-         {activeTab === 'ai' && (
+          {activeTab === 'ai' && (
             <AiAlertsTab
               aiAlerts={aiAlerts}
-              aiSuggestions={aiSuggestions}
-              setAiSuggestions={setAiSuggestions}
-              devices={devices}
-              sensorData={sensorData}
               isOwnerOrAdmin={isOwnerOrAdmin}
+              isDark={isDark}
               cardBg={cardBg}
               appendLog={appendLog}
               onRefresh={() => fetchAllDatabaseData()}
@@ -351,6 +341,7 @@ function SmartHomeWorkspace() {
             <AccountsTab
               currentUser={currentUser}
               usersList={usersList}
+              isDark={isDark}
               cardBg={cardBg}
               inputBg={inputBg}
               appendLog={appendLog}

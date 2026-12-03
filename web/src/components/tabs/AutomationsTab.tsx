@@ -7,6 +7,7 @@ interface AutomationsTabProps {
   setAutomations: React.Dispatch<React.SetStateAction<AutomationRule[]>>;
   devices?: Device[];
   isOwnerOrAdmin: boolean;
+  isDark?: boolean;
   cardBg: string;
   inputBg: string;
   appendLog: (msg: string) => void;
@@ -27,6 +28,7 @@ export function AutomationsTab({
   setAutomations,
   devices: propDevices,
   isOwnerOrAdmin,
+  isDark = true,
   cardBg,
   inputBg,
   appendLog,
@@ -47,7 +49,7 @@ export function AutomationsTab({
   const [newAutoCondition, setNewAutoCondition] = useState('Nhiệt độ > 30');
   const [newAutoAction, setNewAutoAction] = useState('');
 
-  const isLightMode = cardBg.includes('bg-white');
+  const isLightMode = !isDark || cardBg.includes('bg-white');
 
   // Tự tải danh sách thiết bị nếu component cha chưa truyền prop devices
   useEffect(() => {
@@ -219,15 +221,22 @@ export function AutomationsTab({
         className={`p-5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${cardBg}`}
       >
         <div>
-          <h2 className="font-bold text-sm tracking-wide">
-            KỊCH BẢN TỰ ĐỘNG HÓA
+          <h2 className={`font-bold text-base tracking-wide ${isLightMode ? 'text-slate-950' : 'text-slate-100'}`}>
+            KỊCH BẢN TỰ ĐỘNG HÓA (IF - THEN)
           </h2>
+          <p className={`text-[13px] font-medium mt-1 ${isLightMode ? 'text-slate-700' : 'text-slate-300'}`}>
+            Tự động điều khiển thiết bị theo ngưỡng cảm biến nhiệt độ, độ ẩm, ánh sáng và chuyển động.
+          </p>
         </div>
         {isOwnerOrAdmin && (
           <button
             type="button"
             onClick={openCreateModal}
-            className="py-2.5 px-5 rounded-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs tracking-wide shadow-lg shadow-cyan-500/20 transition"
+            className={`py-2.5 px-5 rounded-full font-bold text-[13px] tracking-wide transition ${
+              isLightMode
+                ? 'bg-sky-600 hover:bg-sky-700 text-white shadow-sm'
+                : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-lg shadow-cyan-500/20'
+            }`}
           >
             + THÊM LUẬT
           </button>
@@ -238,7 +247,9 @@ export function AutomationsTab({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {automations.length === 0 ? (
           <div
-            className={`col-span-full p-10 rounded-2xl border text-center text-xs text-slate-500 ${cardBg}`}
+            className={`col-span-full p-10 rounded-2xl border text-center text-[13px] font-semibold ${
+              isLightMode ? 'text-slate-700' : 'text-slate-400'
+            } ${cardBg}`}
           >
             Chưa có kịch bản tự động hóa nào trong ngôi nhà của bạn.
           </div>
@@ -249,24 +260,32 @@ export function AutomationsTab({
               className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${cardBg}`}
             >
               <div>
-                <div className="font-bold text-sm">{rule.name}</div>
-                <div className="text-xs text-slate-400 mt-1">
+                <div className={`font-bold text-[15px] ${isLightMode ? 'text-slate-950' : 'text-slate-100'}`}>
+                  {rule.name}
+                </div>
+                <div className={`text-[13px] font-medium mt-1 ${isLightMode ? 'text-slate-700' : 'text-slate-300'}`}>
                   IF{' '}
-                  <span className="text-amber-400 font-mono">
+                  <span className={`font-mono font-bold ${isLightMode ? 'text-amber-800' : 'text-amber-400'}`}>
                     {rule.condition_text}
                   </span>{' '}
                   → THEN{' '}
-                  <span className="text-cyan-400">{rule.action_text}</span>
+                  <span className={`font-bold ${isLightMode ? 'text-sky-800' : 'text-cyan-400'}`}>
+                    {rule.action_text}
+                  </span>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleToggleAutomation(rule)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
                     rule.is_active
-                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                      : 'bg-slate-800 text-slate-400'
+                      ? isLightMode
+                        ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                        : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                      : isLightMode
+                      ? 'bg-slate-200 text-slate-800 border-slate-300'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
                   }`}
                 >
                   {rule.is_active ? 'Đang BẬT' : 'Đang TẮT'}

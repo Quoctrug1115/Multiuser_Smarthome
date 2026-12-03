@@ -15,6 +15,7 @@ interface DevicesTabProps {
   devices: Device[];
   sensorData: SensorData | null;
   isOwnerOrAdmin: boolean;
+  isDark?: boolean;
   cardBg: string;
   inputBg: string;
   appendLog: (msg: string) => void;
@@ -28,6 +29,7 @@ export function DevicesTab({
   devices,
   sensorData,
   isOwnerOrAdmin,
+  isDark = true,
   cardBg,
   inputBg,
   appendLog,
@@ -741,7 +743,13 @@ export function DevicesTab({
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold">Quản lý Không gian Nhà, Phòng & Thiết bị IoT</h1>
+          <h1 className={`text-xl font-bold ${isDark ? 'text-slate-100' : 'text-slate-950'}`}>
+            Quản lý Không gian Nhà, Phòng & Thiết bị IoT
+          </h1>
+          <p className={`text-[13px] font-medium mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+            Hỗ trợ nhập/xuất hàng loạt qua Excel (Sheet 1: TenNha, DiaChi, TenPhong, Tang • Sheet 2:
+            TenThietBi, LoaiThietBi, MqttTopic, Phong)
+          </p>
         </div>
 
         {isOwnerOrAdmin && (
@@ -750,7 +758,11 @@ export function DevicesTab({
               type="button"
               disabled={discoveringDevices}
               onClick={handleDiscoverDevices}
-              className="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 hover:bg-amber-500/25 text-xs font-semibold transition disabled:opacity-50"
+              className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition disabled:opacity-50 ${
+                isDark
+                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-300 hover:bg-amber-500/25'
+                  : 'bg-amber-50 border-amber-400 text-amber-900 hover:bg-amber-100'
+              }`}
             >
               {discoveringDevices ? 'Đang quét...' : 'Quét thiết bị'}
             </button>
@@ -764,14 +776,22 @@ export function DevicesTab({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 text-xs font-semibold transition"
+              className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition ${
+                isDark
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100'
+              }`}
             >
               Nhập Excel
             </button>
             <button
               type="button"
               onClick={handleExportExcel}
-              className="px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/25 text-xs font-semibold transition"
+              className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition ${
+                isDark
+                  ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25'
+                  : 'bg-sky-50 border-sky-400 text-sky-900 hover:bg-sky-100'
+              }`}
             >
               Xuất Excel
             </button>
@@ -790,7 +810,7 @@ export function DevicesTab({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-cyan-400">
-                    Danh sách kiểm tra dữ liệu từ: {spaceExcelFileName}
+                    📋 Danh sách kiểm tra dữ liệu từ: {spaceExcelFileName}
                   </h2>
                   <div className="flex flex-wrap items-center gap-3 mt-1 text-xs">
                     <span className="text-slate-400">
@@ -857,17 +877,17 @@ export function DevicesTab({
                         <td className="p-2.5">
                           {item.kind === 'house' && (
                             <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 font-semibold">
-                              Ngôi nhà
+                              🏠 Ngôi nhà
                             </span>
                           )}
                           {item.kind === 'room' && (
                             <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-semibold">
-                              Phòng
+                              🚪 Phòng
                             </span>
                           )}
                           {item.kind === 'device' && (
                             <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-semibold">
-                              Thiết bị
+                              🔌 Thiết bị
                             </span>
                           )}
                         </td>
@@ -918,25 +938,31 @@ export function DevicesTab({
             onSubmit={handleCreateHouse}
             className={`p-4 rounded-2xl border space-y-3 ${cardBg}`}
           >
-            <h3 className="font-bold text-xs text-cyan-400 uppercase">+ Thêm Ngôi nhà</h3>
+            <h3 className={`font-bold text-[13px] uppercase ${isDark ? 'text-cyan-400' : 'text-sky-800'}`}>
+              + Thêm Ngôi nhà
+            </h3>
             <input
               type="text"
               required
               value={newHouseName}
               onChange={(e) => setNewHouseName(e.target.value)}
               placeholder="Tên nhà (VD: Nhà Quận 7)"
-              className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
             />
             <input
               type="text"
               value={newHouseAddress}
               onChange={(e) => setNewHouseAddress(e.target.value)}
               placeholder="Địa chỉ (Tùy chọn)"
-              className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
             />
             <button
               type="submit"
-              className="w-full py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs"
+              className={`w-full py-2.5 rounded-xl font-bold text-[13px] transition ${
+                isDark
+                  ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+                  : 'bg-sky-600 hover:bg-sky-700 text-white'
+              }`}
             >
               Tạo Ngôi nhà
             </button>
@@ -946,11 +972,13 @@ export function DevicesTab({
             onSubmit={handleCreateRoom}
             className={`p-4 rounded-2xl border space-y-3 ${cardBg}`}
           >
-            <h3 className="font-bold text-xs text-amber-400 uppercase">+ Thêm Phòng</h3>
+            <h3 className={`font-bold text-[13px] uppercase ${isDark ? 'text-amber-400' : 'text-amber-800'}`}>
+              + Thêm Phòng
+            </h3>
             <select
               value={newRoomHouseId || houses[0]?.id || ''}
               onChange={(e) => setNewRoomHouseId(e.target.value)}
-              className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
             >
               <option value="">-- Chọn ngôi nhà --</option>
               {houses.map((h) => (
@@ -966,19 +994,23 @@ export function DevicesTab({
                 value={newRoomName}
                 onChange={(e) => setNewRoomName(e.target.value)}
                 placeholder="Tên phòng (VD: Phòng khách)"
-                className={`col-span-2 px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+                className={`col-span-2 px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
               />
               <input
                 type="number"
                 value={newRoomFloor}
                 onChange={(e) => setNewRoomFloor(Number(e.target.value))}
                 placeholder="Tầng"
-                className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
               />
             </div>
             <button
               type="submit"
-              className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+              className={`w-full py-2.5 rounded-xl font-bold text-[13px] transition ${
+                isDark
+                  ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                  : 'bg-amber-600 hover:bg-amber-700 text-white'
+              }`}
             >
               Tạo Phòng
             </button>
@@ -988,7 +1020,9 @@ export function DevicesTab({
             onSubmit={handleCreateDevice}
             className={`p-4 rounded-2xl border space-y-3 ${cardBg}`}
           >
-            <h3 className="font-bold text-xs text-emerald-400 uppercase">+ Thêm Thiết bị IoT</h3>
+            <h3 className={`font-bold text-[13px] uppercase ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>
+              + Thêm Thiết bị IoT
+            </h3>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
@@ -996,12 +1030,12 @@ export function DevicesTab({
                 value={newDeviceName}
                 onChange={(e) => setNewDeviceName(e.target.value)}
                 placeholder="Tên thiết bị"
-                className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
               />
               <select
                 value={newDeviceType}
                 onChange={(e) => setNewDeviceType(e.target.value)}
-                className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
               >
                 <option value="light">Đèn (light)</option>
                 <option value="fan">Quạt (fan)</option>
@@ -1017,12 +1051,12 @@ export function DevicesTab({
                 value={newDeviceTopic}
                 onChange={(e) => setNewDeviceTopic(e.target.value)}
                 placeholder="MQTT Topic (smarthome/{chip_id}/light)"
-                className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
               />
               <select
                 value={newDeviceRoomId}
                 onChange={(e) => setNewDeviceRoomId(e.target.value)}
-                className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
               >
                 <option value="">Chưa phân phòng</option>
                 {rooms.map((r) => (
@@ -1034,7 +1068,11 @@ export function DevicesTab({
             </div>
             <button
               type="submit"
-              className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs"
+              className={`w-full py-2.5 rounded-xl font-bold text-[13px] transition ${
+                isDark
+                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+              }`}
             >
               Kết nối Thiết bị
             </button>
@@ -1127,17 +1165,23 @@ export function DevicesTab({
 
       {/* Houses Filter Bar */}
       <div className={`p-4 rounded-2xl border ${cardBg}`}>
-        <div className="text-xs font-bold text-slate-400 mb-2">DANH SÁCH NGÔI NHÀ</div>
+        <div className={`text-[13px] font-bold mb-2.5 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
+          DANH SÁCH NGÔI NHÀ
+        </div>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => {
               setSelectedHouseId(null);
               setSelectedRoomId(null);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+            className={`px-3.5 py-2 rounded-xl text-[13px] font-bold border transition ${
               selectedHouseId === null
-                ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                : 'border-slate-700 text-slate-400'
+                ? isDark
+                  ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
+                  : 'bg-sky-100 border-sky-400 text-sky-900'
+                : isDark
+                ? 'border-slate-700 text-slate-300 hover:border-slate-500'
+                : 'bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100'
             }`}
           >
             Tất cả nhà ({houses.length})
@@ -1145,10 +1189,14 @@ export function DevicesTab({
           {houses.map((h) => (
             <div
               key={h.id}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs border ${
+              className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-[13px] border transition ${
                 selectedHouseId === h.id
-                  ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                  : 'border-slate-700 text-slate-300'
+                  ? isDark
+                    ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
+                    : 'bg-sky-100 border-sky-400 text-sky-950'
+                  : isDark
+                  ? 'border-slate-700 text-slate-200'
+                  : 'bg-slate-50 border-slate-300 text-slate-900'
               }`}
             >
               <button
@@ -1156,7 +1204,7 @@ export function DevicesTab({
                   setSelectedHouseId(h.id);
                   setSelectedRoomId(null);
                 }}
-                className="font-semibold"
+                className="font-bold"
               >
                 {h.name}
               </button>
@@ -1164,13 +1212,13 @@ export function DevicesTab({
                 <>
                   <button
                     onClick={() => setEditingHouse(h)}
-                    className="text-sky-400 hover:text-sky-300 text-[11px]"
+                    className={`text-xs font-bold ${isDark ? 'text-sky-400 hover:text-sky-300' : 'text-sky-700 hover:text-sky-900'}`}
                     title="Sửa nhà"
                   >
                   </button>
                   <button
                     onClick={() => handleDeleteHouse(h)}
-                    className="text-rose-400 hover:text-rose-300 text-[11px]"
+                    className={`text-xs font-bold ${isDark ? 'text-rose-400 hover:text-rose-300' : 'text-rose-700 hover:text-rose-900'}`}
                     title="Xóa nhà"
                   >
                     ✕
@@ -1184,14 +1232,20 @@ export function DevicesTab({
 
       {/* Rooms Filter Bar */}
       <div className={`p-4 rounded-2xl border ${cardBg}`}>
-        <div className="text-xs font-bold text-slate-400 mb-2">DANH SÁCH PHÒNG</div>
+        <div className={`text-[13px] font-bold mb-2.5 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
+          DANH SÁCH PHÒNG
+        </div>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setSelectedRoomId(null)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+            className={`px-3.5 py-2 rounded-xl text-[13px] font-bold border transition ${
               selectedRoomId === null
-                ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                : 'border-slate-700 text-slate-400'
+                ? isDark
+                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                  : 'bg-amber-100 border-amber-400 text-amber-950'
+                : isDark
+                ? 'border-slate-700 text-slate-300 hover:border-slate-500'
+                : 'bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100'
             }`}
           >
             Tất cả phòng ({filteredRooms.length})
@@ -1199,26 +1253,31 @@ export function DevicesTab({
           {filteredRooms.map((r) => (
             <div
               key={r.id}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs border ${
+              className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-[13px] border transition ${
                 selectedRoomId === r.id
-                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                  : 'border-slate-700 text-slate-300'
+                  ? isDark
+                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                    : 'bg-amber-100 border-amber-400 text-amber-950'
+                  : isDark
+                  ? 'border-slate-700 text-slate-200'
+                  : 'bg-slate-50 border-slate-300 text-slate-900'
               }`}
             >
-              <button onClick={() => setSelectedRoomId(r.id)} className="font-semibold">
+              <button onClick={() => setSelectedRoomId(r.id)} className="font-bold">
                 {r.name} (T{r.floor})
               </button>
               {isOwnerOrAdmin && (
                 <>
                   <button
                     onClick={() => setEditingRoom(r)}
-                    className="text-sky-400 hover:text-sky-300 text-[11px]"
+                    className={`text-xs font-bold ${isDark ? 'text-sky-400 hover:text-sky-300' : 'text-sky-700 hover:text-sky-900'}`}
                     title="Sửa phòng"
                   >
+                  
                   </button>
                   <button
                     onClick={() => handleDeleteRoom(r)}
-                    className="text-rose-400 hover:text-rose-300 text-[11px]"
+                    className={`text-xs font-bold ${isDark ? 'text-rose-400 hover:text-rose-300' : 'text-rose-700 hover:text-rose-900'}`}
                     title="Xóa phòng"
                   >
                     ✕
@@ -1234,7 +1293,9 @@ export function DevicesTab({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredDevices.length === 0 ? (
           <div
-            className={`col-span-full p-10 rounded-2xl border text-center text-xs text-slate-500 ${cardBg}`}
+            className={`col-span-full p-10 rounded-2xl border text-center text-[13px] font-semibold ${
+              isDark ? 'text-slate-400' : 'text-slate-700'
+            } ${cardBg}`}
           >
             Chưa có thiết bị nào trong khu vực này.
           </div>
@@ -1250,7 +1311,7 @@ export function DevicesTab({
                   className={`p-4 rounded-2xl border border-cyan-500/50 flex flex-col justify-between gap-3 shadow-lg ${cardBg}`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-cyan-400">Chỉnh sửa thiết bị</span>
+                    <span className="text-xs font-bold text-cyan-400">✏️ Chỉnh sửa thiết bị</span>
                     <button
                       type="button"
                       onClick={() => setEditingDevice(null)}
@@ -1358,23 +1419,31 @@ export function DevicesTab({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-bold text-sm truncate">{dev.name}</div>
-                    <div className="text-xs text-slate-400 mt-0.5 flex flex-wrap items-center gap-2">
+                    <div className={`font-bold text-[15px] truncate ${isDark ? 'text-slate-100' : 'text-slate-950'}`}>
+                      {dev.name}
+                    </div>
+                    <div className={`text-xs font-medium mt-1 flex flex-wrap items-center gap-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                       <span>
                         {dev.room_name || 'Chưa phân phòng'} •{' '}
-                        <span className="uppercase text-cyan-400">{dev.device_type}</span>
+                        <span className={`uppercase font-bold ${isDark ? 'text-cyan-400' : 'text-sky-700'}`}>
+                          {dev.device_type}
+                        </span>
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                        className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                           dev.is_online === false
-                            ? 'bg-rose-500/20 text-rose-300'
-                            : 'bg-emerald-500/15 text-emerald-300'
+                            ? isDark
+                              ? 'bg-rose-500/20 text-rose-300'
+                              : 'bg-rose-100 text-rose-900 border border-rose-300'
+                            : isDark
+                            ? 'bg-emerald-500/15 text-emerald-300'
+                            : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
                         }`}
                       >
-                        {dev.is_online === false ? 'OFFLINE' : 'ONLINE'}
+                        {dev.is_online === false ? '● OFFLINE' : '● ONLINE'}
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500 mt-1 truncate">
+                    <div className={`text-xs font-mono mt-1.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                       {dev.mqtt_topic}
                     </div>
 
@@ -1431,19 +1500,23 @@ export function DevicesTab({
                 <button
                   disabled={dev.is_online === false}
                   onClick={() => onToggleDevice(dev)}
-                  className={`w-full py-2 rounded-xl font-bold text-xs transition ${
+                  className={`w-full py-2.5 rounded-xl font-bold text-[13px] transition ${
                     dev.is_online === false
-                      ? 'bg-slate-800/60 text-slate-500 cursor-not-allowed'
+                      ? isDark
+                        ? 'bg-slate-800/60 text-slate-500 cursor-not-allowed'
+                        : 'bg-slate-200 text-slate-500 cursor-not-allowed'
                       : dev.is_on
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      : isDark
+                      ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                      : 'bg-slate-200 text-slate-900 hover:bg-slate-300 border border-slate-300'
                   }`}
                 >
                   {dev.is_online === false
-                    ? 'THIẾT BỊ MẤT KẾT NỐI'
+                    ? '⚠ THIẾT BỊ MẤT KẾT NỐI'
                     : dev.is_on
-                    ? 'ĐANG BẬT (Nhấn để TẮT)'
-                    : 'ĐANG TẮT (Nhấn để BẬT)'}
+                    ? '● ĐANG BẬT (Nhấn để TẮT)'
+                    : '○ ĐANG TẮT (Nhấn để BẬT)'}
                 </button>
               </div>
             );

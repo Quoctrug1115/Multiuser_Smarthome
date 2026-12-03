@@ -445,7 +445,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             if (isCurrentOwner) ...[
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                  horizontal: 10,
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
@@ -454,26 +454,22 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   border: Border.all(color: amber.withOpacity(0.45)),
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.admin_panel_settings,
-                          color: amber,
-                          size: 18,
+                    Icon(Icons.admin_panel_settings, color: amber, size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'QUYỀN CHỦ NHÀ (${_users.length} TÀI KHOẢN)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.getTextPrimary(isDark),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'QUYỀN CHỦ NHÀ (${_users.length} TÀI KHOẢN)',
-                          style: TextStyle(
-                            color: AppColors.getTextPrimary(isDark),
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
+                    const SizedBox(width: 6),
                     InkWell(
                       borderRadius: BorderRadius.circular(8),
                       onTap: () => showUserExcelSheet(
@@ -486,7 +482,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       ),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
+                          horizontal: 8,
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
@@ -495,9 +491,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           border: Border.all(color: green.withOpacity(0.5)),
                         ),
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.table_view, size: 14, color: green),
-                            const SizedBox(width: 5),
+                            const SizedBox(width: 4),
                             Text(
                               'NHẬP / XUẤT EXCEL',
                               style: TextStyle(
@@ -661,6 +658,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                             const SizedBox(height: 3),
                             Text(
                               email,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: AppColors.textMuted,
                                 fontSize: 11,
