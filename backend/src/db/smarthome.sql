@@ -1,3 +1,4 @@
+-- Active: 1795859192387@@127.0.0.1@1433@smarthome
 -- ============================================================================
 -- 1. BẢNG ROLES (PHÂN QUYỀN)
 -- ============================================================================
@@ -422,3 +423,41 @@ IF NOT EXISTS (
 CREATE INDEX IX_ai_suggestions_owner_status
     ON dbo.ai_suggestions (owner_id, status, confidence_score DESC);
 GO
+
+
+SELECT
+    id,
+    owner_id,
+    device_id,
+    suggestion_type,
+    title,
+    status,
+    is_applied,
+    created_at
+FROM dbo.ai_suggestions
+WHERE suggestion_type = N'COMFORT'
+  AND suggested_action LIKE N'%"reason":"HIGH_TEMP"%'
+  AND (
+      status = N'PENDING'
+      OR (status = N'DISMISSED' AND created_at > DATEADD(HOUR, -24, SYSDATETIMEOFFSET()))
+  )
+ORDER BY created_at DESC;
+
+UPDATE dbo.ai_suggestions
+SET status = N'APPLIED',
+    is_applied = 1
+WHERE suggestion_type = N'COMFORT'
+  AND suggested_action LIKE N'%"reason":"HIGH_TEMP"%'
+  AND (
+      status = N'PENDING'
+      OR (status = N'DISMISSED' AND created_at > DATEADD(HOUR, -24, SYSDATETIMEOFFSET()))
+  );
+
+  SELECT COUNT(*) AS blocking_count
+FROM dbo.ai_suggestions
+WHERE suggestion_type = N'COMFORT'
+  AND suggested_action LIKE N'%"reason":"HIGH_TEMP"%'
+  AND (
+      status = N'PENDING'
+      OR (status = N'DISMISSED' AND created_at > DATEADD(HOUR, -24, SYSDATETIMEOFFSET()))
+  );
