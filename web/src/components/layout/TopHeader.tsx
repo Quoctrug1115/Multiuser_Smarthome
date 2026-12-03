@@ -15,7 +15,7 @@ export function TopHeader({
   housesCount,
   roomsCount,
   devicesCount,
-  wsConnected,
+  // wsConnected,
   userRole,
   isDark,
   onToggleTheme,
