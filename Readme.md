@@ -1,0 +1,252 @@
+# SmartHome IoT — Hệ Thống Nhà Thông Minh Đa Hộ Gia Đình
+
+Hệ thống **SmartHome IoT** toàn diện cho phép giám sát môi trường, điều khiển thiết bị thời gian thực, thiết lập kịch bản tự động hóa (IF–THEN), thống kê điện năng tiêu thụ và phân tích cảnh báo/gợi ý bằng AI. Hệ thống hỗ trợ mô hình **đa hộ gia đình (Multi-tenant)** và phân quyền người dùng theo vai trò (**RBAC**).
+
+---
+
+## 1. Kiến trúc & Công nghệ sử dụng
+
+Dự án gồm 4 thành phần chính:
+
+| Phân hệ | Thư mục | Công nghệ chính | Chức năng |
+| :--- | :--- | :--- | :--- |
+| **Backend API & Engine** | `backend/` | Rust, Axum 0.8, Tiberius (Microsoft SQL Server), `bb8`, `rumqttc`, WebSocket, Argon2, JWT | Xử lý REST API, WebSocket realtime, MQTT worker, Automation engine, đo đếm điện năng, phân tích AI (Z-Score & Habit Mining) |
+| **ESP32 Firmware** | `esp32_firmware/` | PlatformIO (Arduino ESP32), `PubSubClient`, `DHT`, `ArduinoJson`, Wokwi Simulator | Mô phỏng phần cứng ESP32 (Đèn, Quạt, nút bấm vật lý, DHT22, LDR, PIR), giao tiếp MQTT 2 chiều & LWT |
+| **Web Dashboard** | `web/` | React 19, TypeScript, Vite, Tailwind CSS v4, `xlsx` | Giao diện quản trị trên trình duyệt (Dark/Light theme), điều khiển thiết bị, quản lý nhà/phòng, biểu đồ điện năng, AI & nhập/xuất Excel |
+| **Mobile App** | `mobile/` | Flutter (Dart), `provider`, `web_socket_channel`, `http`, `excel`, `file_picker` | Ứng dụng di động/desktop đa nền tảng đầy đủ tính năng đồng bộ realtime với Web và Backend |
+
+---
+
+## 2. Tính năng nổi bật
+
+- **Đa hộ gia đình (Multi-tenant) & Phân quyền (RBAC)**:
+  - Người dùng đăng ký mới tự động trở thành **Chủ nhà (`Owner`)** với không gian dữ liệu độc lập (`owner_id`).
+  - Chủ nhà / Quản trị phụ (`Admin`) có thể tạo và quản lý tài khoản thành viên (`Admin`, `Member`, `Guest`), hỗ trợ nhập/xuất danh sách tài khoản bằng file Excel (`.xlsx`).
+  - Hỗ trợ khôi phục mật khẩu qua mã xác nhận OTP 6 chữ số (`/auth/forgot-password` & `/auth/reset-password`).
+- **Quản lý Không gian & Thiết bị IoT**:
+  - Phân cấp **Ngôi nhà (`houses`) → Phòng (`rooms`) → Thiết bị (`devices`)**.
+  - **MQTT Discovery**: Tự động quét và nhận diện thiết bị ESP32 đang online qua topic `smarthome/discovery`.
+  - Hỗ trợ nhập/xuất hàng loạt danh sách Nhà, Phòng, Thiết bị qua Excel (`.xlsx`).
+- **Điều khiển & Giám sát thời gian thực (MQTT + WebSocket)**:
+  - Đồng bộ trạng thái 2 chiều: lệnh điều khiển từ Web/Mobile đi qua Backend → MQTT `.../control` → ESP32 thực thi → phản hồi `.../state` (State ACK) → cập nhật SQL Server và đẩy qua WebSocket tới mọi client trong cùng hộ gia đình.
+  - Theo dõi trạng thái **Online / Offline** phần cứng tự động qua MQTT Last Will & Testament (`.../availability`).
+  - Hiển thị dữ liệu cảm biến trực tiếp: **Nhiệt độ (°C)**, **Độ ẩm (%)**, **Cường độ ánh sáng (Lux)** và **Chuyển động (PIR)**.
+- **Kịch bản Tự động hóa (IF–THEN)**:
+  - Thiết lập luật tự động theo ngưỡng cảm biến (`temperature`, `humidity`, `lux`, `motion`) với các toán tử `>`, `>=`, `<`, `<=`, `==` và các mẫu kích hoạt nhanh cho Wokwi.
+- **Thống kê Điện năng tiêu thụ**:
+  - Background worker tự động ghi nhận mức tiêu thụ mỗi 15 giây cho các thiết bị đang bật và online vào bảng `dbo.energy_logs`.
+  - Trực quan hóa theo **24 giờ (Ngày) / 7 ngày (Tuần) / 30 ngày (Tháng)**, tính chi phí ước tính (~2.500 đ/kWh) và phân bổ công suất tức thời theo từng thiết bị.
+- **Trung tâm Trí tuệ Nhân tạo (AI)**:
+  - **Phát hiện bất thường (Z-Score)**: Kiểm tra biến động dữ liệu cảm biến (`Z-Score > 3.0`), hỗ trợ nút kiểm thử/mô phỏng bất thường trên dữ liệu cảm biến thật.
+  - **Gợi ý thông minh**: Khai phá thói quen bật/tắt theo khung giờ (`HABIT`), đề xuất tiện nghi theo cảm biến (`COMFORT`) và đề xuất tắt thiết bị để tiết kiệm điện (`ENERGY`).
+
+---
+
+## 3. Cấu trúc thư mục dự án
+
+```text
+smarthome/
+├── backend/                     # Rust Axum Backend + MQTT + AI + SQL Server
+│   ├── Cargo.toml
+│   ├── docker-compose.yml       # Mosquitto MQTT Broker (tùy chọn chạy local)
+│   ├── mosquitto/config/
+│   └── src/
+│       ├── main.rs              # Entry point, Router, MQTT Worker, WebSocket, Automation & Energy Meter
+│       ├── ai/                  # Phát hiện bất thường Z-Score & khai phá thói quen
+│       ├── controllers/         # Auth, House, Room, Device, Automation, Energy, AI, User, Guest
+│       ├── db/                  # Cấu hình DB & schema smarthome.sql
+│       ├── models/              # Structs & DTOs
+│       └── services/            # JWT, Argon2 & RBAC
+├── esp32_firmware/              # Firmware ESP32 (PlatformIO + Wokwi)
+│   ├── platformio.ini
+│   ├── diagram.json             # Sơ đồ phần cứng Wokwi (ESP32, LED, Button, DHT22, LDR, PIR)
+│   ├── wokwi.toml
+│   └── src/main.cpp             # Code điều khiển & telemetry MQTT
+├── web/                         # Web Dashboard (React + TypeScript + Vite)
+│   ├── package.json
+│   └── src/
+│       ├── App.tsx
+│       ├── context/AuthContext.tsx
+│       ├── hooks/useSmartHomeSocket.ts
+│       ├── components/          # AuthScreen, Sidebar, TopHeader, EnergyAnalyticsPanel & các tab
+│       └── utils/               # API helper & Excel helper
+├── mobile/                      # Ứng dụng Flutter
+│   ├── pubspec.yaml
+│   └── lib/
+│       ├── main.dart
+│       ├── models/
+│       ├── screens/             # Login, MainTab, Home, SpaceDeviceManagement, Energy, Automation, AiAlerts, UserManagement, Settings
+│       ├── services/            # ApiService & WebSocketService
+│       ├── theme/
+│       ├── utils/
+│       └── widgets/
+├── data/                        # File Excel mẫu (Nhà/Phòng, Thiết bị, Tài khoản)
+├── commands/
+├── sensors/
+└── Readme.md
+```
+
+---
+
+## 4. Yêu cầu môi trường
+
+Để chạy đầy đủ toàn bộ hệ thống, cần chuẩn bị:
+
+- **Microsoft SQL Server** (cổng mặc định `1433`).
+- **Rust & Cargo** (phiên bản hỗ trợ Rust edition 2021).
+- **Node.js & npm** (để chạy Web Dashboard).
+- **Flutter SDK** (`^3.13.5`, để chạy Mobile/Desktop App).
+- **PlatformIO** (VS Code extension hoặc CLI) + **Wokwi Simulator** (để biên dịch và mô phỏng ESP32).
+- **Docker & Docker Compose** *(tùy chọn, nếu muốn tự dựng Mosquitto MQTT Broker local thay vì dùng `broker.emqx.io`)*.
+
+---
+
+## 5. Hướng dẫn chạy dự án
+
+### Bước 1: Khởi tạo Cơ sở dữ liệu (SQL Server)
+
+1. Mở SQL Server Management Studio (SSMS) hoặc Azure Data Studio / công cụ kết nối SQL Server.
+2. Tạo database tên `smarthome`:
+   ```sql
+   CREATE DATABASE smarthome;
+   GO
+   ```
+3. Mở file [`backend/src/db/smarthome.sql`](backend/src/db/smarthome.sql) và chạy các lệnh DDL khởi tạo bảng (`roles`, `users`, `user_sessions`, `houses`, `rooms`, `devices`, `guest_access`, `device_logs`, `sensor_data`, `ai_alerts`, `ai_suggestions`, `automations`, `energy_logs`, `password_resets`).
+   > **Lưu ý:** File `smarthome.sql` có kèm các đoạn truy vấn kiểm tra/cập nhật thử ở phần cuối, bạn chỉ cần chạy phần tạo bảng, index và dữ liệu seed phù hợp với nhu cầu. Khi backend khởi động, server cũng tự động kiểm tra và bổ sung các bảng/cột còn thiếu như `energy_logs`, `password_resets`, `ai_alerts`, `ai_suggestions`, `is_online`, `current_state`.
+
+---
+
+### Bước 2: Cấu hình và chạy Backend (Rust)
+
+1. Di chuyển vào thư mục `backend/`:
+   ```bash
+   cd backend
+   ```
+2. Tạo hoặc kiểm tra file `backend/.env`:
+   ```env
+   MSSQL_HOST=127.0.0.1
+   MSSQL_PORT=1433
+   MSSQL_USER=sa
+   MSSQL_PASSWORD=<MAT_KHAU_SQL_SERVER_CUA_BAN>
+   MSSQL_DATABASE=smarthome
+
+   JWT_SECRET=<CHUOI_BI_MAT_JWT>
+
+   MQTT_HOST=broker.emqx.io
+   MQTT_PORT=1883
+
+   PORT=3000
+   ```
+   *(Tùy chọn)* Nếu muốn chạy MQTT Broker local bằng Docker thay vì `broker.emqx.io`:
+   ```bash
+   docker compose up -d
+   ```
+   Sau đó đổi `MQTT_HOST=127.0.0.1` trong `backend/.env` (và trong `esp32_firmware/src/main.cpp` nếu chạy firmware với broker local).
+3. Chạy Backend:
+   ```bash
+   cargo run
+   ```
+   Khi khởi động thành công, server sẽ lắng nghe tại:
+   - REST API: `http://127.0.0.1:3000/api/v1`
+   - WebSocket: `ws://127.0.0.1:3000/ws`
+
+---
+
+### Bước 3: Biên dịch và mô phỏng ESP32 trên Wokwi
+
+Firmware ESP32 được cấu hình sẵn cho `CHIP_ID = "QTRUNG000001"` kết nối WiFi `Wokwi-GUEST` và broker `broker.emqx.io:1883`:
+
+- **Sơ đồ chân (GPIO)** theo [`esp32_firmware/diagram.json`](esp32_firmware/diagram.json):
+  - `GPIO 2`: Đèn LED vàng (Đèn thông minh) — `smarthome/QTRUNG000001/light`
+  - `GPIO 4`: Đèn LED xanh (Quạt thông minh) — `smarthome/QTRUNG000001/fan`
+  - `GPIO 12`: Công tắc vật lý Đèn
+  - `GPIO 14`: Công tắc vật lý Quạt
+  - `GPIO 15`: Cảm biến nhiệt độ & độ ẩm **DHT22**
+  - `GPIO 36 (VP)`: Cảm biến ánh sáng **LDR**
+  - `GPIO 13`: Cảm biến chuyển động **PIR**
+- **Cách chạy**:
+  1. Mở thư mục `esp32_firmware/` trong VS Code đã cài đặt **PlatformIO IDE** và **Wokwi Simulator**.
+  2. Build firmware bằng PlatformIO (tạo `.pio/build/esp32dev/firmware.bin` và `firmware.elf`):
+     ```bash
+     cd esp32_firmware
+     pio run
+     ```
+  3. Mở file `diagram.json` và nhấn **Start Simulation (Play)** trên Wokwi.
+  4. Khi kết nối thành công, ESP32 tự gửi gói tin Discovery lên `smarthome/discovery` để Web/Mobile có thể dùng tính năng **Quét thiết bị (Wokwi)** thêm vào nhà.
+
+---
+
+### Bước 4: Chạy Web Dashboard (React + Vite)
+
+1. Di chuyển vào thư mục `web/`:
+   ```bash
+   cd web
+   ```
+2. Kiểm tra file `web/.env`:
+   ```env
+   VITE_API_URL=http://127.0.0.1:3000/api/v1
+   ```
+   *(Nếu backend chạy qua tên miền/ngrok hoặc IP LAN khác, cập nhật lại `VITE_API_URL` tương ứng; `WS_URL` sẽ tự động suy ra từ `VITE_API_URL` nếu không đặt `VITE_WS_URL`.)*
+3. Cài đặt thư viện và chạy ở chế độ phát triển:
+   ```bash
+   npm install
+   npm run dev
+   ```
+4. Mở trình duyệt truy cập địa chỉ Vite hiển thị trên terminal (mặc định `http://localhost:5173`).
+
+---
+
+### Bước 5: Chạy Mobile App (Flutter)
+
+1. Di chuyển vào thư mục `mobile/`:
+   ```bash
+   cd mobile
+   ```
+2. Kiểm tra địa chỉ máy chủ mặc định trong [`mobile/lib/services/api_service.dart`](mobile/lib/services/api_service.dart):
+   - Hiện tại `_baseUrl` được cấu hình trỏ tới URL backend trong constructor `ApiService._internal()`.
+   - Khi chạy local:
+     - Trên **Linux/macOS/Windows/Web**: dùng `http://127.0.0.1:3000/api/v1`.
+     - Trên **Android Emulator**: dùng `http://10.0.2.2:3000/api/v1` (hoặc cấu hình tunnel ngrok/IP LAN).
+   - Bạn cũng có thể thay đổi trực tiếp URL máy chủ trong tab **Cài Đặt** của ứng dụng sau khi đăng nhập.
+3. Tải dependencies và chạy ứng dụng:
+   ```bash
+   flutter pub get
+   flutter run
+   ```
+
+---
+
+## 6. Danh sách API chính (Backend)
+
+| Nhóm | Method & Endpoint | Mô tả |
+| :--- | :--- | :--- |
+| **WebSocket** | `GET /ws?token=<JWT>` | Nhận sự kiện realtime `SENSOR_UPDATE`, `DEVICE_UPDATE`, `AI_ALERT`, `AI_SUGGESTION` và gửi `TOGGLE_DEVICE` |
+| **Auth** | `POST /api/v1/auth/register` | Đăng ký tài khoản Chủ nhà (`Owner`) |
+| | `POST /api/v1/auth/login` | Đăng nhập và nhận JWT token |
+| | `GET /api/v1/auth/me` | Lấy thông tin người dùng hiện tại |
+| | `POST /api/v1/auth/forgot-password` | Tạo mã OTP 6 chữ số khôi phục mật khẩu |
+| | `POST /api/v1/auth/reset-password` | Xác nhận OTP và đặt lại mật khẩu mới |
+| **Không gian** | `GET/POST /api/v1/houses`, `PUT/DELETE /api/v1/houses/{id}` | Quản lý danh sách ngôi nhà theo hộ gia đình |
+| | `GET/POST /api/v1/rooms`, `PUT/DELETE /api/v1/rooms/{id}` | Quản lý phòng theo ngôi nhà |
+| **Thiết bị** | `GET/POST /api/v1/devices`, `PUT/DELETE /api/v1/devices/{id}` | Quản lý thiết bị IoT |
+| | `GET /api/v1/devices/discover` | Lấy danh sách thiết bị phát hiện qua MQTT Discovery |
+| | `POST /api/v1/devices/{id}/control` | Bật/tắt thiết bị (gửi lệnh MQTT & broadcast WebSocket) |
+| **Tự động hóa** | `GET/POST /api/v1/automations`, `DELETE /api/v1/automations/{id}` | Quản lý kịch bản IF–THEN |
+| | `POST /api/v1/automations/{id}/toggle` | Bật/tắt kịch bản tự động hóa |
+| **Điện năng** | `GET /api/v1/energy/analytics?period=day\|week\|month` | Thống kê sản lượng (kWh), chi phí và công suất đỉnh |
+| **AI** | `GET /api/v1/ai/alerts` | Danh sách cảnh báo bất thường Z-Score |
+| | `POST /api/v1/ai/simulate-anomaly` | Kiểm thử phát hiện bất thường trên cảm biến thật |
+| | `GET /api/v1/ai/suggestions` | Danh sách gợi ý thông minh đang chờ duyệt |
+| | `POST /api/v1/ai/suggestions/analyze` | Kích hoạt AI quét thói quen & cảm biến |
+| | `POST /api/v1/ai/suggestions/{id}/apply` | Áp dụng gợi ý (tạo automation hoặc bật/tắt ngay) |
+| | `POST /api/v1/ai/suggestions/{id}/dismiss` | Bỏ qua gợi ý |
+| **Người dùng** | `GET/POST /api/v1/users`, `PUT/DELETE /api/v1/users/{id}` | Quản lý tài khoản phụ (`Admin`, `Member`, `Guest`) |
+
+---
+
+## 7. Dữ liệu Excel mẫu
+
+Thư mục [`data/`](data/) có sẵn các file Excel mẫu phục vụ kiểm thử tính năng nhập dữ liệu hàng loạt:
+- `Danh_Sach_Nha_Phong_2026-11-18.xlsx`
+- `Danh_Sach_Thiet_Bi_2026-11-18.xlsx`
+- `SmartHome_Accounts_2026-11-18.xlsx`
