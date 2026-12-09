@@ -12,13 +12,18 @@ typedef JsonList = List<JsonMap>;
 class ApiService extends ChangeNotifier {
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
+  // ApiService._internal() {
+  //   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+  //     _baseUrl = 'http://127.0.0.1:3000/api/v1';
+  //   }
+  // }
+
+  // String _baseUrl = 'http://localhost:3000/api/v1';
   ApiService._internal() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      _baseUrl = 'http://127.0.0.1:3000/api/v1';
-    }
+    _baseUrl = 'https://citadel-submitter-fretted.ngrok-free.dev/api/v1';
   }
 
-  String _baseUrl = 'http://localhost:3000/api/v1';
+  String _baseUrl = 'https://citadel-submitter-fretted.ngrok-free.dev/api/v1';
   String? _token;
   JsonMap? _currentUser;
 
