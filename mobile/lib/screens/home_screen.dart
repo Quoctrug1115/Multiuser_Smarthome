@@ -8,12 +8,16 @@ import '../services/api_service.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/home/activity_log_section.dart';
+import '../widgets/home/ai_hint_banner.dart';
 import '../widgets/home/device_card.dart';
-import '../widgets/home/icon_orb.dart';
 import '../widgets/home/device_dialogs.dart';
 import '../widgets/home/device_excel_sheet.dart';
+import '../widgets/home/device_filter_bar.dart';
+import '../widgets/home/device_grid.dart';
 import '../widgets/home/sensor_overview_section.dart';
 import '../widgets/home/space_manager_sheet.dart';
+import '../widgets/home/space_selector.dart';
 import '../widgets/glass.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -367,6 +371,46 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
   }
 
+  Future<void> _controlDevice(JsonMap device, bool newVal) async {
+    final id = (device['id'] ?? '').toString();
+    final name = (device['name'] ?? 'Thiết bị').toString();
+    final topic = (device['mqtt_topic'] ?? '').toString();
+
+    final cmd = newVal ? 'ON' : 'OFF';
+    setState(() {
+      device['is_on'] = newVal;
+      device['status'] = cmd;
+    });
+    try {
+      await _api.controlDevice(id, cmd, mqttTopic: topic);
+      _addLog('${newVal ? "Bật" : "Tắt"} $name ($cmd)', 'DEVICE');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        device['is_on'] = !newVal;
+        device['status'] = !newVal ? 'ON' : 'OFF';
+      });
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
+    }
+  }
+
+  Future<void> _deleteDevice(JsonMap device) async {
+    final id = (device['id'] ?? '').toString();
+    final name = (device['name'] ?? 'Thiết bị').toString();
+
+    try {
+      await _api.deleteDevice(id);
+      setState(() {
+        _deletedDeviceIds.add(id);
+        _devices.removeWhere((d) => (d['id'] ?? '').toString() == id);
+      });
+      _addLog('Xóa thiết bị: $name', 'DEVICE');
+      _showSnack('Đã xóa $name');
+    } catch (e) {
+      _showSnack(e.toString().replaceFirst('Exception: ', ''), isError: true);
+    }
+  }
+
   @override
   void dispose() {
     _sensorSub?.cancel();
@@ -445,7 +489,30 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 95),
           children: [
             // 1. BỘ CHỌN KHÔNG GIAN NHÀ & PHÒNG
-            _buildSpaceSelector(isDark, isOwner, cyan, green),
+            SpaceSelector(
+              isDark: isDark,
+              isOwner: isOwner,
+              cyan: cyan,
+              houses: _houses,
+              visibleRooms: _visibleRooms,
+              selectedHouseId: _selectedHouseId,
+              selectedRoomId: _selectedRoomId,
+              onSelectHouse: (houseId) => setState(() {
+                _selectedHouseId = houseId;
+                _selectedRoomId = 'ALL';
+              }),
+              onSelectRoom: (roomId) =>
+                  setState(() => _selectedRoomId = roomId),
+              onManageSpaces: () => showSpaceManagerSheet(
+                context: context,
+                isDark: isDark,
+                api: _api,
+                getHouses: () => _houses,
+                getRooms: () => _rooms,
+                onSnack: _showSnack,
+                onReloadSpaces: _loadSpacesAndDevices,
+              ),
+            ),
             const SizedBox(height: 14),
 
             // 2. GIÁM SÁT MÔI TRƯỜNG & CÔNG SUẤT TẢI
@@ -460,7 +527,12 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 16),
 
             // 3. THẺ GỢI Ý TỐI ƯU AI
-            _buildAiSuggestionBanner(isDark, cyan),
+            AiHintBanner(
+              isDark: isDark,
+              temperature: _temperature,
+              humidity: _humidity,
+              lux: _lux,
+            ),
             const SizedBox(height: 16),
 
             // 4. DANH SÁCH THIẾT BỊ KẾT NỐI
@@ -517,7 +589,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            _buildSearchAndTypeFilter(isDark, cyan),
+            DeviceFilterBar(
+              isDark: isDark,
+              cyan: cyan,
+              searchController: _searchController,
+              selectedType: _selectedType,
+              onSearchChanged: () => setState(() {}),
+              onSelectType: (type) => setState(() => _selectedType = type),
+            ),
             const SizedBox(height: 12),
             if (_isLoading)
               Padding(
@@ -545,42 +624,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               )
             else
-              ..._deviceGrid(
+              ...deviceGrid(
+                context,
                 filteredList.map((device) {
-                  final id = (device['id'] ?? '').toString();
-                  final name = (device['name'] ?? 'Thiết bị').toString();
-                  final topic = (device['mqtt_topic'] ?? '').toString();
-
                   return HomeDeviceCard(
                     device: device,
                     roomName: _resolveRoomName(device),
                     isDark: isDark,
                     isOwner: isOwner,
                     canControl: canControl,
-                    onToggle: (newVal) async {
-                      final cmd = newVal ? 'ON' : 'OFF';
-                      setState(() {
-                        device['is_on'] = newVal;
-                        device['status'] = cmd;
-                      });
-                      try {
-                        await _api.controlDevice(id, cmd, mqttTopic: topic);
-                        _addLog(
-                          '${newVal ? "Bật" : "Tắt"} $name ($cmd)',
-                          'DEVICE',
-                        );
-                      } catch (e) {
-                        if (!mounted) return;
-                        setState(() {
-                          device['is_on'] = !newVal;
-                          device['status'] = !newVal ? 'ON' : 'OFF';
-                        });
-                        _showSnack(
-                          e.toString().replaceFirst('Exception: ', ''),
-                          isError: true,
-                        );
-                      }
-                    },
+                    onToggle: (newVal) => _controlDevice(device, newVal),
                     onEdit: () => showDeviceFormDialog(
                       context: context,
                       isDark: isDark,
@@ -591,448 +644,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       onSnack: _showSnack,
                       onRefresh: _loadSpacesAndDevices,
                     ),
-                    onDelete: () async {
-                      try {
-                        await _api.deleteDevice(id);
-                        setState(() {
-                          _deletedDeviceIds.add(id);
-                          _devices.removeWhere(
-                            (d) => (d['id'] ?? '').toString() == id,
-                          );
-                        });
-                        _addLog('Xóa thiết bị: $name', 'DEVICE');
-                        _showSnack('Đã xóa $name');
-                      } catch (e) {
-                        _showSnack(
-                          e.toString().replaceFirst('Exception: ', ''),
-                          isError: true,
-                        );
-                      }
-                    },
+                    onDelete: () => _deleteDevice(device),
                   );
                 }).toList(),
               ),
             const SizedBox(height: 16),
 
             // 5. NHẬT KÝ HOẠT ĐỘNG HỆ THỐNG
-            _buildActivityLogSection(isDark, green),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Xếp ô thiết bị thành 2 cột; màn hình hẹp hoặc chữ phóng to thì 1 cột.
-  List<Widget> _deviceGrid(List<Widget> cards) {
-    final media = MediaQuery.of(context);
-    final columns =
-        media.size.width >= 370 && media.textScaler.scale(10) <= 11.5 ? 2 : 1;
-
-    return [
-      for (var i = 0; i < cards.length; i += columns)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: columns == 1
-              ? cards[i]
-              : IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: cards[i]),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: i + 1 < cards.length
-                            ? cards[i + 1]
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
-                  ),
-                ),
-        ),
-    ];
-  }
-
-  Widget _buildSpaceSelector(
-    bool isDark,
-    bool isOwner,
-    Color cyan,
-    Color green,
-  ) {
-    return GlassCard(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        gradient: AppColors.getGlass(isDark),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.getBorder(isDark)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(Icons.home_work_outlined, color: cyan, size: 17),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Không gian điều khiển',
-                        style: TextStyle(
-                          color: AppColors.getTextPrimary(isDark),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (isOwner)
-                InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => showSpaceManagerSheet(
-                    context: context,
-                    isDark: isDark,
-                    api: _api,
-                    getHouses: () => _houses,
-                    getRooms: () => _rooms,
-                    onSnack: _showSnack,
-                    onReloadSpaces: _loadSpacesAndDevices,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.getPrimaryTint(isDark, 0.15),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(
-                      'Thêm nhà / phòng',
-                      style: TextStyle(
-                        color: cyan,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildSpacePill(
-                  'Tất cả nhà (${_houses.length})',
-                  _selectedHouseId == 'ALL',
-                  cyan,
-                  isDark,
-                  () => setState(() {
-                    _selectedHouseId = 'ALL';
-                    _selectedRoomId = 'ALL';
-                  }),
-                ),
-                ..._houses.map(
-                  (h) => _buildSpacePill(
-                    (h['name'] ?? '').toString(),
-                    _selectedHouseId == h['id'].toString(),
-                    cyan,
-                    isDark,
-                    () => setState(() {
-                      _selectedHouseId = h['id'].toString();
-                      _selectedRoomId = 'ALL';
-                    }),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_visibleRooms.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildRoomOrb(
-                    Icons.home_outlined,
-                    'Tất cả phòng',
-                    _selectedRoomId == 'ALL',
-                    isDark,
-                    () => setState(() => _selectedRoomId = 'ALL'),
-                  ),
-                  ..._visibleRooms.map(
-                    (r) => _buildRoomOrb(
-                      Icons.meeting_room_outlined,
-                      (r['name'] ?? '').toString(),
-                      _selectedRoomId == r['id'].toString(),
-                      isDark,
-                      () =>
-                          setState(() => _selectedRoomId = r['id'].toString()),
-                    ),
-                  ),
-                ],
-              ),
+            ActivityLogSection(
+              isDark: isDark,
+              green: green,
+              logs: _logs,
+              onClear: () => setState(() => _logs.clear()),
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRoomOrb(
-    IconData icon,
-    String label,
-    bool selected,
-    bool isDark,
-    VoidCallback onTap,
-  ) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          width: 84,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          child: Column(
-            children: [
-              IconOrb(icon: icon, isDark: isDark, active: selected, size: 48),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected
-                      ? AppColors.getTextPrimary(isDark)
-                      : AppColors.getTextSecondary(isDark),
-                  fontSize: 12,
-                  height: 1.25,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildSpacePill(
-    String label,
-    bool selected,
-    Color color,
-    bool isDark,
-    VoidCallback onTap,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 7),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.getTint(isDark, color, 0.2)
-                : AppColors.getBackground(isDark),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? color : AppColors.getBorder(isDark),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? color : AppColors.getTextSecondary(isDark),
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAiSuggestionBanner(bool isDark, Color cyan) {
-    final temp = _temperature;
-    final hum = _humidity;
-    final luxVal = _lux;
-
-    final hint = (temp == null || hum == null || luxVal == null)
-        ? 'Đang chờ dữ liệu cảm biến từ ESP32 qua MQTT...'
-        : temp > 31
-        ? 'Nhiệt độ phòng đạt ${temp.toStringAsFixed(1)}°C. Đề xuất bật quạt hoặc điều hòa làm mát.'
-        : luxVal < 250
-        ? 'Cường độ ánh sáng thấp (${luxVal.toStringAsFixed(0)} lx). Đề xuất bật đèn chiếu sáng.'
-        : 'Môi trường ổn định (${temp.toStringAsFixed(1)}°C • ${hum.toStringAsFixed(0)}%). Hệ thống AI đang giám sát.';
-
-    return GlassCard(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        gradient: AppColors.getGlass(isDark),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.getPrimary(isDark).withOpacity(0.45),
-        ),
-      ),
-      child: Row(
-        children: [
-          IconOrb(icon: Icons.psychology_alt, isDark: isDark),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              hint,
-              style: TextStyle(
-                color: AppColors.getTextSecondary(isDark),
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearchAndTypeFilter(bool isDark, Color cyan) {
-    return Column(
-      children: [
-        TextField(
-          controller: _searchController,
-          onChanged: (_) => setState(() {}),
-          style: TextStyle(
-            color: AppColors.getTextPrimary(isDark),
-            fontSize: 14,
-          ),
-          decoration: InputDecoration(
-            hintText: 'Tìm thiết bị hoặc MQTT topic...',
-            hintStyle: TextStyle(
-              color: AppColors.getTextSecondary(isDark),
-              fontSize: 13,
-            ),
-            prefixIcon: Icon(Icons.search, color: cyan, size: 19),
-            filled: true,
-            fillColor: AppColors.getPanel(isDark),
-            isDense: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(22),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: ['TẤT CẢ', 'LIGHT', 'SWITCH', 'FAN', 'AC', 'SENSOR']
-                .map(
-                  (t) => _buildSpacePill(
-                    HomeDeviceCard.labelForType(t),
-                    _selectedType == t,
-                    cyan,
-                    isDark,
-                    () => setState(() => _selectedType = t),
-                  ),
-                )
-                .toList(),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActivityLogSection(bool isDark, Color green) {
-    return GlassCard(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: AppColors.getGlass(isDark),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.getBorder(isDark)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(Icons.history, color: green, size: 17),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Nhật ký hoạt động hệ thống',
-                        style: TextStyle(
-                          color: AppColors.getTextPrimary(isDark),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_logs.isNotEmpty)
-                InkWell(
-                  onTap: () => setState(() => _logs.clear()),
-                  child: Text(
-                    'Xóa log',
-                    style: TextStyle(
-                      color: AppColors.getTextSecondary(isDark),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (_logs.isEmpty)
-            Text(
-              'Chưa có nhật ký hoạt động mới.',
-              style: TextStyle(
-                color: AppColors.getTextSecondary(isDark),
-                fontSize: 12,
-              ),
-            )
-          else
-            ..._logs
-                .take(8)
-                .map(
-                  (log) => Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: RichText(
-                      text: TextSpan(
-                        style: const TextStyle(fontSize: 12),
-                        children: [
-                          TextSpan(
-                            text: '[${log['time']}] ',
-                            style: TextStyle(
-                              color: green,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          TextSpan(
-                            text: log['message'],
-                            style: TextStyle(
-                              color: AppColors.getTextSecondary(isDark),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-        ],
       ),
     );
   }

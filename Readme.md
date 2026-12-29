@@ -55,12 +55,17 @@ smarthome/
 │   ├── docker-compose.yml       # Mosquitto MQTT Broker (tùy chọn chạy local)
 │   ├── mosquitto/config/
 │   └── src/
-│       ├── main.rs              # Entry point, Router, MQTT Worker, WebSocket, Automation & Energy Meter
-│       ├── ai/                  # Phát hiện bất thường Z-Score & khai phá thói quen
-│       ├── controllers/         # Auth, House, Room, Device, Automation, Energy, AI, User, Guest
-│       ├── db/                  # Cấu hình DB & schema smarthome.sql
-│       ├── models/              # Structs & DTOs
-│       └── services/            # JWT, Argon2 & RBAC
+│       ├── main.rs             # Khởi động: nối các phần bên dưới lại với nhau
+│       ├── routes.rs           # Danh sách API
+│       ├── state.rs            # Trạng thái dùng chung (AppState)
+│       ├── automation.rs       # Luật tự động hóa theo cảm biến và theo giờ
+│       ├── mqtt/               # worker (kết nối, phân loại gói tin), state_sync, availability, telemetry, discovery
+│       ├── ws/socket.rs        # WebSocket realtime
+│       ├── ai/                 # Phát hiện bất thường Z-Score & khai phá thói quen
+│       ├── controllers/        # Auth, House, Room, Device, Automation, Energy, AI, User, Guest
+│       ├── db/                 # Kết nối (pool), bổ sung bảng/cột (schema) & smarthome.sql
+│       ├── models/             # Structs & DTOs
+│       └── services/           # JWT, Argon2, RBAC, nhật ký thiết bị, đo điện năng
 ├── esp32_firmware/              # Firmware ESP32 (PlatformIO + Wokwi)
 │   ├── platformio.ini
 │   ├── diagram.json             # Sơ đồ phần cứng Wokwi (ESP32, LED, Button, DHT22, LDR, PIR)
@@ -73,6 +78,7 @@ smarthome/
 │       ├── context/AuthContext.tsx
 │       ├── hooks/useSmartHomeSocket.ts
 │       ├── components/          # AuthScreen, Sidebar, TopHeader, EnergyAnalyticsPanel & các tab
+│       │   └── tabs/devices/    # Các phần của tab Thiết bị: form thêm, bộ lọc, nhập Excel
 │       └── utils/               # API helper & Excel helper
 ├── mobile/                      # Ứng dụng Flutter
 │   ├── pubspec.yaml
@@ -80,10 +86,10 @@ smarthome/
 │       ├── main.dart
 │       ├── models/
 │       ├── screens/             # Login, MainTab, Home, SpaceDeviceManagement, Energy, Automation, AiAlerts, UserManagement, Settings
-│       ├── services/            # ApiService & WebSocketService
+│       ├── services/            # ApiService (services/api/ chia theo nhóm API) & WebSocketService
 │       ├── theme/
 │       ├── utils/
-│       └── widgets/
+│       └── widgets/             # home/, spaces/, ai/, users/: các phần của từng màn hình
 ├── data/                        # File Excel mẫu (Nhà/Phòng, Thiết bị, Tài khoản)
 ├── commands/
 ├── sensors/

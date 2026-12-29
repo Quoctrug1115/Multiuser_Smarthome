@@ -9,7 +9,11 @@ import '../services/api_service.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/ai/ai_monitor_card.dart';
+import '../widgets/ai/alert_card.dart';
+import '../widgets/ai/suggestion_card.dart';
 import '../widgets/glass.dart';
+import '../widgets/spaces/space_widgets.dart';
 
 class AiAlertsScreen extends StatefulWidget {
   final VoidCallback? onViewed;
@@ -442,34 +446,6 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
     }).toList();
   }
 
-  String _formatTimestamp(String raw) {
-    if (raw.trim().isEmpty) return 'Vừa xong';
-    final parsed = DateTime.tryParse(raw);
-    if (parsed != null) {
-      final local = parsed.toLocal();
-      final hh = local.hour.toString().padLeft(2, '0');
-      final mm = local.minute.toString().padLeft(2, '0');
-      final ss = local.second.toString().padLeft(2, '0');
-      final dd = local.day.toString().padLeft(2, '0');
-      final mo = local.month.toString().padLeft(2, '0');
-      return '$hh:$mm:$ss $dd/$mo';
-    }
-    return raw;
-  }
-
-  Color _severityColor(String severity, Color cyan, bool isDark) {
-    switch (severity.trim().toLowerCase()) {
-      case 'critical':
-      case 'high':
-        return AppColors.getDanger(isDark);
-      case 'medium':
-      case 'warning':
-        return AppColors.getTextPrimary(isDark);
-      default:
-        return cyan;
-    }
-  }
-
   @override
   void dispose() {
     _alertSub?.cancel();
@@ -499,205 +475,18 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
           children: [
             // 1. KHỐI GIÁM SÁT BẤT THƯỜNG AI TỪ DỮ LIỆU THỰC TẾ
-            GlassCard(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: AppColors.getGlass(isDark),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.getBorder(isDark)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.psychology, color: cyan, size: 22),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Trợ lý & giám sát AI (Z-Score)',
-                          style: TextStyle(
-                            color: AppColors.getTextPrimary(isDark),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        // decoration: BoxDecoration(
-                        //   color: (wsConnected ? green : amber).withOpacity(
-                        //     0.16,
-                        //   ),
-                        //   borderRadius: BorderRadius.circular(20),
-                        //   border: Border.all(
-                        //     color: (wsConnected ? green : amber).withOpacity(
-                        //       0.5,
-                        //     ),
-                        //   ),
-                        // ),
-                        // child: Text(
-                        //   wsConnected ? 'LIVE MQTT' : 'ĐỒNG BỘ API',
-                        //   style: TextStyle(
-                        //     color: wsConnected ? green : amber,
-                        //     fontSize: 12,
-                        //     fontWeight: FontWeight.w600,
-                        //   ),
-                        // ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  // Text(
-                  //   'Phân tích trực tiếp luồng dữ liệu cảm biến thật và học thói quen điều khiển thiết bị của hộ gia đình.',
-                  //   style: TextStyle(
-                  //     color: AppColors.getTextSecondary(isDark),
-                  //     fontSize: 13,
-                  //     height: 1.4,
-                  //   ),
-                  // ),
-                  if (sensor != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Nguồn cảm biến: ${sensor['name'] ?? sensor['mqtt_topic']}',
-                      style: TextStyle(
-                        color: green,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  // Hàng chỉ số cảm biến thực tế đang đo
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _buildLiveMetricBox(
-                            isDark: isDark,
-                            label: 'Nhiệt độ',
-                            value: _liveTemp != null
-                                ? '${_liveTemp!.toStringAsFixed(1)}°C'
-                                : '-- °C',
-                            color: (_liveTemp ?? 0) >= 45
-                                ? AppColors.getDanger(isDark)
-                                : amber,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildLiveMetricBox(
-                            isDark: isDark,
-                            label: 'Độ ẩm',
-                            value: _liveHumidity != null
-                                ? '${_liveHumidity!.toStringAsFixed(0)}%'
-                                : '-- %',
-                            color: cyan,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildLiveMetricBox(
-                            isDark: isDark,
-                            label: 'Công suất tải',
-                            value: () {
-                              final totalCap = _realDevices
-                                  .map((e) => Device.fromJson(e))
-                                  .where(
-                                    (d) =>
-                                        d.deviceType.toLowerCase() != 'sensor',
-                                  )
-                                  .fold<double>(
-                                    0.0,
-                                    (sum, d) => sum + d.ratedPowerWatt,
-                                  );
-                              final pct = totalCap > 0
-                                  ? ((_activePowerWatt / totalCap) * 100)
-                                        .round()
-                                  : 0;
-                              return '${_activePowerWatt.toStringAsFixed(0)} W ($pct%)';
-                            }(),
-                            color: green,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_api.isAdmin) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _isAnalyzingSuggestions
-                                ? null
-                                : _handleAnalyzeSuggestions,
-                            icon: Icon(
-                              Icons.auto_awesome,
-                              size: 16,
-                              color: cyan,
-                            ),
-                            label: Text(
-                              _isAnalyzingSuggestions
-                                  ? 'Đang quét...'
-                                  : 'Quét gợi ý AI',
-                              style: TextStyle(
-                                color: cyan,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(color: cyan.withOpacity(0.5)),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: (_isSimulating || sensor == null)
-                                ? null
-                                : _handleSimulateRealSensorAnomaly,
-                            icon: Icon(
-                              Icons.bolt,
-                              size: 16,
-                              color: AppColors.getDanger(isDark),
-                            ),
-                            label: Text(
-                              _isSimulating
-                                  ? 'Đang tính...'
-                                  : 'Kiểm thử Z-Score',
-                              style: TextStyle(
-                                color: AppColors.getDanger(isDark),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(
-                                color: AppColors.getDanger(isDark)
-                                    .withOpacity(0.5),
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
+            AiMonitorCard(
+              isDark: isDark,
+              isAdmin: _api.isAdmin,
+              sensor: sensor,
+              liveTemp: _liveTemp,
+              liveHumidity: _liveHumidity,
+              activePowerWatt: _activePowerWatt,
+              devices: _realDevices,
+              isAnalyzing: _isAnalyzingSuggestions,
+              isSimulating: _isSimulating,
+              onAnalyze: _handleAnalyzeSuggestions,
+              onSimulate: _handleSimulateRealSensorAnomaly,
             ),
             const SizedBox(height: 16),
 
@@ -753,12 +542,15 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
               )
             else
               ..._suggestions.map(
-                (sug) => _buildSuggestionCard(
+                (sug) => SuggestionCard(
                   sug: sug,
                   isDark: isDark,
                   cyan: cyan,
                   green: green,
                   amber: amber,
+                  isBusy: _processingSuggestionId == sug.id,
+                  onApply: () => _handleApplySuggestion(sug),
+                  onDismiss: () => _handleDismissSuggestion(sug),
                 ),
               ),
             const SizedBox(height: 16),
@@ -768,26 +560,26 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildFilterPill(
-                    'Tất cả (${_alerts.length})',
-                    _selectedSeverity == 'ALL',
-                    cyan,
-                    isDark,
-                    () => setState(() => _selectedSeverity = 'ALL'),
+                  SpacePill(
+                    label: 'Tất cả (${_alerts.length})',
+                    selected: _selectedSeverity == 'ALL',
+                    color: cyan,
+                    isDark: isDark,
+                    onTap: () => setState(() => _selectedSeverity = 'ALL'),
                   ),
-                  _buildFilterPill(
-                    'Mức cao (HIGH)',
-                    _selectedSeverity == 'HIGH',
-                    AppColors.getDanger(isDark),
-                    isDark,
-                    () => setState(() => _selectedSeverity = 'HIGH'),
+                  SpacePill(
+                    label: 'Mức cao (HIGH)',
+                    selected: _selectedSeverity == 'HIGH',
+                    color: AppColors.getDanger(isDark),
+                    isDark: isDark,
+                    onTap: () => setState(() => _selectedSeverity = 'HIGH'),
                   ),
-                  _buildFilterPill(
-                    'Cảnh báo (WARNING)',
-                    _selectedSeverity == 'WARNING',
-                    amber,
-                    isDark,
-                    () => setState(() => _selectedSeverity = 'WARNING'),
+                  SpacePill(
+                    label: 'Cảnh báo (WARNING)',
+                    selected: _selectedSeverity == 'WARNING',
+                    color: amber,
+                    isDark: isDark,
+                    onTap: () => setState(() => _selectedSeverity = 'WARNING'),
                   ),
                 ],
               ),
@@ -882,350 +674,10 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                 ),
               )
             else
-              ...filtered.map((alert) {
-                final badgeColor = _severityColor(alert.severity, cyan, isDark);
-                final severityLabel = alert.severity.trim().isEmpty
-                    ? 'HIGH'
-                    : alert.severity.toUpperCase();
-
-                final metaParts = <String>[];
-                if (alert.deviceName != null &&
-                    alert.deviceName!.trim().isNotEmpty) {
-                  metaParts.add('Thiết bị: ${alert.deviceName}');
-                }
-                if (alert.roomName != null &&
-                    alert.roomName!.trim().isNotEmpty) {
-                  metaParts.add('Phòng: ${alert.roomName}');
-                }
-                if (alert.sensorValue != null) {
-                  metaParts.add(
-                    'Giá trị đo: ${alert.sensorValue!.toStringAsFixed(1)}',
-                  );
-                }
-                if (alert.zScore != null) {
-                  metaParts.add('Z-Score: ${alert.zScore!.toStringAsFixed(2)}');
-                }
-
-                return GlassCard(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    gradient: AppColors.getGlass(isDark),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: badgeColor.withOpacity(0.45)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            color: badgeColor,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              alert.title,
-                              style: TextStyle(
-                                color: AppColors.getTextPrimary(isDark),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.getTint(
-                                isDark,
-                                badgeColor,
-                                0.18,
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              severityLabel,
-                              style: TextStyle(
-                                color: badgeColor,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (alert.message.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          alert.message,
-                          style: TextStyle(
-                            color: AppColors.getTextSecondary(isDark),
-                            fontSize: 13,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                      if (metaParts.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          metaParts.join(' • '),
-                          style: TextStyle(
-                            color: cyan,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 8),
-                      Text(
-                        'Thời gian: ${_formatTimestamp(alert.createdAt)}',
-                        style: TextStyle(
-                          color: AppColors.getTextSecondary(isDark),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
+              ...filtered.map(
+                (alert) => AlertCard(alert: alert, isDark: isDark, cyan: cyan),
+              ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSuggestionCard({
-    required AiSuggestion sug,
-    required bool isDark,
-    required Color cyan,
-    required Color green,
-    required Color amber,
-  }) {
-    final typeUpper = sug.suggestionType.trim().toUpperCase();
-    final Color accentColor;
-    final String typeLabel;
-
-    if (typeUpper == 'ENERGY') {
-      accentColor = green;
-      typeLabel = '⚡ Tiết kiệm điện';
-    } else if (typeUpper == 'COMFORT') {
-      accentColor = amber;
-      typeLabel = '🌡️ Tiện nghi cảm biến';
-    } else {
-      accentColor = cyan;
-      typeLabel = '🕒 Thói quen sử dụng';
-    }
-
-    final isBusy = _processingSuggestionId == sug.id;
-
-    return GlassCard(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: AppColors.getGlass(isDark),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: accentColor.withOpacity(0.45)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.getTint(isDark, accentColor, 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  typeLabel,
-                  style: TextStyle(
-                    color: accentColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.getPrimaryTint(isDark, 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'Tin cậy ${sug.confidencePercent}%',
-                  style: TextStyle(
-                    color: cyan,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            sug.title,
-            style: TextStyle(
-              color: AppColors.getTextPrimary(isDark),
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (sug.description.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              sug.description,
-              style: TextStyle(
-                color: AppColors.getTextSecondary(isDark),
-                fontSize: 13,
-                height: 1.35,
-              ),
-            ),
-          ],
-          const SizedBox(height: 6),
-          Text(
-            'Thiết bị: ${sug.deviceName}${sug.roomName != null && sug.roomName!.isNotEmpty ? ' • ${sug.roomName}' : ''}',
-            style: TextStyle(
-              color: cyan,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: isBusy
-                      ? null
-                      : () => _handleDismissSuggestion(sug),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppColors.getBorder(isDark)),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(
-                    'Bỏ qua',
-                    style: TextStyle(
-                      color: AppColors.getTextSecondary(isDark),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 2,
-                child: ElevatedButton(
-                  onPressed: isBusy ? null : () => _handleApplySuggestion(sug),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: cyan,
-                    foregroundColor: AppColors.getOnPrimary(isDark),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Text(
-                    isBusy
-                        ? 'Đang xử lý...'
-                        : (sug.isAutomation
-                              ? '✓ Tạo kịch bản tự động'
-                              : '✓ Áp dụng ngay'),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLiveMetricBox({
-    required bool isDark,
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.getBackground(isDark),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.getBorder(isDark)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: AppColors.getTextSecondary(isDark),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: TextStyle(
-              color: color,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFilterPill(
-    String label,
-    bool selected,
-    Color color,
-    bool isDark,
-    VoidCallback onTap,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.getTint(isDark, color, 0.2)
-                : AppColors.getPanel(isDark),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? color : AppColors.getBorder(isDark),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? color : AppColors.getTextSecondary(isDark),
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
         ),
       ),
     );
