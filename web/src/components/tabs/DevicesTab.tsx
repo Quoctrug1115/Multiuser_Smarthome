@@ -795,7 +795,7 @@ export function DevicesTab({
               <h2 className="text-base font-semibold">
                 Danh sách kiểm tra dữ liệu từ: {spaceExcelFileName}
               </h2>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted">
                 <span>
                   Tổng cộng: <strong className="text-ink">{excelPreviewSpace.length}</strong> dòng
                 </span>
@@ -827,7 +827,7 @@ export function DevicesTab({
           </div>
 
           <div className="max-h-72 overflow-auto rounded-2xl border border-line">
-            <table className="data-table text-[13px]">
+            <table className="data-table text-[0.8125rem]">
               <thead className="sticky top-0">
                 <tr>
                   <th>Nguồn / Dòng</th>

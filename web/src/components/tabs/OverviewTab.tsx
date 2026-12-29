@@ -167,7 +167,7 @@ export function OverviewTab({
                 <li key={a.id} className="flex items-center justify-between gap-3 py-3 last:pb-0">
                   <div className="min-w-0">
                     <div className="font-semibold">{a.name}</div>
-                    <div className="text-[13px] text-muted">
+                    <div className="text-[0.8125rem] text-muted">
                       IF {a.condition_text} → {a.action_text}
                     </div>
                   </div>
@@ -195,7 +195,7 @@ export function OverviewTab({
               {aiAlerts.slice(0, 3).map((al) => (
                 <li key={al.id} className="py-3 last:pb-0">
                   <div className="font-semibold text-danger">{al.title || al.alert_type}</div>
-                  <div className="text-[13px]">{al.message}</div>
+                  <div className="text-[0.8125rem]">{al.message}</div>
                 </li>
               ))}
             </ul>
@@ -209,7 +209,7 @@ export function OverviewTab({
             Xóa nhật ký
           </Button>
         </SectionHeader>
-        <div className="mt-2 max-h-36 space-y-1 overflow-y-auto text-[13px] text-muted" tabIndex={0} role="log" aria-label="Nhật ký hoạt động">
+        <div className="mt-2 max-h-36 space-y-1 overflow-y-auto text-[0.8125rem] text-muted" tabIndex={0} role="log" aria-label="Nhật ký hoạt động">
           {systemLogs.length === 0 ? (
             <div>Không có nhật ký.</div>
           ) : (

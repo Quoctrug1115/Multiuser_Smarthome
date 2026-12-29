@@ -102,7 +102,7 @@ export function Sidebar({
           <HubLogoIcon size={38} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-base font-semibold">SmartHome IoT</div>
-            <div className="truncate text-[13px] text-muted">{currentUser.name}</div>
+            <div className="truncate text-[0.8125rem] text-muted">{currentUser.name}</div>
           </div>
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={onClose} aria-label="Đóng menu">
             <X size={18} />
@@ -139,7 +139,7 @@ export function Sidebar({
 
         <div className="flex items-center gap-2 border-t border-line py-4 pr-3 pl-5">
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-semibold">
+            <div className="truncate text-[0.8125rem] font-semibold">
               {currentUser.name} ({currentUser.role})
             </div>
             <div className="truncate text-xs text-muted">{currentUser.email}</div>

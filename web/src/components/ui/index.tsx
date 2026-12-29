@@ -28,7 +28,7 @@ export function Button({
     size === 'icon'
       ? 'size-9 shrink-0'
       : size === 'sm'
-      ? 'min-h-8 px-2.5 text-[13px]'
+      ? 'min-h-8 px-2.5 text-[0.8125rem]'
       : 'min-h-10 px-4 text-sm';
   return (
     <button
@@ -59,7 +59,7 @@ export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
       onClick={onChange}
       className="group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full disabled:cursor-not-allowed disabled:opacity-50"
     >
-      <span className={`w-7 text-right text-[13px] font-semibold ${checked ? 'text-live-ink' : 'text-muted'}`}>
+      <span className={`w-7 text-right text-[0.8125rem] font-semibold ${checked ? 'text-live-ink' : 'text-muted'}`}>
         {checked ? 'Bật' : 'Tắt'}
       </span>
       <span
@@ -93,7 +93,7 @@ export function SectionHeader({ title, hint, children, className = '' }: Section
     <div className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-2 ${className}`}>
       <div className="min-w-0 flex-1 basis-40">
         <h2 className="text-base font-semibold">{title}</h2>
-        {hint && <p className="mt-0.5 text-[13px] text-muted">{hint}</p>}
+        {hint && <p className="mt-0.5 text-[0.8125rem] text-muted">{hint}</p>}
       </div>
       {children}
     </div>
@@ -143,7 +143,7 @@ export function Field({
 }) {
   return (
     <label className={`block min-w-0 ${className}`}>
-      <span className="mb-1 block text-[13px] font-medium text-muted">{label}</span>
+      <span className="mb-1 block text-[0.8125rem] font-medium text-muted">{label}</span>
       {children}
     </label>
   );
@@ -201,12 +201,12 @@ export function StatGrid({ stats }: { stats: Stat[] }) {
         <div key={s.label} className="glass flex items-start gap-x-3 gap-y-2 p-4 max-sm:flex-col max-sm:p-3.5">
           <Orb icon={s.icon} />
           <div className="min-w-0 flex-1">
-            <dt className="text-[13px] font-medium text-muted">{s.label}</dt>
+            <dt className="text-[0.8125rem] font-medium text-muted">{s.label}</dt>
             <dd className="flex flex-wrap items-baseline gap-x-1.5">
               <span className="text-2xl font-semibold tracking-tight">{s.value}</span>
               <span className="text-sm text-muted">{s.unit}</span>
             </dd>
-            <dd className="mt-1 text-[13px] font-semibold">{s.status}</dd>
+            <dd className="mt-1 text-[0.8125rem] font-semibold">{s.status}</dd>
             <dd className="text-xs text-muted">{s.note}</dd>
           </div>
         </div>
@@ -237,7 +237,7 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`min-h-8 flex-1 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${
+          className={`min-h-8 flex-1 rounded-full px-3 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors duration-150 ${
             value === o.key ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
           }`}
         >

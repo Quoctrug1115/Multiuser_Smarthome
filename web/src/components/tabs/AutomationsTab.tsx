@@ -19,6 +19,7 @@ const SENSOR_OPTIONS = [
   { label: 'Ánh sáng', key: 'lux', defaultOp: '<', defaultVal: '300' },
   { label: 'Chuyển động', key: 'motion', defaultOp: '==', defaultVal: '1' },
 ];
+const TIME_LABEL = 'Giờ trong ngày';
 
 const OPERATOR_OPTIONS = ['>', '<', '>=', '<=', '=='];
 
@@ -33,6 +34,7 @@ export function AutomationsTab({
   const [fetchedDevices, setFetchedDevices] = useState<Device[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   // State form giống hệt dialog TẠO KỊCH BẢN TỰ ĐỘNG trên Mobile
   const [newAutoName, setNewAutoName] = useState('');
@@ -41,6 +43,9 @@ export function AutomationsTab({
   const [threshold, setThreshold] = useState('30');
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [actionCmd, setActionCmd] = useState<'ON' | 'OFF'>('ON');
+
+  const [timeOfDay, setTimeOfDay] = useState('23:00');
+  const isTimeRule = sensorLabel === TIME_LABEL;
 
   const [newAutoCondition, setNewAutoCondition] = useState('Nhiệt độ > 30');
   const [newAutoAction, setNewAutoAction] = useState('');
@@ -94,8 +99,10 @@ export function AutomationsTab({
 
   // Tự động cập nhật chuỗi Điều kiện kích hoạt (IF)
   useEffect(() => {
-    setNewAutoCondition(`${sensorLabel} ${operator} ${threshold}`.trim());
-  }, [sensorLabel, operator, threshold]);
+    setNewAutoCondition(
+      isTimeRule ? `Thời gian đạt ${timeOfDay}` : `${sensorLabel} ${operator} ${threshold}`.trim()
+    );
+  }, [isTimeRule, timeOfDay, sensorLabel, operator, threshold]);
 
   // Tự động cập nhật chuỗi Hành động thực thi (THEN)
   useEffect(() => {
@@ -149,6 +156,7 @@ export function AutomationsTab({
     setOperator('>');
     setThreshold('30');
     setActionCmd('ON');
+    setFormError('');
     if (actuatorDevices.length > 0) {
       setSelectedDeviceId(String(actuatorDevices[0].id));
     }
@@ -162,6 +170,7 @@ export function AutomationsTab({
     }
 
     setIsSubmitting(true);
+    setFormError('');
     try {
       const res = await fetch(`${API_BASE}/automations`, {
         method: 'POST',
@@ -178,7 +187,12 @@ export function AutomationsTab({
         setNewAutoName('');
         setIsModalOpen(false);
         await onRefresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setFormError(data.error || 'Không thể lưu kịch bản');
       }
+    } catch {
+      setFormError('Không thể kết nối tới máy chủ Backend.');
     } finally {
       setIsSubmitting(false);
     }
@@ -212,7 +226,7 @@ export function AutomationsTab({
     <>
       <PageHeader
         title="Kịch bản tự động hóa (IF - THEN)"
-        hint="Tự động điều khiển thiết bị theo ngưỡng cảm biến nhiệt độ, độ ẩm, ánh sáng và chuyển động."
+        hint="Tự động điều khiển thiết bị theo giờ hoặc theo ngưỡng cảm biến nhiệt độ, độ ẩm, ánh sáng và chuyển động."
       >
         {isOwnerOrAdmin && (
           <Button variant="primary" onClick={openCreateModal}>
@@ -264,7 +278,7 @@ export function AutomationsTab({
       {isModalOpen && (
         <Dialog title="Tạo kịch bản tự động" onClose={() => setIsModalOpen(false)}>
           <div className="mt-4">
-            <div className="mb-2 text-[13px] text-muted">Mẫu kích hoạt nhanh Wokwi:</div>
+            <div className="mb-2 text-[0.8125rem] text-muted">Mẫu kích hoạt nhanh Wokwi:</div>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={() => applyWokwiPreset('HOT_FAN')}>
                 Nóng &gt; 30°C → Bật Quạt
@@ -291,7 +305,7 @@ export function AutomationsTab({
             </Field>
 
             <div className="grid grid-cols-12 gap-3">
-              <Field label="Cảm biến" className="col-span-5">
+              <Field label="Theo" className="col-span-5">
                 <select
                   value={sensorLabel}
                   onChange={(e) => {
@@ -310,31 +324,47 @@ export function AutomationsTab({
                       {s.label}
                     </option>
                   ))}
+                  <option value={TIME_LABEL}>{TIME_LABEL}</option>
                 </select>
               </Field>
-              <Field label="So sánh" className="col-span-3">
-                <select
-                  value={operator}
-                  onChange={(e) => setOperator(e.target.value)}
-                  className="field"
-                >
-                  {OPERATOR_OPTIONS.map((op) => (
-                    <option key={op} value={op}>
-                      {op}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Ngưỡng" className="col-span-4">
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  value={threshold}
-                  onChange={(e) => setThreshold(e.target.value)}
-                  className="field"
-                />
-              </Field>
+              {isTimeRule && (
+                <Field label="Lúc (hằng ngày)" className="col-span-7">
+                  <input
+                    type="time"
+                    required
+                    value={timeOfDay}
+                    onChange={(e) => setTimeOfDay(e.target.value)}
+                    className="field"
+                  />
+                </Field>
+              )}
+              {!isTimeRule && (
+                <>
+                  <Field label="So sánh" className="col-span-3">
+                    <select
+                      value={operator}
+                      onChange={(e) => setOperator(e.target.value)}
+                      className="field"
+                    >
+                      {OPERATOR_OPTIONS.map((op) => (
+                        <option key={op} value={op}>
+                          {op}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Ngưỡng" className="col-span-4">
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      value={threshold}
+                      onChange={(e) => setThreshold(e.target.value)}
+                      className="field"
+                    />
+                  </Field>
+                </>
+              )}
             </div>
 
             <div className="grid grid-cols-12 gap-3">
@@ -385,6 +415,12 @@ export function AutomationsTab({
                 className="field"
               />
             </Field>
+
+            {formError && (
+              <div role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm font-medium text-danger">
+                {formError}
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button variant="ghost" onClick={() => setIsModalOpen(false)}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu, Moon, Sun } from 'lucide-react';
+import { Menu, Moon, Sun, Tv } from 'lucide-react';
 import { Button } from '../ui';
 
 interface TopHeaderProps {
@@ -9,6 +9,8 @@ interface TopHeaderProps {
   userRole: string;
   isDark: boolean;
   onToggleTheme: () => void;
+  isTvMode: boolean;
+  onToggleTvMode: () => void;
   onOpenMenu: () => void;
 }
 
@@ -19,6 +21,8 @@ export function TopHeader({
   userRole,
   isDark,
   onToggleTheme,
+  isTvMode,
+  onToggleTvMode,
   onOpenMenu,
 }: TopHeaderProps) {
   const [clockText, setClockText] = useState('');
@@ -41,17 +45,27 @@ export function TopHeader({
         <Menu size={20} />
       </Button>
 
-      <div className="text-[13px] text-muted">
+      <div className="text-[0.8125rem] text-muted">
         <strong className="text-ink">{housesCount}</strong> nhà •{' '}
         <strong className="text-ink">{roomsCount}</strong> phòng •{' '}
         <strong className="text-ink">{devicesCount}</strong> thiết bị
       </div>
 
-      <div className="ml-auto flex items-center gap-4 text-[13px] text-muted">
+      <div className="ml-auto flex items-center gap-2 text-[0.8125rem] text-muted sm:gap-4">
         <span className="hidden md:inline">
           Vai trò: <strong className="text-ink">{userRole}</strong>
         </span>
         <span className="hidden whitespace-pre sm:inline">{clockText}</span>
+        <Button
+          variant={isTvMode ? 'primary' : 'ghost'}
+          size="icon"
+          onClick={onToggleTvMode}
+          aria-pressed={isTvMode}
+          title="Chế độ tivi: phóng to chữ và nút"
+          aria-label="Chế độ tivi: phóng to chữ và nút"
+        >
+          <Tv size={18} />
+        </Button>
         <Button
           variant="ghost"
           size="icon"

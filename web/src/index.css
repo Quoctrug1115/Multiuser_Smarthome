@@ -163,6 +163,14 @@
 }
 
 @layer base {
+  /* Chế độ tivi: mọi cỡ chữ và khoảng cách tính theo rem nên chỉ cần đổi cỡ gốc */
+  :root[data-tv] {
+    font-size: 22px;
+  }
+  :root[data-tv] .lucide {
+    scale: 1.3;
+  }
+
   body {
     background: var(--page, var(--canvas));
     color: var(--ink);

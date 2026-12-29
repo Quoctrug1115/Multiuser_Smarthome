@@ -37,6 +37,13 @@ function SmartHomeWorkspace() {
     document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
   }, [isDark]);
 
+  // Chế độ tivi: phóng to chữ và nút để đọc được từ xa, nhớ lại cho lần mở sau
+  const [isTvMode, setIsTvMode] = useState(() => localStorage.getItem('smarthome_tv') === '1');
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-tv', isTvMode);
+    localStorage.setItem('smarthome_tv', isTvMode ? '1' : '0');
+  }, [isTvMode]);
+
   const [systemLogs, setSystemLogs] = useState<string[]>([
     'SYSTEM: Khởi động giao diện quản trị SmartHome IoT.',
   ]);
@@ -256,10 +263,12 @@ function SmartHomeWorkspace() {
           userRole={currentUser.role}
           isDark={isDark}
           onToggleTheme={() => setIsDark(!isDark)}
+          isTvMode={isTvMode}
+          onToggleTvMode={() => setIsTvMode(!isTvMode)}
           onOpenMenu={() => setIsMenuOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-6 p-4">
+        <main className="mx-auto w-full max-w-[90rem] flex-1 space-y-6 p-4">
           {activeTab === 'overview' && (
             <OverviewTab
               houses={houses}

@@ -114,7 +114,7 @@ export function EnergySummary({ energyData, period, onOpen }: EnergySummaryProps
             </div>
           </div>
 
-          <h3 className="mt-5 mb-2 text-[13px] font-semibold">Mốc tiêu thụ cao nhất</h3>
+          <h3 className="mt-5 mb-2 text-[0.8125rem] font-semibold">Mốc tiêu thụ cao nhất</h3>
           <ul className="space-y-2">
             {top.map((p, i) => (
               <li key={`${p.label}-${i}`} className="flex items-center gap-3 rounded-2xl bg-sunken py-2.5 pr-4 pl-2.5">

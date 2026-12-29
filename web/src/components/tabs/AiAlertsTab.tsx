@@ -140,7 +140,7 @@ export function AiAlertsTab({
                 <div className="font-semibold text-danger">{al.title || al.alert_type}</div>
                 <div>{al.message}</div>
               </div>
-              <div className="text-[13px] text-muted">{al.created_at}</div>
+              <div className="text-[0.8125rem] text-muted">{al.created_at}</div>
             </li>
           ))}
         </ul>
@@ -163,7 +163,7 @@ export function AiAlertsTab({
                   <h3 className="font-semibold">{sug.title}</h3>
                   {sug.description && <p className="mt-1 text-muted">{sug.description}</p>}
                   {(sug.condition_text || sug.action_text) && (
-                    <p className="mt-2 text-[13px] font-medium">
+                    <p className="mt-2 text-[0.8125rem] font-medium">
                       IF {sug.condition_text || '...'} → THEN {sug.action_text || '...'}
                     </p>
                   )}

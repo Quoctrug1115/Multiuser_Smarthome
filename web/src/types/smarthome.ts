@@ -5,6 +5,8 @@ export interface UserProfile {
   email: string;
   role: string;
   owner_id?: string | null;
+  /** Khách được điều khiển thiết bị đến lúc này. */
+  expires_at?: string | null;
 }
 
 export interface ExcelUserPreviewItem {
@@ -58,6 +60,8 @@ export interface Device {
   room_name?: string | null;
   is_on: boolean;
   is_online?: boolean;
+  /** false khi tài khoản Khách chưa được cấp quyền hoặc đã hết hạn. */
+  can_control?: boolean;
 }
 
 export interface AutomationRule {

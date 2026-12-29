@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
+import { Ban, Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import type { ExcelUserPreviewItem, UserProfile } from '../../types/smarthome';
 import { API_BASE, getAuthHeaders } from '../../utils/api';
 import { getXlsxLib, normalizeExcelKey, readExcelRows } from '../../utils/excelHelpers';
@@ -12,6 +12,15 @@ interface AccountsTabProps {
   onRefresh: () => Promise<void>;
 }
 
+const GUEST_DURATIONS = [
+  { hours: 2, label: '2 giờ' },
+  { hours: 6, label: '6 giờ' },
+  { hours: 12, label: '12 giờ' },
+  { hours: 24, label: '1 ngày' },
+  { hours: 72, label: '3 ngày' },
+  { hours: 168, label: '7 ngày' },
+];
+
 export function AccountsTab({
   currentUser,
   usersList,
@@ -22,6 +31,7 @@ export function AccountsTab({
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserRole, setNewUserRole] = useState('Member');
+  const [guestHours, setGuestHours] = useState(24);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
 
   const userExcelInputRef = useRef<HTMLInputElement | null>(null);
@@ -33,7 +43,8 @@ export function AccountsTab({
     e.preventDefault();
     if (!newUserName.trim() || !newUserEmail.trim() || !newUserPassword.trim()) return;
 
-    const res = await fetch(`${API_BASE}/users`, {
+    const isGuest = newUserRole === 'Guest';
+    const res = await fetch(`${API_BASE}/${isGuest ? 'guests' : 'users'}`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify({
@@ -41,6 +52,7 @@ export function AccountsTab({
         email: newUserEmail.trim(),
         password: newUserPassword,
         role: newUserRole,
+        ...(isGuest && { duration_hours: guestHours }),
       }),
     });
 
@@ -91,6 +103,21 @@ export function AccountsTab({
     } else {
       const err = await res.json().catch(() => ({}));
       alert(err.error || 'Không thể xóa tài khoản này');
+    }
+  };
+
+  const handleRevokeGuest = async (u: UserProfile) => {
+    if (!confirm(`Thu hồi quyền điều khiển thiết bị của khách "${u.name}"?`)) return;
+    const res = await fetch(`${API_BASE}/guests/${u.id}/revoke`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    });
+    if (res.ok) {
+      appendLog(`Đã thu hồi quyền điều khiển của khách ${u.email}.`);
+      onRefresh();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Không thể thu hồi quyền');
     }
   };
 
@@ -308,7 +335,7 @@ export function AccountsTab({
               <h2 className="text-base font-semibold">
                 Danh sách kiểm tra dữ liệu từ file: {excelFileName}
               </h2>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted">
                 <span>
                   Tổng cộng: <strong className="text-ink">{excelPreviewUsers.length}</strong> dòng
                 </span>
@@ -342,7 +369,7 @@ export function AccountsTab({
           </div>
 
           <div className="max-h-72 overflow-auto rounded-2xl border border-line">
-            <table className="data-table text-[13px]">
+            <table className="data-table text-[0.8125rem]">
               <thead className="sticky top-0">
                 <tr>
                   <th>Dòng</th>
@@ -436,6 +463,21 @@ export function AccountsTab({
               <option value="Guest">Guest (Khách)</option>
             </select>
           </Field>
+          {newUserRole === 'Guest' && (
+            <Field label="Khách được điều khiển thiết bị trong">
+              <select
+                value={guestHours}
+                onChange={(e) => setGuestHours(Number(e.target.value))}
+                className="field"
+              >
+                {GUEST_DURATIONS.map((d) => (
+                  <option key={d.hours} value={d.hours}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <Button type="submit" variant="primary">
             <Plus size={16} /> Tạo Tài khoản
           </Button>
@@ -491,6 +533,7 @@ export function AccountsTab({
             {(usersList.length > 0 ? usersList : [currentUser]).map((u) => {
               const isCurrentSelf =
                 u.email.trim().toLowerCase() === currentUser.email.trim().toLowerCase();
+              const isGuest = (u.role || '').trim().toLowerCase() === 'guest';
               const isRootOwner = (u.role || '').trim().toLowerCase() === 'owner';
 
               return (
@@ -498,17 +541,35 @@ export function AccountsTab({
                   <td className="sm:pl-5">
                     <span className="mr-2 font-semibold">{u.name}</span>
                     {isCurrentSelf && <Badge tone="accent">Bạn</Badge>}
-                    <span className="block text-[13px] break-all text-muted sm:hidden">{u.email}</span>
+                    <span className="block text-[0.8125rem] break-all text-muted sm:hidden">{u.email}</span>
                   </td>
                   <td className="text-muted max-sm:hidden">{u.email}</td>
-                  <td>{u.role}</td>
+                  <td>
+                    {u.role}
+                    {isGuest && (
+                      <span className="block text-xs text-muted">
+                        {u.expires_at ? `Điều khiển đến ${u.expires_at}` : 'Chỉ xem'}
+                      </span>
+                    )}
+                  </td>
                   <td className="text-right sm:pr-5">
                     {isCurrentSelf || isRootOwner ? (
-                      <span className="text-[13px] text-muted">
+                      <span className="text-[0.8125rem] text-muted">
                         {isCurrentSelf ? 'Đang đăng nhập' : 'Chủ nhà gốc'}
                       </span>
                     ) : (
                       <div className="inline-flex items-center gap-1">
+                        {isGuest && u.expires_at && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleRevokeGuest(u)}
+                            title="Thu hồi quyền điều khiển"
+                            aria-label={`Thu hồi quyền điều khiển của ${u.name}`}
+                          >
+                            <Ban size={16} />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"

@@ -308,7 +308,7 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
           </SectionHeader>
 
           {/* Dòng chú giải; khi rê vào một mốc thì hiện số liệu của mốc đó */}
-          <div className="mt-4 flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+          <div className="mt-4 flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-muted">
             {hovered ? (
               <span aria-live="polite">
                 <strong className="text-ink">{hovered.label}</strong> •{' '}
@@ -517,7 +517,7 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
                     <tr key={dev.id}>
                       <td className="font-semibold sm:pl-5">
                         {dev.name}
-                        <span className="block text-[13px] font-normal text-muted sm:hidden">
+                        <span className="block text-[0.8125rem] font-normal text-muted sm:hidden">
                           {roomName}
                         </span>
                       </td>
@@ -535,14 +535,14 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
                               className="h-full bg-chart"
                             />
                           </div>
-                          <span className="w-10 text-right text-[13px] text-muted">
+                          <span className="w-10 text-right text-[0.8125rem] text-muted">
                             {loadSharePct}%
                           </span>
                         </div>
                       </td>
                       <td className="text-right font-semibold whitespace-nowrap sm:pr-5">
                         {dev.currentWatt} W
-                        <span className="block text-[13px] font-normal text-muted md:hidden">
+                        <span className="block text-[0.8125rem] font-normal text-muted md:hidden">
                           {loadSharePct}%
                         </span>
                       </td>

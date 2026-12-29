@@ -24,20 +24,23 @@ export function DeviceTile({ device: dev, sensorData, onToggle, detailed, action
     >
       <div className="flex items-center justify-between gap-2">
         <Orb icon={deviceIcon(dev.device_type || '')} on={lit} />
-        <Switch checked={dev.is_on} onChange={onToggle} disabled={offline} label={dev.name} />
+        <Switch checked={dev.is_on} onChange={onToggle} disabled={offline || dev.can_control === false} label={dev.name} />
       </div>
 
       <div className="min-w-0 flex-1">
         <div className="leading-snug font-semibold break-words">{dev.name}</div>
-        <div className="text-[13px] text-muted">
+        <div className="text-[0.8125rem] text-muted">
           {dev.room_name || 'Chưa phân phòng'}
           {detailed && ` • ${dev.device_type}`}
         </div>
         <div className="truncate text-xs text-muted" title={dev.mqtt_topic}>
           {dev.mqtt_topic}
         </div>
+        {dev.can_control === false && dev.device_type !== 'sensor' && (
+          <p className="mt-1 text-xs text-muted">Bạn chỉ có quyền xem</p>
+        )}
         {dev.device_type === 'sensor' && (
-          <p className="mt-2 text-[13px] font-semibold">
+          <p className="mt-2 text-[0.8125rem] font-semibold">
             {sensorData
               ? `${sensorData.temperature.toFixed(1)}°C • ${sensorData.humidity.toFixed(0)}% • ${sensorData.lux} Lux${
                   detailed ? ` • ${sensorData.motion ? 'Có người' : 'Yên tĩnh'}` : ''
