@@ -11,8 +11,11 @@ use tiberius::Query;
 use uuid::Uuid;
 use axum::extract::Path;
 use rumqttc::QoS;
-use crate::controllers::user_controller::{ensure_owner_or_admin, resolve_tenant_id};
+use crate::controllers::user_controller::{
+    ensure_not_guest, ensure_owner_or_admin, resolve_tenant_id,
+};
 use crate::models::user::Claims;
+use crate::services::device_log::{log_device_event, AI_SUGGESTION};
 use crate::{AppState, SqlPool};
 
 #[derive(Deserialize, Default)]
@@ -270,7 +273,7 @@ pub async fn simulate_anomaly(
     let live_cached_temp: Option<f64> = {
         let cached = state.latest_sensor.read().await;
         cached
-            .as_ref()
+            .get(&tenant_id)
             .and_then(|v| v.get("data"))
             .and_then(|d| d.get("temperature"))
             .and_then(|t| t.as_f64())
@@ -510,6 +513,10 @@ pub async fn apply_suggestion(
     Path(id): Path<String>,
     State(state): State<Arc<AppState>>,
 ) -> impl IntoResponse {
+    if let Err(resp) = ensure_not_guest(&state.db_pool, &claims).await {
+        return resp;
+    }
+
     ensure_ai_suggestions_schema(&state.db_pool).await;
 
     let tenant_id = match resolve_tenant_id(&state.db_pool, claims.sub).await {
@@ -677,12 +684,21 @@ pub async fn apply_suggestion(
                 "type": "DEVICE_UPDATE",
                 "data": {
                     "id": dev_uuid.to_string(),
+                    "owner_id": tenant_id.to_string(),
                     "mqtt_topic": mqtt_topic,
                     "is_on": next_is_on,
                     "status": cmd
                 }
             });
             let _ = state.tx.send(ws_dev.to_string());
+            log_device_event(
+                &state.db_pool,
+                dev_uuid,
+                AI_SUGGESTION,
+                json!({ "action": cmd, "source": "ai" }),
+                Some(claims.sub),
+            )
+            .await;
 
             result_message = format!(
                 "Đã {} {} theo gợi ý AI.",
@@ -718,6 +734,10 @@ pub async fn dismiss_suggestion(
     Path(id): Path<String>,
     State(state): State<Arc<AppState>>,
 ) -> impl IntoResponse {
+    if let Err(resp) = ensure_not_guest(&state.db_pool, &claims).await {
+        return resp;
+    }
+
     ensure_ai_suggestions_schema(&state.db_pool).await;
 
     let tenant_id = match resolve_tenant_id(&state.db_pool, claims.sub).await {

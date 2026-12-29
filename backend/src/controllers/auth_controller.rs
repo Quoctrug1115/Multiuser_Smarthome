@@ -464,6 +464,7 @@ pub async fn me(
 // POST /api/v1/auth/forgot-password
 pub async fn forgot_password(
     State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
     Json(payload): Json<ForgotPasswordPayload>,
 ) -> impl IntoResponse {
     ensure_auth_schema(&state.db_pool).await;
@@ -595,7 +596,10 @@ pub async fn forgot_password(
         "expires_in_minutes": 15
     });
 
-    if !is_prod {
+    // Yêu cầu đi qua ngrok/proxy là từ internet: không trả mã ra, nếu không ai biết email
+    // cũng đổi được mật khẩu. Mã vẫn hiện trong terminal của backend.
+    let from_internet = headers.contains_key("x-forwarded-for");
+    if !is_prod && !from_internet {
         body["dev_otp"] = json!(otp_code);
     }
 

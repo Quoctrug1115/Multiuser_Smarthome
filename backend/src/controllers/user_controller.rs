@@ -126,6 +126,50 @@ pub async fn ensure_owner_or_admin(pool: &SqlPool, claims: &Claims) -> Result<()
     }
 }
 
+/// Chặn tài khoản Khách ở các thao tác thay đổi cấu hình của nhà.
+pub async fn ensure_not_guest(pool: &SqlPool, claims: &Claims) -> Result<(), Response> {
+    let is_guest = async {
+        let mut conn = pool.get().await.map_err(|e| e.to_string())?;
+        let mut q = Query::new(
+            r#"
+            SELECT TOP 1 COALESCE(NULLIF(TRIM(r.name), N''), u.role) AS role_name
+            FROM dbo.users u
+            LEFT JOIN dbo.roles r ON u.role_id = r.id
+            WHERE u.id = @P1
+            "#,
+        );
+        q.bind(claims.sub);
+        let row = q
+            .query(&mut conn)
+            .await
+            .map_err(|e| e.to_string())?
+            .into_row()
+            .await
+            .map_err(|e| e.to_string())?;
+        // Không tìm thấy tài khoản thì chặn
+        Ok::<bool, String>(row.is_none_or(|r| {
+            r.get::<&str, _>("role_name")
+                .unwrap_or("")
+                .eq_ignore_ascii_case("guest")
+        }))
+    }
+    .await;
+
+    match is_guest {
+        Ok(false) => Ok(()),
+        Ok(true) => Err((
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "Tài khoản Khách không có quyền thực hiện thao tác này" })),
+        )
+            .into_response()),
+        Err(e) => Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Lỗi kiểm tra quyền: {}", e) })),
+        )
+            .into_response()),
+    }
+}
+
 // GET /api/v1/users
 pub async fn get_users(
     claims: Claims,
@@ -162,7 +206,12 @@ pub async fn get_users(
                 N'User'
             ) AS display_name,
             COALESCE(NULLIF(TRIM(r.name), N''), NULLIF(TRIM(u.role), N''), N'Member') AS role_name,
-            COALESCE(u.is_active, CAST(1 AS BIT)) AS is_active
+            COALESCE(u.is_active, CAST(1 AS BIT)) AS is_active,
+            (
+                SELECT FORMAT(MAX(g.valid_until) AT TIME ZONE 'SE Asia Standard Time', 'HH:mm dd/MM/yyyy')
+                FROM dbo.guest_access g
+                WHERE g.guest_id = u.id AND g.is_revoked = 0
+            ) AS expires_at
         FROM dbo.users u
         LEFT JOIN dbo.roles r ON u.role_id = r.id
         WHERE u.owner_id = @P1 OR u.id = @P1
@@ -197,7 +246,8 @@ pub async fn get_users(
                         "email": email,
                         "role": role,
                         "role_name": role,
-                        "is_active": is_active
+                        "is_active": is_active,
+                        "expires_at": row.get::<&str, _>("expires_at")
                     }))
                 })
                 .collect();
@@ -228,13 +278,25 @@ pub async fn create_user(
         Err(resp) => return resp,
     };
 
+    match create_sub_user(&state.db_pool, tenant_id, payload).await {
+        Ok((_, body)) => (StatusCode::CREATED, Json(body)).into_response(),
+        Err(resp) => resp,
+    }
+}
+
+/// Tạo tài khoản phụ thuộc hộ `tenant_id`. Nơi gọi phải kiểm tra quyền Owner/Admin trước.
+pub async fn create_sub_user(
+    pool: &SqlPool,
+    tenant_id: Uuid,
+    payload: CreateUserPayload,
+) -> Result<(Uuid, Value), Response> {
     let email = payload.email.trim().to_string();
     if email.is_empty() {
-        return (
+        return Err((
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Email không được để trống" })),
         )
-            .into_response();
+            .into_response());
     }
 
     let display_name = payload
@@ -252,21 +314,21 @@ pub async fn create_user(
         .unwrap_or_else(|| "Member".to_string());
 
     if requested_role.eq_ignore_ascii_case("owner") {
-        return (
+        return Err((
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Chỉ được tạo tài khoản phụ với vai trò Admin, Member hoặc Guest" })),
         )
-            .into_response();
+            .into_response());
     }
 
-    let mut conn = match state.db_pool.get().await {
+    let mut conn = match pool.get().await {
         Ok(c) => c,
         Err(e) => {
-            return (
+            return Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("Lỗi kết nối SQL Server: {}", e) })),
             )
-                .into_response();
+                .into_response());
         }
     };
 
@@ -283,11 +345,11 @@ pub async fn create_user(
     };
 
     if email_exists {
-        return (
+        return Err((
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Email này đã được sử dụng" })),
         )
-            .into_response();
+            .into_response());
     }
 
     let role_row = {
@@ -304,11 +366,11 @@ pub async fn create_user(
     let (role_id, canonical_role): (Uuid, String) = match role_row {
         Ok(Some(r)) => {
             let Some(rid) = r.get::<Uuid, _>("id") else {
-                return (
+                return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
                     Json(json!({ "error": "Dữ liệu role_id không hợp lệ" })),
                 )
-                    .into_response();
+                    .into_response());
             };
             let rname = r
                 .get::<&str, _>("name")
@@ -317,18 +379,18 @@ pub async fn create_user(
             (rid, rname)
         }
         Ok(None) => {
-            return (
+            return Err((
                 StatusCode::BAD_REQUEST,
                 Json(json!({ "error": "Tên vai trò không hợp lệ" })),
             )
-                .into_response();
+                .into_response());
         }
         Err(e) => {
-            return (
+            return Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": e.to_string() })),
             )
-                .into_response();
+                .into_response());
         }
     };
 
@@ -340,11 +402,11 @@ pub async fn create_user(
     let hashed_password = match hash_password(&raw_password) {
         Ok(h) => h,
         Err(e) => {
-            return (
+            return Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("Lỗi mã hóa mật khẩu: {}", e) })),
             )
-                .into_response();
+                .into_response());
         }
     };
 
@@ -366,9 +428,9 @@ pub async fn create_user(
     insert_q.bind(tenant_id);
 
     match insert_q.execute(&mut conn).await {
-        Ok(_) => (
-            StatusCode::CREATED,
-            Json(json!({
+        Ok(_) => Ok((
+            id,
+            json!({
                 "id": id.to_string(),
                 "name": display_name,
                 "full_name": display_name,
@@ -376,14 +438,13 @@ pub async fn create_user(
                 "role": canonical_role,
                 "role_name": canonical_role,
                 "is_active": true
-            })),
-        )
-            .into_response(),
-        Err(e) => (
+            }),
+        )),
+        Err(e) => Err((
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": format!("Không thể tạo tài khoản: {}", e) })),
         )
-            .into_response(),
+            .into_response()),
     }
 }
 
@@ -632,7 +693,7 @@ pub async fn delete_user(
 
     // Gỡ liên kết khóa ngoại trên các bảng có ON DELETE NO ACTION trước khi xóa tài khoản phụ
     let cleanup_queries = [
-        "DELETE FROM dbo.guest_access WHERE guest_user_id = @P1 OR granted_by = @P1",
+        "DELETE FROM dbo.guest_access WHERE guest_id = @P1",
         "UPDATE dbo.houses SET owner_id = @P2 WHERE owner_id = @P1",
         "UPDATE dbo.devices SET owner_id = @P2 WHERE owner_id = @P1",
         "UPDATE dbo.automations SET owner_id = @P2 WHERE owner_id = @P1",

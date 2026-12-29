@@ -62,6 +62,17 @@ pub fn create_jwt(
     .map_err(|e| e.to_string())
 }
 
+/// Giải mã JWT. None nếu token sai chữ ký hoặc đã hết hạn.
+pub fn decode_jwt(token: &str) -> Option<Claims> {
+    decode::<Claims>(
+        token,
+        &DecodingKey::from_secret(&jwt_secret()),
+        &Validation::default(),
+    )
+    .ok()
+    .map(|data| data.claims)
+}
+
 impl<S> FromRequestParts<S> for Claims
 where
     S: Send + Sync,
@@ -81,14 +92,32 @@ where
             .filter(|t| !t.is_empty())
             .ok_or((StatusCode::UNAUTHORIZED, "Invalid Bearer Token"))?;
 
-        let secret = jwt_secret();
-        let token_data = decode::<Claims>(
-            token,
-            &DecodingKey::from_secret(&secret),
-            &Validation::default(),
-        )
-        .map_err(|_| (StatusCode::UNAUTHORIZED, "Token is invalid or expired"))?;
+        decode_jwt(token).ok_or((StatusCode::UNAUTHORIZED, "Token is invalid or expired"))
+    }
+}
 
-        Ok(token_data.claims)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mat_khau_bam_va_kiem_tra() {
+        let hash = hash_password("matkhau123").unwrap();
+        assert_ne!(hash, "matkhau123");
+        assert!(verify_password("matkhau123", &hash));
+        assert!(!verify_password("matkhau124", &hash));
+        assert!(!verify_password("matkhau123", "chuỗi hỏng"));
+    }
+
+    #[test]
+    fn token_dung_doc_duoc_token_sua_bi_tu_choi() {
+        let user = Uuid::new_v4();
+        let token = create_jwt(user, Uuid::new_v4(), "a@b.vn", "Owner").unwrap();
+        assert_eq!(decode_jwt(&token).unwrap().sub, user);
+
+        let (body, signature) = token.rsplit_once('.').unwrap();
+        let fake = format!("{}.{}", body, signature.chars().rev().collect::<String>());
+        assert!(decode_jwt(&fake).is_none());
+        assert!(decode_jwt("").is_none());
     }
 }

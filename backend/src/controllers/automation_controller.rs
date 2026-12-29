@@ -9,7 +9,10 @@ use std::sync::Arc;
 use tiberius::Query;
 use uuid::Uuid;
 
-use crate::controllers::user_controller::{ensure_owner_or_admin, resolve_tenant_id};
+use crate::automation::parse_condition;
+use crate::controllers::user_controller::{
+    ensure_not_guest, ensure_owner_or_admin, resolve_tenant_id,
+};
 use crate::models::user::Claims;
 use crate::{AppState, SqlPool};
 
@@ -59,39 +62,36 @@ async fn ensure_automations_schema(pool: &SqlPool) {
     }
 }
 
-fn parse_condition_text(text: &str) -> (String, String, f64) {
-    let lower = text.to_lowercase();
-    let cond_type = if lower.contains("ẩm") || lower.contains("hum") {
-        "humidity"
-    } else if lower.contains("sáng") || lower.contains("lux") || lower.contains("light") {
-        "lux"
-    } else if lower.contains("động") || lower.contains("motion") || lower.contains("pir") {
-        "motion"
-    } else {
-        "temperature"
+/// Hành động là TẮT hay BẬT. Xét chữ đầu câu trước vì tên thiết bị có thể chứa "off"/"tắt".
+fn action_is_off(action_text: &str) -> bool {
+    let lower = action_text.trim().to_lowercase();
+    if lower.starts_with("tắt") {
+        return true;
+    }
+    !lower.starts_with("bật") && (lower.contains("tắt") || lower.contains("off"))
+}
+
+/// Chọn thiết bị theo câu hành động: tên dài nhất xuất hiện trong câu, nếu không có thì theo loại.
+/// Lấy tên dài nhất để "Đèn phòng khách 2" không bị nhầm thành "Đèn phòng khách".
+fn match_device<'a>(devices: &'a [(String, String, String)], action_text: &str) -> Option<&'a str> {
+    let action = action_text.to_lowercase();
+    let by_name = devices
+        .iter()
+        .filter(|(_, name, _)| !name.is_empty() && action.contains(&name.to_lowercase()))
+        .max_by_key(|(_, name, _)| name.chars().count());
+    let by_type = || {
+        let wanted = if action.contains("quạt") || action.contains("fan") {
+            "fan"
+        } else if action.contains("đèn") || action.contains("light") {
+            "light"
+        } else {
+            return None;
+        };
+        devices
+            .iter()
+            .find(|(_, _, kind)| kind.eq_ignore_ascii_case(wanted))
     };
-
-    let operator = if lower.contains(">=") {
-        ">="
-    } else if lower.contains("<=") {
-        "<="
-    } else if lower.contains('<') {
-        "<"
-    } else if lower.contains("==") || lower.contains('=') || cond_type == "motion" {
-        "=="
-    } else {
-        ">"
-    };
-
-    let num_str: String = lower
-        .chars()
-        .filter(|c| c.is_ascii_digit() || *c == '.')
-        .collect();
-    let threshold = num_str
-        .parse::<f64>()
-        .unwrap_or(if cond_type == "motion" { 1.0 } else { 30.0 });
-
-    (cond_type.to_string(), operator.to_string(), threshold)
+    by_name.or_else(by_type).map(|(id, _, _)| id.as_str())
 }
 
 // GET /api/v1/automations
@@ -269,14 +269,11 @@ pub async fn create_automation(
         .trim()
         .to_string();
 
-    let (parsed_type, parsed_op, parsed_val) = parse_condition_text(&condition_text);
-    let action_upper = if action_text.to_lowercase().contains("tắt")
-        || action_text.to_uppercase().contains("OFF")
-    {
-        "OFF".to_string()
-    } else {
-        "ON".to_string()
+    let (parsed_type, parsed_op, parsed_val) = match parse_condition(&condition_text) {
+        Ok(condition) => condition.to_columns(),
+        Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))).into_response(),
     };
+    let action_upper = if action_is_off(&action_text) { "OFF" } else { "ON" };
 
     // Chỉ tìm device_id trong phạm vi thiết bị thuộc đúng hộ gia đình (tenant_id)
     let mut target_device_id = payload
@@ -287,7 +284,6 @@ pub async fn create_automation(
         .to_string();
 
     if target_device_id.is_empty() {
-        let act_lower = action_text.to_lowercase();
         let dev_sql = r#"
             SELECT CAST(d.id AS NVARCHAR(36)) AS id, d.name, d.device_type, d.mqtt_topic
             FROM dbo.devices d
@@ -300,21 +296,25 @@ pub async fn create_automation(
         dev_q.bind(tenant_id);
 
         if let Ok(stream) = dev_q.query(&mut conn).await {
-            let dev_rows = stream.into_first_result().await.unwrap_or_default();
-            for r in dev_rows {
-                let d_id = r.get::<&str, _>("id").unwrap_or("").to_string();
-                let d_name = r.get::<&str, _>("name").unwrap_or("").to_lowercase();
-                let d_type = r.get::<&str, _>("device_type").unwrap_or("").to_lowercase();
-
-                if (!d_name.is_empty() && act_lower.contains(&d_name))
-                    || ((act_lower.contains("quạt") || act_lower.contains("fan")) && d_type == "fan")
-                    || ((act_lower.contains("đèn") || act_lower.contains("light")) && d_type == "light")
-                {
-                    target_device_id = d_id;
-                    break;
-                }
-            }
+            let devices: Vec<(String, String, String)> = stream
+                .into_first_result()
+                .await
+                .unwrap_or_default()
+                .iter()
+                .map(|r| {
+                    let text = |col: &str| r.get::<&str, _>(col).unwrap_or("").to_string();
+                    (text("id"), text("name"), text("device_type"))
+                })
+                .collect();
+            target_device_id = match_device(&devices, &action_text).unwrap_or("").to_string();
         }
+    }
+    if target_device_id.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Không tìm thấy thiết bị trong phần hành động. Hãy ghi đúng tên thiết bị, ví dụ \"Bật Quạt phòng khách\"" })),
+        )
+            .into_response();
     }
 
     let action_payload_json = json!({ "power": action_upper }).to_string();
@@ -333,11 +333,11 @@ pub async fn create_automation(
     insert_q.bind(&name);
     insert_q.bind(&condition_text);
     insert_q.bind(&action_text);
-    insert_q.bind(&parsed_type);
-    insert_q.bind(&parsed_op);
+    insert_q.bind(parsed_type);
+    insert_q.bind(parsed_op);
     insert_q.bind(parsed_val);
     insert_q.bind(&target_device_id);
-    insert_q.bind(&action_upper);
+    insert_q.bind(action_upper);
     insert_q.bind(&action_payload_json);
     insert_q.bind(tenant_id);
 
@@ -431,6 +431,10 @@ pub async fn toggle_automation(
     State(state): State<Arc<AppState>>,
     body: axum::body::Bytes,
 ) -> impl IntoResponse {
+    if let Err(resp) = ensure_not_guest(&state.db_pool, &claims).await {
+        return resp;
+    }
+
     ensure_automations_schema(&state.db_pool).await;
 
     let tenant_id = match resolve_tenant_id(&state.db_pool, claims.sub).await {
@@ -530,4 +534,32 @@ pub async fn toggle_automation(
         })),
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nhan_ra_bat_hay_tat() {
+        assert!(action_is_off("Tắt Đèn (OFF)"));
+        assert!(action_is_off("turn off fan"));
+        assert!(!action_is_off("Bật Quạt (ON)"));
+        assert!(!action_is_off("Bật máy Coffee (ON)"));
+        assert!(!action_is_off("bật quạt"));
+    }
+
+    #[test]
+    fn chon_ten_thiet_bi_dai_nhat() {
+        let row = |id: &str, name: &str, kind: &str| (id.to_string(), name.to_string(), kind.to_string());
+        let devices = [
+            row("1", "Đèn phòng khách", "light"),
+            row("2", "Đèn Phòng Khách (Wokwi)", "light"),
+            row("3", "Quạt thông minh", "fan"),
+        ];
+        assert_eq!(match_device(&devices, "Bật Đèn Phòng Khách (Wokwi) (ON)"), Some("2"));
+        assert_eq!(match_device(&devices, "Bật đèn phòng khách (ON)"), Some("1"));
+        assert_eq!(match_device(&devices, "bật quạt"), Some("3"));
+        assert_eq!(match_device(&devices, "Bật máy bơm"), None);
+    }
 }

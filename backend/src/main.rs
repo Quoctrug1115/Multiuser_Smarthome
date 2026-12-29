@@ -15,15 +15,20 @@ use std::net::SocketAddr;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tiberius::{AuthMethod, Config};
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::{broadcast, Mutex, RwLock};
 use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
+
+use crate::services::auth_service::decode_jwt;
+use crate::services::device_log::{log_device_event, MANUAL_CONTROL};
+use crate::services::rbac_service::can_control_device;
 
 pub mod controllers;
 pub mod models;
 pub mod services;
 pub mod ws;
 pub mod ai;
+pub mod automation;
 pub type SqlPool = Pool<ConnectionManager>;
 
 pub struct AppState {
@@ -31,7 +36,10 @@ pub struct AppState {
     pub tx: broadcast::Sender<String>,
     pub mqtt_client: AsyncClient,
     pub discovered_devices: RwLock<HashMap<String, serde_json::Value>>,
-    pub latest_sensor: RwLock<Option<serde_json::Value>>,
+    /// Gói SENSOR_UPDATE gần nhất của từng chủ hộ.
+    pub latest_sensor: RwLock<HashMap<Uuid, serde_json::Value>>,
+    /// Trạng thái kích hoạt của các luật tự động hóa theo cảm biến.
+    pub rule_phases: Mutex<automation::RulePhases>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -273,7 +281,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tx: tx.clone(),
         mqtt_client,
         discovered_devices: RwLock::new(HashMap::new()),
-        latest_sensor: RwLock::new(None),
+        latest_sensor: RwLock::new(HashMap::new()),
+        rule_phases: Mutex::new(HashMap::new()),
     });
 
     // 4A. Luồng MQTT Worker: state ACK, availability (LWT), discovery, telemetry
@@ -422,6 +431,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                             }
                                         });
                                         let _ = state_mqtt.tx.send(ws_msg.to_string());
+                                        // Bấm nút trên thiết bị cũng là thói quen. Bỏ qua gói retain vì
+                                        // đó là trạng thái cũ broker gửi lại, không phải lần bấm mới
+                                        if source == "button" && !publish.retain {
+                                            log_device_event(
+                                                &state_mqtt.db_pool,
+                                                dev_id,
+                                                MANUAL_CONTROL,
+                                                serde_json::json!({ "action": status_str, "source": "button" }),
+                                                None,
+                                            )
+                                            .await;
+                                        }
                                     }
                                 }
                                 Err(e) => eprintln!("❌ [STATE SYNC] Đọc kết quả SQL lỗi: {}", e),
@@ -547,28 +568,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         if let Ok(raw_json) =
                             serde_json::from_slice::<serde_json::Value>(&publish.payload)
                         {
-                            let temperature = raw_json
-                                .get("temperature")
-                                .or_else(|| raw_json.get("temp"))
-                                .and_then(|v| v.as_f64())
-                                .unwrap_or(0.0);
-                            let humidity = raw_json
-                                .get("humidity")
-                                .or_else(|| raw_json.get("hum"))
-                                .and_then(|v| v.as_f64())
-                                .unwrap_or(0.0);
-                            let lux = raw_json
-                                .get("lux")
-                                .or_else(|| raw_json.get("light"))
-                                .and_then(|v| v.as_f64())
-                                .unwrap_or(450.0) as i32;
-                            let motion = raw_json
-                                .get("motion")
-                                .or_else(|| raw_json.get("pir"))
-                                .map(|v| {
-                                    v.as_bool().unwrap_or_else(|| v.as_i64().unwrap_or(0) > 0)
-                                })
-                                .unwrap_or(false);
+                            let number = |name: &str, alias: &str| {
+                                raw_json
+                                    .get(name)
+                                    .or_else(|| raw_json.get(alias))
+                                    .and_then(|v| v.as_f64())
+                            };
+                            let reading = automation::SensorReading {
+                                temperature: number("temperature", "temp"),
+                                humidity: number("humidity", "hum"),
+                                lux: number("lux", "light"),
+                                motion: raw_json
+                                    .get("motion")
+                                    .or_else(|| raw_json.get("pir"))
+                                    .and_then(|v| v.as_bool().or_else(|| v.as_i64().map(|n| n > 0))),
+                            };
+                            // Giao diện cần đủ bốn chỉ số nên điền giá trị mặc định khi thiếu
+                            let temperature = reading.temperature.unwrap_or(0.0);
+                            let humidity = reading.humidity.unwrap_or(0.0);
+                            let lux = reading.lux.unwrap_or(450.0) as i32;
+                            let motion = reading.motion.unwrap_or(false);
 
                        let sensor_owners = if let Some(chip_id) = extract_chip_id(&publish.topic) {
                                 let owners = resolve_chip_owners(&state_mqtt.db_pool, &chip_id).await;
@@ -601,12 +620,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             // Lưu cache chỉ số gần nhất để client mới/F5 nhận được ngay lập tức
                             {
                                 let mut latest = state_mqtt.latest_sensor.write().await;
-                                *latest = Some(ws_msg.clone());
+                                for owner in &sensor_owner_uuids {
+                                    latest.insert(*owner, ws_msg.clone());
+                                }
                             }
 
                             let _ = state_mqtt.tx.send(ws_msg.to_string());
 
-// Lưu mẫu dữ liệu cảm biến thật vào dbo.sensor_data (tối đa 1 mẫu / 30s / thiết bị)
+                            // Xét luật ở luồng riêng để không chặn vòng nhận MQTT
+                            {
+                                let state = state_mqtt.clone();
+                                let owners = sensor_owner_uuids.clone();
+                                tokio::spawn(async move {
+                                    automation::on_telemetry(&state, &owners, reading).await;
+                                });
+                            }
+
+                            // Lưu mẫu dữ liệu cảm biến thật vào dbo.sensor_data (tối đa 1 mẫu / 30s / thiết bị)
                             let pool_sensor = state_mqtt.db_pool.clone();
                             let topic_clone = publish.topic.clone();
                             let owners_sensor = sensor_owner_uuids.clone();
@@ -755,6 +785,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     // 4C. Khởi chạy AI Background Worker (Phát hiện bất thường & Gợi ý thói quen)
     ai::service::start_ai_worker(state.clone()).await;
+    // 4D. Chạy các luật tự động hóa theo giờ
+    automation::start_scheduler(state.clone());
     // 5. Cấu hình Router và API Endpoints (Axum 0.8)
     let cors = CorsLayer::new()
         .allow_origin(Any)
@@ -789,7 +821,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/ai/suggestions/analyze", post(controllers::ai_controller::analyze_suggestions))
         .route("/api/v1/ai/suggestions/{id}/apply", post(controllers::ai_controller::apply_suggestion))
         .route("/api/v1/ai/suggestions/{id}/dismiss", post(controllers::ai_controller::dismiss_suggestion))
-        .route("/api/v1/guests", get(controllers::guest_controller::get_guests))
+        .route("/api/v1/guests",get(controllers::guest_controller::get_guests).post(controllers::guest_controller::create_guest),)
         .route("/api/v1/guests/{id}/revoke", post(controllers::guest_controller::revoke_guest))
         .route("/api/v1/houses",get(controllers::house_controller::get_houses).post(controllers::house_controller::create_house),)
         .route("/api/v1/houses/{id}",put(controllers::house_controller::update_house).delete(controllers::house_controller::delete_house),)
@@ -817,17 +849,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 // WEBSOCKET
 // ============================================================================
 
-/// Giải mã JWT truyền qua query `?token=...` (cùng secret với auth_service).
-fn decode_ws_token(token: &str) -> Option<crate::models::user::Claims> {
-    let secret = std::env::var("JWT_SECRET")
-        .unwrap_or_else(|_| "SMARTHOME_RUST_AXUM_SECRET_KEY".to_string());
-    jsonwebtoken::decode::<crate::models::user::Claims>(
-        token,
-        &jsonwebtoken::DecodingKey::from_secret(secret.as_bytes()),
-        &jsonwebtoken::Validation::default(),
-    )
-    .ok()
-    .map(|data| data.claims)
+/// Người dùng của một kết nối WebSocket.
+#[derive(Clone, Copy)]
+struct WsUser {
+    id: Uuid,
+    tenant: Uuid,
 }
 
 /// Tenant = owner_id của user (Owner thì tenant chính là id của mình).
@@ -839,13 +865,10 @@ async fn resolve_ws_tenant(pool: &SqlPool, user_id: Uuid) -> Option<Uuid> {
     Some(row.get::<Uuid, _>("owner_id").unwrap_or(user_id))
 }
 
-/// Sự kiện có owner_id khác tenant của socket thì không được gửi cho socket đó.
-fn event_visible_to(msg: &str, tenant: Option<Uuid>) -> bool {
-    let Some(tenant) = tenant else {
-        return true;
-    };
+/// Chỉ gửi sự kiện ghi rõ thuộc hộ của người nhận. Sự kiện không ghi chủ hộ thì không gửi cho ai.
+fn event_visible_to(msg: &str, tenant: Uuid) -> bool {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(msg) else {
-        return true;
+        return false;
     };
     let tenant_str = tenant.to_string();
     if let Some(owners) = v
@@ -865,8 +888,8 @@ fn event_visible_to(msg: &str, tenant: Option<Uuid>) -> bool {
         .and_then(|d| d.get("owner_id"))
         .and_then(|o| o.as_str())
     {
-        Some(owner) if !owner.is_empty() => owner.eq_ignore_ascii_case(&tenant_str),
-        _ => true,
+        Some(owner) => owner.eq_ignore_ascii_case(&tenant_str),
+        None => false,
     }
 }
 
@@ -875,35 +898,31 @@ async fn ws_handler(
     Query(params): Query<HashMap<String, String>>,
     State(state): State<Arc<AppState>>,
 ) -> Response {
-    let require_auth = matches!(
-        std::env::var("WS_REQUIRE_AUTH").unwrap_or_default().to_lowercase().as_str(),
-        "1" | "true" | "yes"
-    );
+    let token = params.get("token").map_or("", |t| t.trim());
+    let Some(claims) = decode_jwt(token) else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            "Thiếu token hoặc token đã hết hạn: kết nối /ws?token=<JWT>",
+        )
+            .into_response();
+    };
+    let Some(tenant) = resolve_ws_tenant(&state.db_pool, claims.sub).await else {
+        return (StatusCode::UNAUTHORIZED, "Tài khoản không tồn tại").into_response();
+    };
+    let user = WsUser {
+        id: claims.sub,
+        tenant,
+    };
 
-    let mut tenant: Option<Uuid> = None;
-    if let Some(token) = params.get("token").map(|t| t.trim()).filter(|t| !t.is_empty()) {
-        match decode_ws_token(token) {
-            Some(claims) => tenant = resolve_ws_tenant(&state.db_pool, claims.sub).await,
-            None => return (StatusCode::UNAUTHORIZED, "Token không hợp lệ hoặc đã hết hạn").into_response(),
-        }
-    }
-    if require_auth && tenant.is_none() {
-        return (StatusCode::UNAUTHORIZED, "Thiếu token: kết nối /ws?token=<JWT>").into_response();
-    }
-
-    ws.on_upgrade(move |socket| handle_socket(socket, state, tenant))
+    ws.on_upgrade(move |socket| handle_socket(socket, state, user))
 }
 
-async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>, tenant: Option<Uuid>) {
+async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>, user: WsUser) {
     let mut rx = state.tx.subscribe();
 
-    let cached_sensor = { state.latest_sensor.read().await.clone() };
-    if let Some(sensor_val) = cached_sensor {
-        if let Ok(msg_str) = serde_json::to_string(&sensor_val) {
-            if event_visible_to(&msg_str, tenant) {
-                let _ = socket.send(Message::Text(msg_str.into())).await;
-            }
-        }
+    let cached_sensor = state.latest_sensor.read().await.get(&user.tenant).cloned();
+    if let Some(sensor) = cached_sensor {
+        let _ = socket.send(Message::Text(sensor.to_string().into())).await;
     }
 
     loop {
@@ -912,7 +931,7 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>, tenant: Opti
             res = rx.recv() => {
                 match res {
                     Ok(msg) => {
-                        if !event_visible_to(&msg, tenant) {
+                        if !event_visible_to(&msg, user.tenant) {
                             continue;
                         }
                         if socket.send(Message::Text(msg.into())).await.is_err() {
@@ -932,25 +951,16 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>, tenant: Opti
                         if cmd_json.get("action").and_then(|v| v.as_str()) != Some("TOGGLE_DEVICE") {
                             continue;
                         }
-                        // Lệnh điều khiển bắt buộc phải có danh tính (token query hoặc token trong payload)
-                        let effective_tenant = match tenant {
-                            Some(t) => Some(t),
-                            None => match cmd_json
-                                .get("token")
-                                .and_then(|v| v.as_str())
-                                .map(|t| t.trim())
-                                .filter(|t| !t.is_empty())
-                                .and_then(decode_ws_token)
-                            {
-                                Some(claims) => resolve_ws_tenant(&state.db_pool, claims.sub).await,
-                                None => None,
-                            },
-                        };
-                        let Some(tenant_id) = effective_tenant else { continue };
+                        let tenant_id = user.tenant;
                         let Some(dev_id_str) = cmd_json.get("device_id").and_then(|v| v.as_str()) else { continue };
                         let Ok(dev_uuid) = Uuid::parse_str(dev_id_str.trim()) else { continue };
                         let next_on = cmd_json.get("is_on").and_then(|v| v.as_bool()).unwrap_or(false);
                         let cmd_str = if next_on { "ON" } else { "OFF" };
+
+                        if !matches!(can_control_device(&state.db_pool, user.id, dev_uuid).await, Ok(true)) {
+                            eprintln!("⛔ [WS TOGGLE] Tài khoản không có quyền điều khiển thiết bị {}", dev_uuid);
+                            continue;
+                        }
 
                         let Ok(mut conn) = state.db_pool.get().await else { continue };
                         let mut q = tiberius::Query::new(
@@ -988,6 +998,14 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>, tenant: Opti
                                 .publish(&ctrl_topic, QoS::AtLeastOnce, false, cmd_str.as_bytes())
                                 .await;
                             println!("📤 [WS TOGGLE] {} -> {}", ctrl_topic, cmd_str);
+                            log_device_event(
+                                &state.db_pool,
+                                dev_uuid,
+                                MANUAL_CONTROL,
+                                serde_json::json!({ "action": cmd_str, "source": "app" }),
+                                Some(user.id),
+                            )
+                            .await;
                         }
                     }
                     Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
@@ -998,270 +1016,38 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>, tenant: Opti
     }
 }
 
-// ============================================================================
-// AUTOMATION ENGINE
-// ============================================================================
-fn get_rule_f64(row: &tiberius::Row, col: &str) -> Option<f64> {
-    row.try_get::<f64, _>(col)
-        .ok()
-        .flatten()
-        .or_else(|| row.try_get::<f32, _>(col).ok().flatten().map(|v| v as f64))
-        .or_else(|| row.try_get::<i32, _>(col).ok().flatten().map(|v| v as f64))
-        .or_else(|| row.try_get::<i64, _>(col).ok().flatten().map(|v| v as f64))
-        .or_else(|| {
-            row.try_get::<tiberius::numeric::Numeric, _>(col)
-                .ok()
-                .flatten()
-                .map(f64::from)
-        })
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-async fn evaluate_automations(
-    pool: &SqlPool,
-    mqtt_client: &AsyncClient,
-    sensor_owners: &[Uuid],
-    temp: f64,
-    hum: f64,
-    lux: f64,
-    motion: f64,
-) {
-    let Ok(mut conn) = pool.get().await else {
-        return;
-    };
+    #[test]
+    fn su_kien_chi_den_dung_ho() {
+        let (mine, other) = (Uuid::new_v4(), Uuid::new_v4());
+        let one = serde_json::json!({ "data": { "owner_id": mine } }).to_string();
+        assert!(event_visible_to(&one, mine));
+        assert!(!event_visible_to(&one, other));
 
-    let rules = match conn.query("SELECT * FROM dbo.automations", &[]).await {
-        Ok(stream) => stream.into_first_result().await.unwrap_or_default(),
-        Err(e) => {
-            eprintln!("❌ [AUTOMATION] Lỗi truy vấn dbo.automations: {}", e);
-            return;
+        let many = serde_json::json!({ "data": { "owner_ids": [mine, other] } }).to_string();
+        assert!(event_visible_to(&many, other));
+        assert!(!event_visible_to(&many, Uuid::new_v4()));
+    }
+
+    #[test]
+    fn su_kien_khong_ro_chu_thi_khong_gui() {
+        let tenant = Uuid::new_v4();
+        for msg in [
+            r#"{"type":"SENSOR_UPDATE","data":{"owner_id":null,"owner_ids":[]}}"#,
+            r#"{"type":"AI_ALERT","data":{}}"#,
+            "không phải json",
+        ] {
+            assert!(!event_visible_to(msg, tenant), "{msg}");
         }
-    };
+    }
 
-    for rule in rules {
-        // Ưu tiên cột enabled vì nút gạt trên Web/Mobile cập nhật trực tiếp cột này
-        let is_active = rule
-            .try_get::<bool, _>("enabled")
-            .ok()
-            .flatten()
-            .or_else(|| rule.try_get::<bool, _>("is_active").ok().flatten())
-            .unwrap_or(true);
-        if !is_active {
-            continue;
-        }
-
-        // Kiểm tra kịch bản có thuộc một trong các hộ đang sở hữu chip cảm biến này không
-        let rule_owner: Option<Uuid> = rule.try_get::<Uuid, _>("owner_id").ok().flatten();
-        if let Some(r_owner) = rule_owner {
-            if !sensor_owners.is_empty() && !sensor_owners.contains(&r_owner) {
-                continue;
-            }
-        }
-
-        let name = rule
-            .try_get::<&str, _>("name")
-            .ok()
-            .flatten()
-            .unwrap_or("Rule")
-            .to_string();
-        let cond_type = rule
-            .try_get::<&str, _>("condition_type")
-            .ok()
-            .flatten()
-            .or_else(|| rule.try_get::<&str, _>("trigger_type").ok().flatten())
-            .unwrap_or("temperature")
-            .to_string();
-        let operator = rule
-            .try_get::<&str, _>("operator")
-            .ok()
-            .flatten()
-            .unwrap_or(">")
-            .to_string();
-        let threshold = get_rule_f64(&rule, "threshold")
-            .or_else(|| get_rule_f64(&rule, "trigger_value"))
-            .unwrap_or(30.0);
-        let action = rule
-            .try_get::<&str, _>("action")
-            .ok()
-            .flatten()
-            .unwrap_or("ON")
-            .trim()
-            .to_uppercase();
-
-        // Đọc device_id hỗ trợ cả kiểu UNIQUEIDENTIFIER lẫn NVARCHAR
-        let device_id = rule
-            .try_get::<Uuid, _>("device_id")
-            .ok()
-            .flatten()
-            .map(|u| u.to_string())
-            .or_else(|| {
-                rule.try_get::<&str, _>("device_id")
-                    .ok()
-                    .flatten()
-                    .map(|s| s.to_string())
-            })
-            .unwrap_or_default();
-
-        let action_text = rule
-            .try_get::<&str, _>("action_text")
-            .ok()
-            .flatten()
-            .unwrap_or("")
-            .to_string();
-
-        let current_val = match cond_type.trim().to_lowercase().as_str() {
-            "humidity" | "hum" => hum,
-            "lux" | "light" => lux,
-            "motion" | "pir" => motion,
-            _ => temp,
-        };
-
-        let matched = match operator.trim().to_uppercase().as_str() {
-            ">" | "GT" => current_val > threshold,
-            ">=" | "GTE" => current_val >= threshold,
-            "<" | "LT" => current_val < threshold,
-            "<=" | "LTE" => current_val <= threshold,
-            "==" | "=" | "EQ" => (current_val - threshold).abs() < 0.01,
-            _ => false,
-        };
-
-        if !matched {
-            continue;
-        }
-
-        let act_lower = action_text.to_lowercase();
-        let trimmed_dev_id = device_id.trim();
-
-        let target_row = if !trimmed_dev_id.is_empty() {
-            let q = match rule_owner {
-                Some(owner) => {
-                    let mut q = tiberius::Query::new(
-                        r#"
-                        SELECT TOP 1 d.mqtt_topic,
-                            ISNULL(d.is_on, CAST(0 AS BIT)) AS is_on,
-                            ISNULL(d.status, N'OFF') AS status
-                        FROM dbo.devices d
-                        LEFT JOIN dbo.rooms r ON d.room_id = r.id
-                        LEFT JOIN dbo.houses h ON r.house_id = h.id
-                        WHERE LOWER(CAST(d.id AS NVARCHAR(36))) = LOWER(@P1)
-                          AND COALESCE(d.owner_id, h.owner_id) = @P2
-                        "#,
-                    );
-                    q.bind(trimmed_dev_id);
-                    q.bind(owner);
-                    q
-                }
-                None => {
-                    let mut q = tiberius::Query::new(
-                        r#"
-                        SELECT TOP 1 d.mqtt_topic,
-                            ISNULL(d.is_on, CAST(0 AS BIT)) AS is_on,
-                            ISNULL(d.status, N'OFF') AS status
-                        FROM dbo.devices d
-                        WHERE LOWER(CAST(d.id AS NVARCHAR(36))) = LOWER(@P1)
-                        "#,
-                    );
-                    q.bind(trimmed_dev_id);
-                    q
-                }
-            };
-            match q.query(&mut conn).await {
-                Ok(s) => s.into_row().await.unwrap_or(None),
-                Err(_) => None,
-            }
-        } else if act_lower.contains("quạt") || act_lower.contains("fan") {
-            let q = match rule_owner {
-                Some(owner) => {
-                    let mut q = tiberius::Query::new(
-                        r#"
-                        SELECT TOP 1 d.mqtt_topic,
-                            ISNULL(d.is_on, CAST(0 AS BIT)) AS is_on,
-                            ISNULL(d.status, N'OFF') AS status
-                        FROM dbo.devices d
-                        LEFT JOIN dbo.rooms r ON d.room_id = r.id
-                        LEFT JOIN dbo.houses h ON r.house_id = h.id
-                        WHERE (d.device_type = N'fan' OR d.mqtt_topic LIKE N'%quat%' OR d.mqtt_topic LIKE N'%/fan')
-                          AND COALESCE(d.owner_id, h.owner_id) = @P1
-                        "#,
-                    );
-                    q.bind(owner);
-                    q
-                }
-                None => tiberius::Query::new(
-                    r#"
-                    SELECT TOP 1 d.mqtt_topic,
-                        ISNULL(d.is_on, CAST(0 AS BIT)) AS is_on,
-                        ISNULL(d.status, N'OFF') AS status
-                    FROM dbo.devices d
-                    WHERE d.device_type = N'fan' OR d.mqtt_topic LIKE N'%quat%' OR d.mqtt_topic LIKE N'%/fan'
-                    "#,
-                ),
-            };
-            match q.query(&mut conn).await {
-                Ok(s) => s.into_row().await.unwrap_or(None),
-                Err(_) => None,
-            }
-        } else {
-            let q = match rule_owner {
-                Some(owner) => {
-                    let mut q = tiberius::Query::new(
-                        r#"
-                        SELECT TOP 1 d.mqtt_topic,
-                            ISNULL(d.is_on, CAST(0 AS BIT)) AS is_on,
-                            ISNULL(d.status, N'OFF') AS status
-                        FROM dbo.devices d
-                        LEFT JOIN dbo.rooms r ON d.room_id = r.id
-                        LEFT JOIN dbo.houses h ON r.house_id = h.id
-                        WHERE (d.device_type = N'light' OR d.mqtt_topic LIKE N'%led%' OR d.mqtt_topic LIKE N'%/light')
-                          AND COALESCE(d.owner_id, h.owner_id) = @P1
-                        "#,
-                    );
-                    q.bind(owner);
-                    q
-                }
-                None => tiberius::Query::new(
-                    r#"
-                    SELECT TOP 1 d.mqtt_topic,
-                        ISNULL(d.is_on, CAST(0 AS BIT)) AS is_on,
-                        ISNULL(d.status, N'OFF') AS status
-                    FROM dbo.devices d
-                    WHERE d.device_type = N'light' OR d.mqtt_topic LIKE N'%led%' OR d.mqtt_topic LIKE N'%/light'
-                    "#,
-                ),
-            };
-            match q.query(&mut conn).await {
-                Ok(s) => s.into_row().await.unwrap_or(None),
-                Err(_) => None,
-            }
-        };
-
-        let Some(r) = target_row else {
-            eprintln!(
-                "⚠️  [AUTOMATION] Luật '{}' thỏa điều kiện ({} {} {}) nhưng không tìm thấy thiết bị đích (device_id='{}')",
-                name, current_val, operator, threshold, trimmed_dev_id
-            );
-            continue;
-        };
-
-        let is_on_col = r.get::<bool, _>("is_on").unwrap_or(false);
-        let status_str = r.get::<&str, _>("status").unwrap_or("");
-        let already_on = is_on_col || status_str.trim().eq_ignore_ascii_case("ON");
-        let target_topic = r.get::<&str, _>("mqtt_topic").unwrap_or("").to_string();
-
-        let want_on = action == "ON" || action == "1" || action == "TRUE" || action.contains("BẬT");
-        if target_topic.is_empty() || already_on == want_on {
-            continue;
-        }
-
-        let cmd = if want_on { "ON" } else { "OFF" };
-        let ctrl_topic = format!("{}/control", target_topic.trim_end_matches('/'));
-        let _ = mqtt_client
-            .publish(&ctrl_topic, QoS::AtLeastOnce, false, cmd.as_bytes())
-            .await;
-
-        println!(
-            "⚡ [AUTOMATION TRIGGERED] '{}' ({} {} {}) -> {} = {} (chờ state ACK)",
-            name, current_val, operator, threshold, ctrl_topic, cmd
-        );
+    #[test]
+    fn lay_chip_id_tu_topic() {
+        assert_eq!(extract_chip_id("smarthome/ABC/telemetry").as_deref(), Some("ABC"));
+        assert_eq!(extract_chip_id("smarthome/sensors/dht22"), None);
+        assert_eq!(extract_chip_id("khac/ABC/telemetry"), None);
     }
 }
-

@@ -14,6 +14,8 @@ use uuid::Uuid;
 
 use crate::controllers::user_controller::{ensure_owner_or_admin, resolve_tenant_id};
 use crate::models::user::Claims;
+use crate::services::device_log::{log_device_event, MANUAL_CONTROL};
+use crate::services::rbac_service::can_control_device;
 use crate::{AppState, SqlPool};
 
 #[derive(Deserialize)]
@@ -90,16 +92,28 @@ pub async fn get_devices(
             COALESCE(d.mqtt_topic, N'') AS mqtt_topic,
             d.room_id,
             r.name AS room_name,
-            COALESCE(d.is_on, CAST(0 AS BIT)) AS is_on
+            COALESCE(d.is_on, CAST(0 AS BIT)) AS is_on,
+            CASE WHEN g.is_guest = 0 OR EXISTS (
+                SELECT 1 FROM dbo.guest_access ga
+                WHERE ga.guest_id = @P2 AND ga.device_id = d.id AND ga.is_revoked = 0
+                  AND SYSDATETIMEOFFSET() BETWEEN ga.valid_from AND ga.valid_until
+            ) THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS can_control
         FROM dbo.devices d
         LEFT JOIN dbo.rooms r ON d.room_id = r.id
         LEFT JOIN dbo.houses h ON r.house_id = h.id
+        CROSS JOIN (
+            SELECT IIF(LOWER(COALESCE(NULLIF(TRIM(ur.name), N''), u.role)) = N'guest', 1, 0) AS is_guest
+            FROM dbo.users u
+            LEFT JOIN dbo.roles ur ON u.role_id = ur.id
+            WHERE u.id = @P2
+        ) g
         WHERE d.owner_id = @P1 OR h.owner_id = @P1
         ORDER BY d.name ASC
     "#;
 
     let mut query = Query::new(sql);
     query.bind(tenant_id);
+    query.bind(claims.sub);
 
     let response = match query.query(&mut conn).await {
         Ok(stream) => {
@@ -128,6 +142,7 @@ pub async fn get_devices(
                         "is_on": is_on,
                         "status": if is_on { "ON" } else { "OFF" },
                         "is_online": row.get::<bool, _>("is_online").unwrap_or(true),
+                        "can_control": row.get::<bool, _>("can_control").unwrap_or(false),
                     }))
                 })
                 .collect();
@@ -438,6 +453,24 @@ pub async fn control_device(
         }
     };
 
+    match can_control_device(&state.db_pool, claims.sub, dev_uuid).await {
+        Ok(true) => {}
+        Ok(false) => {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(json!({ "error": "Bạn không có quyền điều khiển thiết bị này hoặc quyền đã hết hạn" })),
+            )
+                .into_response();
+        }
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("Lỗi kiểm tra quyền: {}", e) })),
+            )
+                .into_response();
+        }
+    }
+
     let next_state = payload.is_on.unwrap_or_else(|| {
         payload
             .action
@@ -515,11 +548,21 @@ pub async fn control_device(
             .await;
     }
 
+    log_device_event(
+        &state.db_pool,
+        dev_uuid,
+        MANUAL_CONTROL,
+        json!({ "action": cmd, "source": "app" }),
+        Some(claims.sub),
+    )
+    .await;
+
     // Phát sự kiện WebSocket cập nhật trạng thái thiết bị tức thì
     let ws_msg = json!({
         "type": "DEVICE_UPDATE",
         "data": {
             "id": dev_uuid.to_string(),
+            "owner_id": tenant_id.to_string(),
             "mqtt_topic": mqtt_topic,
             "is_on": next_state,
             "status": cmd

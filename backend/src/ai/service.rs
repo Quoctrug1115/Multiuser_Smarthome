@@ -43,7 +43,13 @@ async fn run_anomaly_detection(state: &Arc<AppState>) {
 
     let device_rows = match conn
         .query(
-            "SELECT id, owner_id FROM dbo.devices WHERE LOWER(device_type) IN (N'sensor', N'dht22')",
+            r#"
+            SELECT d.id, d.name, COALESCE(d.owner_id, h.owner_id) AS owner_id
+            FROM dbo.devices d
+            LEFT JOIN dbo.rooms r ON d.room_id = r.id
+            LEFT JOIN dbo.houses h ON r.house_id = h.id
+            WHERE LOWER(d.device_type) IN (N'sensor', N'dht22')
+            "#,
             &[],
         )
         .await
@@ -95,7 +101,7 @@ async fn run_anomaly_detection(state: &Arc<AppState>) {
             let mut insert_q = Query::new(
                 r#"
                 INSERT INTO dbo.ai_alerts (id, device_id, owner_id, alert_type, severity, message, metadata, created_at)
-                VALUES (NEWID(), @P1, @P2, @P3, @P4, @P5, @P6, SYSDATETIMEOFFSET())
+                VALUES (@P7, @P1, @P2, @P3, @P4, @P5, @P6, SYSDATETIMEOFFSET())
                 "#,
             );
             insert_q.bind(device_id);
@@ -104,15 +110,25 @@ async fn run_anomaly_detection(state: &Arc<AppState>) {
             insert_q.bind("HIGH");
             insert_q.bind(&msg);
             insert_q.bind(&metadata_str);
+            let alert_id = Uuid::new_v4();
+            insert_q.bind(alert_id);
 
             let _ = insert_q.execute(&mut conn).await;
 
+            let device_name = row.get::<&str, _>("name").unwrap_or("Cảm biến");
             let alert_event = json!({
-                "type": "AI_ANOMALY_ALERT",
-                "event_type": "AI_ANOMALY_ALERT",
-                "device_id": device_id,
-                "alert_type": anomaly_type,
-                "message": msg
+                "type": "AI_ALERT",
+                "data": {
+                    "id": alert_id.to_string(),
+                    "owner_id": owner_id.map(|u| u.to_string()),
+                    "device_id": device_id.to_string(),
+                    "device_name": device_name,
+                    "alert_type": anomaly_type,
+                    "title": format!("Biến động bất thường tại {}", device_name),
+                    "message": msg,
+                    "severity": "high",
+                    "created_at": Local::now().format("%H:%M:%S %d/%m").to_string()
+                }
             })
             .to_string();
 
@@ -400,16 +416,7 @@ pub async fn run_smart_suggestions(
     // ------------------------------------------------------------------------
     // BỘ GỢI Ý 2 & 3: NGỮ CẢNH CẢM BIẾN (COMFORT) & TIẾT KIỆM ĐIỆN (ENERGY)
     // ------------------------------------------------------------------------
-    let cached_sensor = { state.latest_sensor.read().await.clone() };
-    let sensor_data_obj = cached_sensor
-        .as_ref()
-        .and_then(|v| v.get("data"))
-        .cloned()
-        .unwrap_or_else(|| json!({}));
-
-    let cur_temp = sensor_data_obj.get("temperature").and_then(|v| v.as_f64());
-    let cur_lux = sensor_data_obj.get("lux").and_then(|v| v.as_f64());
-    let cur_motion = sensor_data_obj.get("motion").and_then(|v| v.as_bool());
+    let cached_sensors = { state.latest_sensor.read().await.clone() };
 
     let devices_sql = if target_tenant.is_some() {
         r#"
@@ -463,6 +470,12 @@ pub async fn run_smart_suggestions(
         let Some(owner_id) = row.get::<Uuid, _>("tenant_id") else {
             continue;
         };
+        // Chỉ dùng số liệu cảm biến của chính hộ này
+        let sensor = cached_sensors.get(&owner_id).and_then(|v| v.get("data"));
+        let cur_temp = sensor.and_then(|s| s.get("temperature")).and_then(|v| v.as_f64());
+        let cur_lux = sensor.and_then(|s| s.get("lux")).and_then(|v| v.as_f64());
+        let cur_motion = sensor.and_then(|s| s.get("motion")).and_then(|v| v.as_bool());
+
         let device_name = row.get::<&str, _>("name").unwrap_or("Thiết bị").to_string();
         let dtype = row
             .get::<&str, _>("device_type")
