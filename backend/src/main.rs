@@ -10,9 +10,9 @@ use bb8::Pool;
 use bb8_tiberius::ConnectionManager;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tiberius::{AuthMethod, Config};
 use tokio::sync::{broadcast, RwLock};
@@ -56,6 +56,88 @@ fn extract_chip_id(topic: &str) -> Option<String> {
     None
 }
 
+/// Topic có thuộc chip khai báo trong ALLOWED_CHIP_IDS (.env, cách nhau bằng dấu phẩy) không.
+/// Broker công cộng gửi về cả thiết bị của người khác. Không khai báo thì coi như nhận mọi chip.
+fn is_allowed_chip(topic: &str) -> bool {
+    static ALLOWED: OnceLock<Vec<String>> = OnceLock::new();
+    let allowed = ALLOWED.get_or_init(|| {
+        std::env::var("ALLOWED_CHIP_IDS")
+            .unwrap_or_default()
+            .split(',')
+            .map(|c| c.trim().to_string())
+            .filter(|c| !c.is_empty())
+            .collect()
+    });
+    let chip = topic.split('/').nth(1).unwrap_or("").trim();
+    allowed.is_empty() || allowed.iter().any(|c| c.eq_ignore_ascii_case(chip))
+}
+
+/// Chip còn gửi telemetry tức là đang online. Khi ESP32 kết nối lại, LWT "OFFLINE" của phiên cũ
+/// có thể tới sau "ONLINE" của phiên mới, làm thiết bị kẹt ở trạng thái offline.
+async fn mark_chip_online(state: &AppState, chip_id: &str) {
+    let mut conn = match state.db_pool.get().await {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("❌ [AVAILABILITY] Không lấy được kết nối SQL: {}", e);
+            return;
+        }
+    };
+    let mut q = tiberius::Query::new(
+        r#"
+        UPDATE d
+        SET d.is_online = 1,
+            d.last_seen = SYSDATETIMEOFFSET()
+        OUTPUT INSERTED.id,
+            INSERTED.mqtt_topic,
+            ISNULL(INSERTED.is_on, CAST(0 AS BIT)) AS is_on,
+            COALESCE(INSERTED.owner_id, h.owner_id) AS owner_id
+        FROM dbo.devices d
+        LEFT JOIN dbo.rooms r ON d.room_id = r.id
+        LEFT JOIN dbo.houses h ON r.house_id = h.id
+        WHERE LEFT(LOWER(LTRIM(d.mqtt_topic)), LEN(@P1)) = LOWER(@P1)
+          AND d.is_online = 0
+        "#,
+    );
+    q.bind(format!("smarthome/{}/", chip_id));
+    let rows = match q.query(&mut conn).await {
+        Ok(stream) => stream.into_first_result().await,
+        Err(e) => Err(e),
+    };
+    let rows = match rows {
+        Ok(rows) => rows,
+        Err(e) => {
+            eprintln!("❌ [AVAILABILITY] UPDATE lỗi: {}", e);
+            return;
+        }
+    };
+    if !rows.is_empty() {
+        println!(
+            "📡 [AVAILABILITY] {} vẫn gửi telemetry -> ONLINE ({} thiết bị)",
+            chip_id,
+            rows.len()
+        );
+    }
+    for row in rows {
+        let Some(dev_id) = row.get::<Uuid, _>("id") else {
+            continue;
+        };
+        let is_on = row.get::<bool, _>("is_on").unwrap_or(false);
+        let ws_msg = serde_json::json!({
+            "type": "DEVICE_UPDATE",
+            "data": {
+                "id": dev_id.to_string(),
+                "owner_id": row.get::<Uuid, _>("owner_id").map(|u| u.to_string()),
+                "mqtt_topic": row.get::<&str, _>("mqtt_topic").unwrap_or(""),
+                "is_on": is_on,
+                "status": if is_on { "ON" } else { "OFF" },
+                "is_online": true,
+                "source": "telemetry"
+            }
+        });
+        let _ = state.tx.send(ws_msg.to_string());
+    }
+}
+
 /// Tìm tất cả owner_id (tenant) có đăng ký thiết bị thuộc chip_id này.
 async fn resolve_chip_owners(pool: &SqlPool, chip_id: &str) -> Vec<String> {
     let Ok(mut conn) = pool.get().await else {
@@ -86,7 +168,12 @@ async fn resolve_chip_owners(pool: &SqlPool, chip_id: &str) -> Vec<String> {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _ = dotenvy::dotenv();
+    // Một dòng sai cú pháp làm các dòng sau trong .env không được nạp, nên phải báo rõ
+    if let Err(e) = dotenvy::dotenv() {
+        if !e.not_found() {
+            eprintln!("❌ [CONFIG] Không đọc được .env, đang dùng giá trị mặc định: {}", e);
+        }
+    }
     tracing_subscriber::fmt::init();
     println!("Đang khởi động Backend SmartHome Axum Engine (SQL Server)...");
 
@@ -192,6 +279,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 4A. Luồng MQTT Worker: state ACK, availability (LWT), discovery, telemetry
     let state_mqtt = state.clone();
     tokio::spawn(async move {
+        // Mỗi topic lạ chỉ cảnh báo một lần, tránh ngập log
+        let mut warned_topics: HashSet<String> = HashSet::new();
         loop {
             match eventloop.poll().await {
                 // [FIX #2] Mỗi lần (re)connect thành công đều subscribe lại toàn bộ topic
@@ -339,7 +428,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             Err(e) => eprintln!("❌ [STATE SYNC] UPDATE lỗi: {}", e),
                         }
-                        if matched == 0 {
+                        if matched == 0
+                            && is_allowed_chip(&publish.topic)
+                            && warned_topics.len() < 500
+                            && warned_topics.insert(base_topic.clone())
+                        {
                             eprintln!(
                                 "⚠️  [STATE SYNC] Nhận state từ '{}' nhưng KHÔNG có thiết bị nào trong dbo.devices có mqtt_topic = '{}'. \
                                  -> Sửa mqtt_topic của thiết bị cho khớp (hoặc thêm thiết bị bằng Discovery).",
@@ -387,12 +480,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         match q.query(&mut conn).await {
                             Ok(stream) => match stream.into_first_result().await {
                                 Ok(rows) => {
-                                    println!(
-                                        "📡 [AVAILABILITY] {} -> {} ({} thiết bị)",
-                                        publish.topic,
-                                        if is_online { "ONLINE" } else { "OFFLINE" },
-                                        rows.len()
-                                    );
+                                    if !rows.is_empty() || is_allowed_chip(&publish.topic) {
+                                        println!(
+                                            "📡 [AVAILABILITY] {} -> {} ({} thiết bị)",
+                                            publish.topic,
+                                            if is_online { "ONLINE" } else { "OFFLINE" },
+                                            rows.len()
+                                        );
+                                    }
                                     for row in rows {
                                         let Some(dev_id) = row.get::<Uuid, _>("id") else {
                                             continue;
@@ -476,7 +571,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 .unwrap_or(false);
 
                        let sensor_owners = if let Some(chip_id) = extract_chip_id(&publish.topic) {
-                                resolve_chip_owners(&state_mqtt.db_pool, &chip_id).await
+                                let owners = resolve_chip_owners(&state_mqtt.db_pool, &chip_id).await;
+                                // Bỏ số liệu của chip lạ, không để ghi đè số liệu cảm biến của nhà mình
+                                if owners.is_empty() && !is_allowed_chip(&publish.topic) {
+                                    continue;
+                                }
+                                mark_chip_online(&state_mqtt, &chip_id).await;
+                                owners
                             } else {
                                 Vec::new()
                             };
@@ -1031,7 +1132,7 @@ async fn evaluate_automations(
         let trimmed_dev_id = device_id.trim();
 
         let target_row = if !trimmed_dev_id.is_empty() {
-            let mut q = match rule_owner {
+            let q = match rule_owner {
                 Some(owner) => {
                     let mut q = tiberius::Query::new(
                         r#"
@@ -1068,7 +1169,7 @@ async fn evaluate_automations(
                 Err(_) => None,
             }
         } else if act_lower.contains("quạt") || act_lower.contains("fan") {
-            let mut q = match rule_owner {
+            let q = match rule_owner {
                 Some(owner) => {
                     let mut q = tiberius::Query::new(
                         r#"
@@ -1100,7 +1201,7 @@ async fn evaluate_automations(
                 Err(_) => None,
             }
         } else {
-            let mut q = match rule_owner {
+            let q = match rule_owner {
                 Some(owner) => {
                     let mut q = tiberius::Query::new(
                         r#"

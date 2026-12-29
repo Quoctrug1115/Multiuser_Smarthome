@@ -178,7 +178,7 @@ pub async fn simulate_anomaly(
 
     // 1. Tìm thiết bị cảm biến THẬT thuộc hộ gia đình của người dùng
     let sensor_info: Option<(Uuid, String, String, Option<String>)> = {
-        let mut dev_q = if let Some(dev_uuid) = requested_dev_id {
+        let dev_q = if let Some(dev_uuid) = requested_dev_id {
             let mut q = Query::new(
                 r#"
                 SELECT TOP 1
