@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/glass.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -65,22 +66,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final wsService = Provider.of<WebSocketService>(context);
 
     final isDark = themeProvider.isDarkMode;
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-    final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
+    final cyan = AppColors.getPrimary(isDark);
     final profile = apiService.userProfile;
 
     return Scaffold(
-      backgroundColor: AppColors.getBackground(isDark),
+      backgroundColor: Colors.transparent,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
         children: [
           // 1. THÔNG TIN TÀI KHOẢN & HỘ GIA ĐÌNH
-          Container(
+          GlassCard(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.getSurface(isDark),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: cyan.withOpacity(0.4)),
+              gradient: AppColors.getGlass(isDark),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.getBorder(isDark)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,7 +89,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     CircleAvatar(
                       radius: 24,
-                      backgroundColor: cyan.withOpacity(0.18),
+                      backgroundColor: AppColors.getPrimaryTint(isDark, 0.18),
                       child: Text(
                         (profile?.name.isNotEmpty == true
                                 ? profile!.name[0]
@@ -98,7 +98,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(
                           color: cyan,
                           fontSize: 18,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -111,16 +111,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             profile?.name ?? 'Người dùng SmartHome',
                             style: TextStyle(
                               color: AppColors.getTextPrimary(isDark),
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             profile?.email ?? 'Chưa đồng bộ email',
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12,
+                            style: TextStyle(
+                              color: AppColors.getTextSecondary(isDark),
+                              fontSize: 13,
                             ),
                           ),
                         ],
@@ -132,15 +132,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: cyan.withOpacity(0.16),
-                        borderRadius: BorderRadius.circular(8),
+                        color: AppColors.getPrimaryTint(isDark, 0.16),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
-                        apiService.currentUserRole.toUpperCase(),
+                        apiService.currentUserRole,
                         style: TextStyle(
                           color: cyan,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -154,9 +154,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Text(
                         'Mã Hộ gia đình (Tenant): ${apiService.householdOwnerId.isEmpty ? "N/A" : apiService.householdOwnerId}',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 11,
+                        style: TextStyle(
+                          color: AppColors.getTextSecondary(isDark),
+                          fontSize: 12,
                         ),
                       ),
                     ),
@@ -196,11 +196,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           },
                     icon: Icon(Icons.sync, size: 16, color: cyan),
                     label: Text(
-                      _isSyncingProfile ? 'ĐANG ĐỒNG BỘ...' : 'ĐỒNG BỘ HỒ SƠ',
+                      _isSyncingProfile ? 'Đang đồng bộ...' : 'Đồng bộ hồ sơ',
                       style: TextStyle(
                         color: cyan,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -211,50 +211,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 16),
 
           // 2. GIAO DIỆN HIỂN THỊ
-          Material(
-            color: AppColors.getSurface(isDark),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: Icon(
-                  isDark ? Icons.dark_mode : Icons.light_mode,
-                  color: isDark ? Colors.amber : AppColors.secondary,
+          GlassBlur(
+            borderRadius: BorderRadius.circular(22),
+            child: Material(
+              color: AppColors.getPanel(isDark),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(color: AppColors.getBorder(isDark)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
                 ),
-                title: Text(
-                  'Chế độ Giao diện Tối (Dark)',
-                  style: TextStyle(
-                    color: AppColors.getTextPrimary(isDark),
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: Icon(
+                    isDark ? Icons.dark_mode : Icons.light_mode,
+                    color: AppColors.getTextSecondary(isDark),
                   ),
+                  title: Text(
+                    'Chế độ Giao diện Tối (Dark)',
+                    style: TextStyle(
+                      color: AppColors.getTextPrimary(isDark),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Đồng bộ giao diện sáng / tối toàn ứng dụng',
+                    style: TextStyle(
+                      color: AppColors.getTextSecondary(isDark),
+                      fontSize: 12,
+                    ),
+                  ),
+                  value: isDark,
+                  onChanged: (_) => themeProvider.toggleTheme(),
                 ),
-                subtitle: const Text(
-                  'Đồng bộ giao diện sáng / tối toàn ứng dụng',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 11),
-                ),
-                value: isDark,
-                activeColor: cyan,
-                onChanged: (_) => themeProvider.toggleTheme(),
               ),
             ),
           ),
           const SizedBox(height: 16),
 
           // 3. KẾT NỐI MÁY CHỦ RUST BACKEND & WEBSOCKET
-          Container(
+          GlassCard(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.getSurface(isDark),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isDark ? Colors.white12 : Colors.black12,
-              ),
+              gradient: AppColors.getGlass(isDark),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.getBorder(isDark)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,11 +269,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'PHIÊN ĐĂNG NHẬP',
+                      'Phiên đăng nhập',
                       style: TextStyle(
                         color: AppColors.getTextPrimary(isDark),
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     // Row(
@@ -277,7 +283,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     //       size: 8,
                     //       color: wsService.isConnected
                     //           ? green
-                    //           : AppColors.accent,
+                    //           : AppColors.getDanger(isDark),
                     //     ),
                     //     const SizedBox(width: 5),
                     //     Text(
@@ -285,9 +291,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     //       style: TextStyle(
                     //         color: wsService.isConnected
                     //             ? green
-                    //             : AppColors.accent,
-                    //         fontSize: 10,
-                    //         fontWeight: FontWeight.bold,
+                    //             : AppColors.getDanger(isDark),
+                    //         fontSize: 12,
+                    //         fontWeight: FontWeight.w600,
                     //       ),
                     //     ),
                     //   ],
@@ -299,7 +305,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   controller: _serverCtrl,
                   style: TextStyle(
                     color: AppColors.getTextPrimary(isDark),
-                    fontSize: 13,
+                    fontSize: 14,
                   ),
                   decoration: InputDecoration(
                     labelText: 'Chưa có phiên đăng nhập',
@@ -314,7 +320,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     // ActionChip(
                     //   label: const Text(
                     //     'Android Emulator (127.0.0.1)',
-                    //     style: TextStyle(fontSize: 11),
+                    //     style: TextStyle(fontSize: 12),
                     //   ),
                     //   onPressed: () {
                     //     _serverCtrl.text = 'http://127.0.0.1:3000';
@@ -324,7 +330,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     // ActionChip(
                     //   label: const Text(
                     //     'Localhost (127.0.0.1)',
-                    //     style: TextStyle(fontSize: 11),
+                    //     style: TextStyle(fontSize: 12),
                     //   ),
                     //   onPressed: () {
                     //     _serverCtrl.text = 'http://127.0.0.1:3000';
@@ -339,20 +345,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: cyan,
-                      foregroundColor: isDark
-                          ? const Color(0xFF0A0E1A)
-                          : Colors.white,
+                      foregroundColor: AppColors.getOnPrimary(isDark),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
                     onPressed: _applyServerConfig,
                     icon: const Icon(Icons.save_outlined, size: 18),
                     label: const Text(
-                      'Xóa phiên đăng nhập',
+                      'Lưu địa chỉ máy chủ',
                       style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -368,10 +372,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             height: 48,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.accent,
-                side: const BorderSide(color: AppColors.accent, width: 1.3),
+                foregroundColor: AppColors.getDanger(isDark),
+                side: BorderSide(
+                  color: AppColors.getDanger(isDark),
+                  width: 1.3,
+                ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(22),
                 ),
               ),
               onPressed: () {
@@ -385,8 +392,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
               icon: const Icon(Icons.logout),
               label: const Text(
-                'ĐĂNG XUẤT KHỎI HỆ THỐNG',
-                style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1),
+                'Đăng xuất khỏi hệ thống',
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
           ),

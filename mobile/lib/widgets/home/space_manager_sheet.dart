@@ -13,8 +13,8 @@ void showSpaceManagerSheet({
   required Future<void> Function() onReloadSpaces,
   required void Function(String msg, {bool isError}) onSnack,
 }) {
-  final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-  final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
+  final cyan = AppColors.getPrimary(isDark);
+  final green = AppColors.getPrimary(isDark);
 
   showModalBottomSheet(
     context: context,
@@ -45,11 +45,11 @@ void showSpaceManagerSheet({
                       children: [
                         Expanded(
                           child: Text(
-                            'QUẢN LÝ KHÔNG GIAN NHÀ & PHÒNG',
+                            'Quản lý không gian nhà & phòng',
                             style: TextStyle(
                               color: AppColors.getTextPrimary(isDark),
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -68,11 +68,11 @@ void showSpaceManagerSheet({
                           ),
                           icon: Icon(Icons.table_view, size: 16, color: green),
                           label: Text(
-                            'EXCEL',
+                            'Excel',
                             style: TextStyle(
                               color: green,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -87,11 +87,11 @@ void showSpaceManagerSheet({
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'DANH SÁCH NGÔI NHÀ (${houses.length})',
+                          'Danh sách ngôi nhà (${houses.length})',
                           style: TextStyle(
                             color: cyan,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         TextButton.icon(
@@ -107,20 +107,20 @@ void showSpaceManagerSheet({
                           ),
                           icon: Icon(Icons.add_home, size: 16, color: cyan),
                           label: Text(
-                            'THÊM NHÀ',
-                            style: TextStyle(color: cyan, fontSize: 11),
+                            'Thêm nhà',
+                            style: TextStyle(color: cyan, fontSize: 12),
                           ),
                         ),
                       ],
                     ),
                     if (houses.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
                         child: Text(
                           'Chưa có ngôi nhà nào. Hãy thêm ngôi nhà đầu tiên.',
                           style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
+                            color: AppColors.getTextSecondary(isDark),
+                            fontSize: 13,
                           ),
                         ),
                       )
@@ -135,16 +135,16 @@ void showSpaceManagerSheet({
                             (h['name'] ?? '').toString(),
                             style: TextStyle(
                               color: AppColors.getTextPrimary(isDark),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
                             ),
                           ),
                           subtitle: Text(
                             (h['address'] ?? 'Chưa cập nhật địa chỉ')
                                 .toString(),
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 11,
+                            style: TextStyle(
+                              color: AppColors.getTextSecondary(isDark),
+                              fontSize: 12,
                             ),
                           ),
                           trailing: Row(
@@ -165,10 +165,10 @@ void showSpaceManagerSheet({
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.delete_outline,
                                   size: 18,
-                                  color: AppColors.accent,
+                                  color: AppColors.getDanger(isDark),
                                 ),
                                 onPressed: () async {
                                   try {
@@ -197,11 +197,11 @@ void showSpaceManagerSheet({
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'DANH SÁCH PHÒNG (${rooms.length})',
+                          'Danh sách phòng (${rooms.length})',
                           style: TextStyle(
                             color: cyan,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         TextButton.icon(
@@ -227,20 +227,20 @@ void showSpaceManagerSheet({
                             color: cyan,
                           ),
                           label: Text(
-                            'THÊM PHÒNG',
-                            style: TextStyle(color: cyan, fontSize: 11),
+                            'Thêm phòng',
+                            style: TextStyle(color: cyan, fontSize: 12),
                           ),
                         ),
                       ],
                     ),
                     if (rooms.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
                         child: Text(
                           'Chưa có phòng nào được tạo.',
                           style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
+                            color: AppColors.getTextSecondary(isDark),
+                            fontSize: 13,
                           ),
                         ),
                       )
@@ -257,16 +257,16 @@ void showSpaceManagerSheet({
                             '${r['name']} (Tầng $floor)',
                             style: TextStyle(
                               color: AppColors.getTextPrimary(isDark),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
                             ),
                           ),
                           subtitle: houseName.isNotEmpty
                               ? Text(
                                   houseName,
-                                  style: const TextStyle(
-                                    color: AppColors.textMuted,
-                                    fontSize: 11,
+                                  style: TextStyle(
+                                    color: AppColors.getTextSecondary(isDark),
+                                    fontSize: 12,
                                   ),
                                 )
                               : null,
@@ -289,10 +289,10 @@ void showSpaceManagerSheet({
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.delete_outline,
                                   size: 18,
-                                  color: AppColors.accent,
+                                  color: AppColors.getDanger(isDark),
                                 ),
                                 onPressed: () async {
                                   try {
@@ -341,18 +341,18 @@ void _showHouseFormDialog({
   final addrCtrl = TextEditingController(
     text: existingHouse?['address']?.toString() ?? '',
   );
-  final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+  final cyan = AppColors.getPrimary(isDark);
 
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
       backgroundColor: AppColors.getSurface(isDark),
       title: Text(
-        isEdit ? 'CẬP NHẬT NGÔI NHÀ' : 'THÊM NGÔI NHÀ MỚI',
+        isEdit ? 'Cập nhật ngôi nhà' : 'Thêm ngôi nhà mới',
         style: TextStyle(
           color: AppColors.getTextPrimary(isDark),
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
         ),
       ),
       content: Column(
@@ -374,12 +374,12 @@ void _showHouseFormDialog({
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('HỦY'),
+          child: const Text('Hủy'),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: cyan,
-            foregroundColor: isDark ? const Color(0xFF0A0E1A) : Colors.white,
+            foregroundColor: AppColors.getOnPrimary(isDark),
           ),
           onPressed: () async {
             if (nameCtrl.text.trim().isEmpty) return;
@@ -406,7 +406,7 @@ void _showHouseFormDialog({
               );
             }
           },
-          child: Text(isEdit ? 'LƯU' : 'TẠO'),
+          child: Text(isEdit ? 'Lưu' : 'Tạo'),
         ),
       ],
     ),
@@ -437,7 +437,7 @@ void _showRoomFormDialog({
       houses.isNotEmpty) {
     selectedHouse = houses.first['id'].toString();
   }
-  final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+  final cyan = AppColors.getPrimary(isDark);
 
   showDialog(
     context: context,
@@ -446,11 +446,11 @@ void _showRoomFormDialog({
         return AlertDialog(
           backgroundColor: AppColors.getSurface(isDark),
           title: Text(
-            isEdit ? 'CẬP NHẬT PHÒNG' : 'THÊM PHÒNG MỚI',
+            isEdit ? 'Cập nhật phòng' : 'Thêm phòng mới',
             style: TextStyle(
               color: AppColors.getTextPrimary(isDark),
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
             ),
           ),
           content: Column(
@@ -461,7 +461,7 @@ void _showRoomFormDialog({
                 dropdownColor: AppColors.getSurface(isDark),
                 style: TextStyle(
                   color: AppColors.getTextPrimary(isDark),
-                  fontSize: 13,
+                  fontSize: 14,
                 ),
                 decoration: const InputDecoration(labelText: 'Thuộc ngôi nhà'),
                 items: houses
@@ -494,14 +494,12 @@ void _showRoomFormDialog({
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('HỦY'),
+              child: const Text('Hủy'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: cyan,
-                foregroundColor: isDark
-                    ? const Color(0xFF0A0E1A)
-                    : Colors.white,
+                foregroundColor: AppColors.getOnPrimary(isDark),
               ),
               onPressed: () async {
                 if (nameCtrl.text.trim().isEmpty || selectedHouse.isEmpty) {
@@ -533,7 +531,7 @@ void _showRoomFormDialog({
                   );
                 }
               },
-              child: Text(isEdit ? 'LƯU' : 'TẠO'),
+              child: Text(isEdit ? 'Lưu' : 'Tạo'),
             ),
           ],
         );

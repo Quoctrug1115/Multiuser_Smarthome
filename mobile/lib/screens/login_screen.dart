@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/glass.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -207,12 +208,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'KHÔI PHỤC MẬT KHẨU',
+                          'Khôi phục mật khẩu',
                           style: TextStyle(
                             color: AppColors.getTextPrimary(isDark),
                             fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.1,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         IconButton(
@@ -230,13 +230,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           : 'Bước 2/2: Nhập mã OTP 6 số và đặt mật khẩu mới.',
                       style: TextStyle(
                         color: AppColors.getTextSecondary(isDark),
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 16),
                     _buildTextField(
                       controller: resetEmailCtrl,
-                      label: 'EMAIL TÀI KHOẢN',
+                      label: 'Email tài khoản',
                       icon: Icons.email_outlined,
                       isDark: isDark,
                     ),
@@ -244,14 +244,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 12),
                       _buildTextField(
                         controller: otpCtrl,
-                        label: 'MÃ OTP (6 CHỮ SỐ)',
+                        label: 'Mã OTP (6 chữ số)',
                         icon: Icons.pin_outlined,
                         isDark: isDark,
                       ),
                       const SizedBox(height: 12),
                       _buildTextField(
                         controller: newPassCtrl,
-                        label: 'MẬT KHẨU MỚI',
+                        label: 'Mật khẩu mới',
                         icon: Icons.lock_outline,
                         isDark: isDark,
                         obscureText: obscureNewPass,
@@ -260,7 +260,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             obscureNewPass
                                 ? Icons.visibility_off
                                 : Icons.visibility,
-                            color: AppColors.textMuted,
+                            color: AppColors.getTextSecondary(isDark),
                             size: 18,
                           ),
                           onPressed: () => setSheetState(
@@ -271,7 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 12),
                       _buildTextField(
                         controller: confirmNewPassCtrl,
-                        label: 'XÁC NHẬN MẬT KHẨU MỚI',
+                        label: 'Xác nhận mật khẩu mới',
                         icon: Icons.lock_reset,
                         isDark: isDark,
                         obscureText: obscureNewPass,
@@ -283,17 +283,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.secondary.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(10),
+                          color: AppColors.getPrimaryTint(isDark, 0.15),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: AppColors.secondary.withOpacity(0.4),
+                            color: AppColors.getPrimary(isDark)
+                                .withOpacity(0.4),
                           ),
                         ),
                         child: Text(
                           infoBanner!,
-                          style: const TextStyle(
-                            color: AppColors.secondary,
-                            fontSize: 12,
+                          style: TextStyle(
+                            color: AppColors.getPrimary(isDark),
+                            fontSize: 13,
                           ),
                         ),
                       ),
@@ -304,17 +305,21 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.accent.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(10),
+                          color: AppColors.getTint(
+                            isDark,
+                            AppColors.getDanger(isDark),
+                            0.15,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: AppColors.accent.withOpacity(0.4),
+                            color: AppColors.getDanger(isDark).withOpacity(0.4),
                           ),
                         ),
                         child: Text(
                           errorBanner!,
-                          style: const TextStyle(
-                            color: AppColors.accent,
-                            fontSize: 12,
+                          style: TextStyle(
+                            color: AppColors.getDanger(isDark),
+                            fontSize: 13,
                           ),
                         ),
                       ),
@@ -328,28 +333,27 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? null
                             : (step == 1 ? handleSendOtp : handleResetPassword),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: const Color(0xFF0A0E1A),
+                          backgroundColor: AppColors.getPrimary(isDark),
+                          foregroundColor: AppColors.getOnPrimary(isDark),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                         ),
                         child: submitting
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 20,
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.5,
-                                  color: Color(0xFF0A0E1A),
+                                  color: AppColors.getOnPrimary(isDark),
                                 ),
                               )
                             : Text(
                                 step == 1
-                                    ? 'GỬI MÃ XÁC NHẬN (OTP)'
-                                    : 'ĐẶT LẠI MẬT KHẨU',
+                                    ? 'Gửi mã xác nhận (OTP)'
+                                    : 'Đặt lại mật khẩu',
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1.1,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                       ),
@@ -367,7 +371,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             'Gửi lại mã hoặc đổi email',
                             style: TextStyle(
                               color: AppColors.getTextSecondary(isDark),
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -397,7 +401,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final isDark = themeProvider.isDarkMode;
 
     return Scaffold(
-      backgroundColor: AppColors.getBackground(isDark),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -405,8 +409,9 @@ class _LoginScreenState extends State<LoginScreen> {
           IconButton(
             icon: Icon(
               isDark ? Icons.light_mode : Icons.dark_mode,
-              color: isDark ? Colors.amber : AppColors.secondary,
+              color: AppColors.getTextSecondary(isDark),
             ),
+            tooltip: 'Đổi giao diện Sáng / Tối',
             onPressed: () => themeProvider.toggleTheme(),
           ),
           const SizedBox(width: 8),
@@ -417,11 +422,11 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 12.0),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
-            child: Container(
+            child: GlassCard(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: AppColors.getSurface(isDark),
-                borderRadius: BorderRadius.circular(16),
+                gradient: AppColors.getGlass(isDark),
+                borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: AppColors.getBorder(isDark)),
               ),
               child: Column(
@@ -431,25 +436,23 @@ class _LoginScreenState extends State<LoginScreen> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.getGlowCyan(isDark),
-                      border: Border.all(color: AppColors.primary, width: 2),
+                      color: AppColors.getPrimarySoft(isDark),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.hub,
                       size: 42,
-                      color: AppColors.primary,
+                      color: AppColors.getPrimary(isDark),
                     ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'SMART HOME',
+                    'Smart Home',
                     style: TextStyle(
                       color: isDark
-                          ? AppColors.primary
+                          ? AppColors.getPrimary(isDark)
                           : AppColors.getTextPrimary(isDark),
                       fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.8,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -459,7 +462,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         : 'Đăng ký tài khoản Chủ nhà (Owner) mới',
                     style: TextStyle(
                       color: AppColors.getTextSecondary(isDark),
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -467,14 +470,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       color: AppColors.getBackground(isDark),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: AppColors.getBorder(isDark)),
                     ),
                     child: Row(
                       children: [
                         Expanded(
                           child: _buildModeTab(
-                            'ĐĂNG NHẬP',
+                            'Đăng nhập',
                             _isLoginMode,
                             isDark,
                             () => setState(() => _isLoginMode = true),
@@ -482,7 +485,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         Expanded(
                           child: _buildModeTab(
-                            'ĐĂNG KÝ',
+                            'Đăng ký',
                             !_isLoginMode,
                             isDark,
                             () => setState(() => _isLoginMode = false),
@@ -495,7 +498,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (!_isLoginMode) ...[
                     _buildTextField(
                       controller: _nameController,
-                      label: 'HỌ VÀ TÊN',
+                      label: 'Họ và tên',
                       icon: Icons.badge_outlined,
                       isDark: isDark,
                     ),
@@ -503,14 +506,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                   _buildTextField(
                     controller: _emailController,
-                    label: 'EMAIL ĐĂNG NHẬP',
+                    label: 'Email đăng nhập',
                     icon: Icons.email_outlined,
                     isDark: isDark,
                   ),
                   const SizedBox(height: 14),
                   _buildTextField(
                     controller: _passwordController,
-                    label: 'MẬT KHẨU',
+                    label: 'Mật khẩu',
                     icon: Icons.lock_outline,
                     isDark: isDark,
                     obscureText: _obscurePassword,
@@ -519,7 +522,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         _obscurePassword
                             ? Icons.visibility_off
                             : Icons.visibility,
-                        color: AppColors.textMuted,
+                        color: AppColors.getTextSecondary(isDark),
                         size: 18,
                       ),
                       onPressed: () =>
@@ -539,11 +542,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             vertical: 6,
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Quên mật khẩu?',
                           style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 12,
+                            color: AppColors.getPrimary(isDark),
+                            fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -553,7 +556,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 14),
                     _buildTextField(
                       controller: _confirmPasswordController,
-                      label: 'XÁC NHẬN MẬT KHẨU',
+                      label: 'Xác nhận mật khẩu',
                       icon: Icons.lock_reset,
                       isDark: isDark,
                       obscureText: _obscurePassword,
@@ -566,28 +569,27 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _submitForm,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: const Color(0xFF0A0E1A),
+                        backgroundColor: AppColors.getPrimary(isDark),
+                        foregroundColor: AppColors.getOnPrimary(isDark),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                       child: _isLoading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.5,
-                                color: Color(0xFF0A0E1A),
+                                color: AppColors.getOnPrimary(isDark),
                               ),
                             )
                           : Text(
                               _isLoginMode
-                                  ? 'TRUY CẬP HỆ THỐNG'
-                                  : 'TẠO TÀI KHOẢN',
+                                  ? 'Truy cập hệ thống'
+                                  : 'Tạo tài khoản',
                               style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.2,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                     ),
@@ -612,18 +614,18 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: active ? AppColors.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          color: active ? AppColors.getPrimary(isDark) : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
         ),
         alignment: Alignment.center,
         child: Text(
           title,
           style: TextStyle(
             color: active
-                ? const Color(0xFF0A0E1A)
+                ? AppColors.getOnPrimary(isDark)
                 : AppColors.getTextSecondary(isDark),
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -641,24 +643,23 @@ class _LoginScreenState extends State<LoginScreen> {
     return TextField(
       controller: controller,
       obscureText: obscureText,
-      style: TextStyle(color: AppColors.getTextPrimary(isDark), fontSize: 14),
+      style: TextStyle(color: AppColors.getTextPrimary(isDark), fontSize: 15),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(
-          color: AppColors.getTextSecondary(isDark),
-          fontSize: 11,
-        ),
-        prefixIcon: Icon(icon, color: AppColors.primary, size: 20),
+        prefixIcon: Icon(icon, color: AppColors.getPrimary(isDark), size: 20),
         suffixIcon: suffixIcon,
         filled: true,
         fillColor: AppColors.getBackground(isDark),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: AppColors.getBorder(isDark)),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: AppColors.getControl(isDark)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: AppColors.getPrimary(isDark),
+            width: 1.5,
+          ),
         ),
       ),
     );

@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import 'services/api_service.dart';
 import 'services/websocket_service.dart';
+import 'theme/app_colors.dart';
+import 'theme/app_theme.dart';
 import 'theme/theme_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_tab_screen.dart';
@@ -61,23 +63,24 @@ class _SmartHomeAppState extends State<SmartHomeApp>
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
 
+    // Nền trang đặt ở đây; các màn hình để Scaffold trong suốt
+    Widget page(Widget child) => DecoratedBox(
+      decoration: AppColors.getPage(themeProvider.isDarkMode),
+      // Các thẻ kính dùng chung một lần chụp nền để cuộn nhẹ hơn
+      child: BackdropGroup(child: child),
+    );
+
     return MaterialApp(
       title: 'SmartHome',
       debugShowCheckedModeBanner: false,
       themeMode: themeProvider.themeMode,
-      theme: ThemeData.light().copyWith(
-        scaffoldBackgroundColor: const Color(0xFFF0F4F9),
-        primaryColor: const Color(0xFF00F0FF),
-      ),
-      darkTheme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0A0E1A),
-        primaryColor: const Color(0xFF00F0FF),
-      ),
+      theme: buildAppTheme(false),
+      darkTheme: buildAppTheme(true),
       initialRoute: '/login',
       routes: {
-        '/login': (context) => const LoginScreen(),
-        '/main': (context) => const MainTabScreen(),
-        '/users': (context) => const UserManagementScreen(),
+        '/login': (context) => page(const LoginScreen()),
+        '/main': (context) => page(const MainTabScreen()),
+        '/users': (context) => page(const UserManagementScreen()),
       },
     );
   }

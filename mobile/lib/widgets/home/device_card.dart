@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../glass.dart';
+import 'icon_orb.dart';
 
+/// Ô thiết bị: biểu tượng tròn và công tắc ở trên, tên và phòng ở dưới.
+/// Công tắc luôn kèm chữ Bật/Tắt.
 class HomeDeviceCard extends StatelessWidget {
   final JsonMap device;
   final String roomName;
@@ -47,21 +51,23 @@ class HomeDeviceCard extends StatelessWidget {
     }
   }
 
-  Color _deviceColor(String type, bool isOn) {
-    final amber = isDark ? Colors.amber : const Color(0xFFD97706);
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-    final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
-
-    if (type.toLowerCase() == 'sensor') return amber;
-    if (!isOn) return AppColors.textMuted;
+  /// Tên hiển thị của loại thiết bị; mã lạ giữ nguyên.
+  static String labelForType(String type) {
     switch (type.toLowerCase()) {
       case 'light':
-        return cyan;
+        return 'Đèn';
+      case 'switch':
+        return 'Công tắc';
       case 'fan':
+        return 'Quạt';
       case 'ac':
-        return green;
+        return 'Điều hòa';
+      case 'sensor':
+        return 'Cảm biến';
+      case 'tất cả':
+        return 'Tất cả';
       default:
-        return AppColors.secondary;
+        return type;
     }
   }
 
@@ -72,208 +78,166 @@ class HomeDeviceCard extends StatelessWidget {
     final topic = (device['mqtt_topic'] ?? '').toString();
     final isSensor = type.toLowerCase() == 'sensor';
     final isOn = isDeviceOn(device);
-    final deviceColor = _deviceColor(type, isOn);
-    final amber = isDark ? Colors.amber : const Color(0xFFD97706);
     final isOnline = device['is_online'] != false;
+    final lit = isOn && isOnline && !isSensor;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.getSurface(isDark),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isSensor
-              ? amber.withOpacity(0.35)
-              : (isOn
-                    ? deviceColor.withOpacity(0.5)
-                    : (isDark ? Colors.white12 : Colors.black12)),
-        ),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: deviceColor.withOpacity(0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(iconForType(type), color: deviceColor, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            name,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.getTextPrimary(isDark),
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: deviceColor.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            type.toUpperCase(),
-                            style: TextStyle(
-                              color: deviceColor,
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
+    final text = AppColors.getTextPrimary(isDark);
+    final muted = AppColors.getTextSecondary(isDark);
+    final danger = AppColors.getDanger(isDark);
+    final small = TextStyle(color: muted, fontSize: 12, height: 1.4);
+
+    return GlassBlur(
+      borderRadius: BorderRadius.circular(22),
+      child: AnimatedContainer(
+        duration: MediaQuery.of(context).disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        padding: const EdgeInsets.fromLTRB(12, 10, 4, 12),
+        decoration: AppColors.getCard(isDark, on: lit),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  IconOrb(icon: iconForType(type), isDark: isDark, on: lit),
+                  const Spacer(),
+                  if (isSensor)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        isOnline ? 'Đang đo' : '',
+                        style: small.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    )
+                  else ...[
                     Text(
-                      roomName.isNotEmpty ? '$roomName • $topic' : topic,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (isOwner)
-                PopupMenuButton<String>(
-                  icon: const Icon(
-                    Icons.more_vert,
-                    color: AppColors.textMuted,
-                    size: 20,
-                  ),
-                  color: AppColors.getSurface(isDark),
-                  onSelected: (action) async {
-                    if (action == 'edit') {
-                      onEdit();
-                    } else if (action == 'delete') {
-                      await onDelete();
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.edit_outlined,
-                            size: 18,
-                            color: AppColors.getTextPrimary(isDark),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Chỉnh sửa',
-                            style: TextStyle(
-                              color: AppColors.getTextPrimary(isDark),
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.delete_outline,
-                            size: 18,
-                            color: AppColors.accent,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Xóa thiết bị',
-                            style: TextStyle(
-                              color: AppColors.accent,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          Divider(height: 20, color: isDark ? Colors.white10 : Colors.black12),
-          if (isSensor)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'TELEMETRY STREAM (5S)',
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                Text(
-                  'ONLINE',
-                  style: TextStyle(
-                    color: amber,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            )
-          else
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'ĐIỀU KHIỂN MQTT',
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                Row(
-                  children: [
-                    Text(
-                      isOn ? 'ĐANG BẬT' : 'ĐÃ TẮT',
+                      isOn ? 'Bật' : 'Tắt',
                       style: TextStyle(
-                        color: isOn ? deviceColor : AppColors.textMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        color: lit ? AppColors.getLiveInk(isDark) : muted,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Switch(
-                      value: isOn,
-                      activeColor: deviceColor,
-                      // Trong Switch của HomeDeviceCard:
-                      onChanged: (canControl && isOnline)
-                          ? (val) => onToggle(val)
-                          : null,
+                    const SizedBox(width: 2),
+                    Semantics(
+                      label: name,
+                      child: Switch(
+                        value: isOn,
+                        onChanged: (canControl && isOnline)
+                            ? (val) => onToggle(val)
+                            : null,
+                      ),
                     ),
                   ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 4),
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                if (isOwner)
+                  PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.more_vert, color: muted, size: 20),
+                    tooltip: 'Tùy chọn $name',
+                    color: AppColors.getSurface(isDark),
+                    onSelected: (action) async {
+                      if (action == 'edit') {
+                        onEdit();
+                      } else if (action == 'delete') {
+                        await onDelete();
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      _menuItem(
+                        'edit',
+                        Icons.edit_outlined,
+                        'Chỉnh sửa',
+                        AppColors.getTextPrimary(isDark),
+                      ),
+                      _menuItem(
+                        'delete',
+                        Icons.delete_outline,
+                        'Xóa thiết bị',
+                        danger,
+                      ),
+                    ],
+                  )
+                else
+                  const SizedBox(width: 8),
               ],
             ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    roomName.isNotEmpty
+                        ? '$roomName • ${labelForType(type)}'
+                        : labelForType(type),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: small,
+                  ),
+                  Text(
+                    topic,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: small,
+                  ),
+                  if (!isOnline)
+                    Text(
+                      'Mất kết nối',
+                      style: small.copyWith(
+                        color: danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  PopupMenuItem<String> _menuItem(
+    String value,
+    IconData icon,
+    String label,
+    Color color,
+  ) {
+    return PopupMenuItem(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Text(label, style: TextStyle(color: color, fontSize: 14)),
         ],
       ),
     );

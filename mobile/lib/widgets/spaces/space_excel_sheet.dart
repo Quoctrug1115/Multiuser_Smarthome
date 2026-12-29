@@ -17,8 +17,8 @@ void showSpaceExcelSheet({
   required void Function(String msg, {bool isError}) onSnack,
   required Future<void> Function() onRefresh,
 }) {
-  final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-  final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
+  final cyan = AppColors.getPrimary(isDark);
+  final green = AppColors.getPrimary(isDark);
 
   bool isBusy = false;
   String? pickedFileName;
@@ -385,11 +385,11 @@ void showSpaceExcelSheet({
                             Icon(Icons.table_view, color: green, size: 20),
                             const SizedBox(width: 8),
                             Text(
-                              'NHẬP / XUẤT EXCEL NHÀ & PHÒNG',
+                              'Nhập / xuất Excel nhà & phòng',
                               style: TextStyle(
                                 color: AppColors.getTextPrimary(isDark),
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -403,11 +403,11 @@ void showSpaceExcelSheet({
                     const Divider(),
                     const SizedBox(height: 6),
                     Text(
-                      '1. XUẤT DANH SÁCH NHÀ & PHÒNG (.XLSX)',
+                      '1. Xuất danh sách nhà & phòng (.xlsx)',
                       style: TextStyle(
                         color: cyan,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -417,9 +417,7 @@ void showSpaceExcelSheet({
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: green,
-                              foregroundColor: isDark
-                                  ? const Color(0xFF0A0E1A)
-                                  : Colors.white,
+                              foregroundColor: AppColors.getOnPrimary(isDark),
                               padding: const EdgeInsets.symmetric(vertical: 11),
                             ),
                             onPressed: isBusy
@@ -444,10 +442,10 @@ void showSpaceExcelSheet({
                               size: 18,
                             ),
                             label: Text(
-                              'XUẤT (${existingHouses.length}N / ${existingRooms.length}P)',
+                              'Xuất (${existingHouses.length}N / ${existingRooms.length}P)',
                               style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -480,10 +478,10 @@ void showSpaceExcelSheet({
                               size: 18,
                             ),
                             label: const Text(
-                              'TẢI FILE MẪU',
+                              'Tải file mẫu',
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -492,37 +490,35 @@ void showSpaceExcelSheet({
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      '2. NHẬP HÀNG LOẠT NHÀ & PHÒNG TỪ EXCEL (.XLSX)',
+                      '2. Nhập hàng loạt nhà & phòng từ Excel (.xlsx)',
                       style: TextStyle(
                         color: cyan,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       '• Sheet "NgoiNha": [A] Tên ngôi nhà | [B] Địa chỉ\n• Sheet "Phong": [A] Tên phòng | [B] Thuộc ngôi nhà | [C] Tầng',
                       style: TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 11,
+                        color: AppColors.getTextSecondary(isDark),
+                        fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.getTextPrimary(isDark),
-                        side: BorderSide(
-                          color: isDark ? Colors.white24 : Colors.black26,
-                        ),
+                        side: BorderSide(color: AppColors.getControl(isDark)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       onPressed: isBusy ? null : pickAndParseExcel,
                       icon: Icon(Icons.upload_file, color: cyan),
                       label: Text(
-                        pickedFileName ?? 'CHỌN FILE EXCEL (.XLSX) TỪ MÁY',
+                        pickedFileName ?? 'Chọn file Excel (.xlsx) từ máy',
                         style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -531,10 +527,14 @@ void showSpaceExcelSheet({
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.accent.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(10),
+                          color: AppColors.getTint(
+                            isDark,
+                            AppColors.getDanger(isDark),
+                            0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: AppColors.accent.withOpacity(0.4),
+                            color: AppColors.getDanger(isDark).withOpacity(0.4),
                           ),
                         ),
                         child: Column(
@@ -542,10 +542,10 @@ void showSpaceExcelSheet({
                           children: [
                             Text(
                               'Bỏ qua ${skippedWarnings.length} dòng không hợp lệ / trùng lặp:',
-                              style: const TextStyle(
-                                color: AppColors.accent,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                              style: TextStyle(
+                                color: AppColors.getDanger(isDark),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -554,9 +554,9 @@ void showSpaceExcelSheet({
                                 .map(
                                   (w) => Text(
                                     '• $w',
-                                    style: const TextStyle(
-                                      color: AppColors.textMuted,
-                                      fontSize: 10,
+                                    style: TextStyle(
+                                      color: AppColors.getTextSecondary(isDark),
+                                      fontSize: 12,
                                     ),
                                   ),
                                 ),
@@ -570,8 +570,8 @@ void showSpaceExcelSheet({
                         'Sẵn sàng nhập ${validHouses.length} ngôi nhà và ${validRooms.length} phòng:',
                         style: TextStyle(
                           color: green,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -583,8 +583,10 @@ void showSpaceExcelSheet({
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: AppColors.getBackground(isDark),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: cyan.withOpacity(0.35)),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: AppColors.getBorder(isDark),
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -595,20 +597,22 @@ void showSpaceExcelSheet({
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'NHÀ: $name',
+                                      'Nhà: $name',
                                       style: TextStyle(
                                         color: AppColors.getTextPrimary(isDark),
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
                                       ),
                                     ),
                                     if (addr.isNotEmpty)
                                       Text(
                                         addr,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: AppColors.textMuted,
-                                          fontSize: 10,
+                                        style: TextStyle(
+                                          color: AppColors.getTextSecondary(
+                                            isDark,
+                                          ),
+                                          fontSize: 12,
                                         ),
                                       ),
                                   ],
@@ -627,8 +631,10 @@ void showSpaceExcelSheet({
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: AppColors.getBackground(isDark),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: green.withOpacity(0.35)),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: AppColors.getBorder(isDark),
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -642,16 +648,18 @@ void showSpaceExcelSheet({
                                       'PHÒNG: $name (Tầng $floor)',
                                       style: TextStyle(
                                         color: AppColors.getTextPrimary(isDark),
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
                                       ),
                                     ),
                                     Text(
                                       'Thuộc nhà: $hName',
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: AppColors.textMuted,
-                                        fontSize: 10,
+                                      style: TextStyle(
+                                        color: AppColors.getTextSecondary(
+                                          isDark,
+                                        ),
+                                        fontSize: 12,
                                       ),
                                     ),
                                   ],
@@ -668,9 +676,7 @@ void showSpaceExcelSheet({
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: cyan,
-                            foregroundColor: isDark
-                                ? const Color(0xFF0A0E1A)
-                                : Colors.white,
+                            foregroundColor: AppColors.getOnPrimary(isDark),
                           ),
                           onPressed: isBusy ? null : executeBatchImport,
                           icon: isBusy
@@ -684,11 +690,11 @@ void showSpaceExcelSheet({
                               : const Icon(Icons.cloud_upload_outlined),
                           label: Text(
                             isBusy
-                                ? 'ĐANG NHẬP DỮ LIỆU...'
-                                : 'XÁC NHẬN NHẬP (${validHouses.length} NHÀ, ${validRooms.length} PHÒNG)',
+                                ? 'Đang nhập dữ liệu...'
+                                : 'Xác nhận nhập (${validHouses.length} nhà, ${validRooms.length} phòng)',
                             style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
                             ),
                           ),
                         ),

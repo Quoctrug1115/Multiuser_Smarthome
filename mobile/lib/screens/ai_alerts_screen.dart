@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/glass.dart';
 
 class AiAlertsScreen extends StatefulWidget {
   final VoidCallback? onViewed;
@@ -291,7 +292,7 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? AppColors.accent : const Color(0xFF0D9488),
+        backgroundColor: isError ? AppColors.accent : AppColors.secondary,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -456,14 +457,14 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
     return raw;
   }
 
-  Color _severityColor(String severity, Color cyan) {
+  Color _severityColor(String severity, Color cyan, bool isDark) {
     switch (severity.trim().toLowerCase()) {
       case 'critical':
       case 'high':
-        return AppColors.accent;
+        return AppColors.getDanger(isDark);
       case 'medium':
       case 'warning':
-        return Colors.amber;
+        return AppColors.getTextPrimary(isDark);
       default:
         return cyan;
     }
@@ -481,16 +482,16 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Provider.of<ThemeProvider>(context).isDarkMode;
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-    final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
-    final amber = isDark ? Colors.amber : const Color(0xFFD97706);
+    final cyan = AppColors.getPrimary(isDark);
+    final green = AppColors.getPrimary(isDark);
+    final amber = AppColors.getTextSecondary(isDark);
 
     final sensor = _pickRealSensor();
     final filtered = _filteredAlerts;
     final wsConnected = _ws.isConnected;
 
     return Scaffold(
-      backgroundColor: AppColors.getBackground(isDark),
+      backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: cyan,
         onRefresh: () => _loadRealData(),
@@ -498,12 +499,12 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
           children: [
             // 1. KHỐI GIÁM SÁT BẤT THƯỜNG AI TỪ DỮ LIỆU THỰC TẾ
-            Container(
+            GlassCard(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.getSurface(isDark),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: cyan.withOpacity(0.45)),
+                gradient: AppColors.getGlass(isDark),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AppColors.getBorder(isDark)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -514,11 +515,11 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'TRỢ LÝ & GIÁM SÁT AI (Z-SCORE)',
+                          'Trợ lý & giám sát AI (Z-Score)',
                           style: TextStyle(
                             color: AppColors.getTextPrimary(isDark),
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -542,8 +543,8 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                         //   wsConnected ? 'LIVE MQTT' : 'ĐỒNG BỘ API',
                         //   style: TextStyle(
                         //     color: wsConnected ? green : amber,
-                        //     fontSize: 9.5,
-                        //     fontWeight: FontWeight.bold,
+                        //     fontSize: 12,
+                        //     fontWeight: FontWeight.w600,
                         //   ),
                         // ),
                       ),
@@ -554,7 +555,7 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                   //   'Phân tích trực tiếp luồng dữ liệu cảm biến thật và học thói quen điều khiển thiết bị của hộ gia đình.',
                   //   style: TextStyle(
                   //     color: AppColors.getTextSecondary(isDark),
-                  //     fontSize: 12,
+                  //     fontSize: 13,
                   //     height: 1.4,
                   //   ),
                   // ),
@@ -564,62 +565,67 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                       'Nguồn cảm biến: ${sensor['name'] ?? sensor['mqtt_topic']}',
                       style: TextStyle(
                         color: green,
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                   const SizedBox(height: 12),
                   // Hàng chỉ số cảm biến thực tế đang đo
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildLiveMetricBox(
-                          isDark: isDark,
-                          label: 'NHIỆT ĐỘ',
-                          value: _liveTemp != null
-                              ? '${_liveTemp!.toStringAsFixed(1)}°C'
-                              : '-- °C',
-                          color: (_liveTemp ?? 0) >= 45
-                              ? AppColors.accent
-                              : amber,
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _buildLiveMetricBox(
+                            isDark: isDark,
+                            label: 'Nhiệt độ',
+                            value: _liveTemp != null
+                                ? '${_liveTemp!.toStringAsFixed(1)}°C'
+                                : '-- °C',
+                            color: (_liveTemp ?? 0) >= 45
+                                ? AppColors.getDanger(isDark)
+                                : amber,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _buildLiveMetricBox(
-                          isDark: isDark,
-                          label: 'ĐỘ ẨM',
-                          value: _liveHumidity != null
-                              ? '${_liveHumidity!.toStringAsFixed(0)}%'
-                              : '-- %',
-                          color: cyan,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildLiveMetricBox(
+                            isDark: isDark,
+                            label: 'Độ ẩm',
+                            value: _liveHumidity != null
+                                ? '${_liveHumidity!.toStringAsFixed(0)}%'
+                                : '-- %',
+                            color: cyan,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _buildLiveMetricBox(
-                          isDark: isDark,
-                          label: 'CÔNG SUẤT TẢI',
-                          value: () {
-                            final totalCap = _realDevices
-                                .map((e) => Device.fromJson(e))
-                                .where(
-                                  (d) => d.deviceType.toLowerCase() != 'sensor',
-                                )
-                                .fold<double>(
-                                  0.0,
-                                  (sum, d) => sum + d.ratedPowerWatt,
-                                );
-                            final pct = totalCap > 0
-                                ? ((_activePowerWatt / totalCap) * 100).round()
-                                : 0;
-                            return '${_activePowerWatt.toStringAsFixed(0)} W ($pct%)';
-                          }(),
-                          color: green,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildLiveMetricBox(
+                            isDark: isDark,
+                            label: 'Công suất tải',
+                            value: () {
+                              final totalCap = _realDevices
+                                  .map((e) => Device.fromJson(e))
+                                  .where(
+                                    (d) =>
+                                        d.deviceType.toLowerCase() != 'sensor',
+                                  )
+                                  .fold<double>(
+                                    0.0,
+                                    (sum, d) => sum + d.ratedPowerWatt,
+                                  );
+                              final pct = totalCap > 0
+                                  ? ((_activePowerWatt / totalCap) * 100)
+                                        .round()
+                                  : 0;
+                              return '${_activePowerWatt.toStringAsFixed(0)} W ($pct%)';
+                            }(),
+                            color: green,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   if (_api.isAdmin) ...[
                     const SizedBox(height: 12),
@@ -637,19 +643,19 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                             ),
                             label: Text(
                               _isAnalyzingSuggestions
-                                  ? 'ĐANG QUÉT...'
-                                  : 'QUÉT GỢI Ý AI',
+                                  ? 'Đang quét...'
+                                  : 'Quét gợi ý AI',
                               style: TextStyle(
                                 color: cyan,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(color: cyan.withOpacity(0.5)),
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                             ),
                           ),
@@ -660,28 +666,29 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                             onPressed: (_isSimulating || sensor == null)
                                 ? null
                                 : _handleSimulateRealSensorAnomaly,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.bolt,
                               size: 16,
-                              color: AppColors.accent,
+                              color: AppColors.getDanger(isDark),
                             ),
                             label: Text(
                               _isSimulating
-                                  ? 'ĐANG TÍNH...'
-                                  : 'KIỂM THỬ Z-SCORE',
-                              style: const TextStyle(
-                                color: AppColors.accent,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                                  ? 'Đang tính...'
+                                  : 'Kiểm thử Z-Score',
+                              style: TextStyle(
+                                color: AppColors.getDanger(isDark),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(
-                                color: AppColors.accent.withOpacity(0.5),
+                                color: AppColors.getDanger(isDark)
+                                    .withOpacity(0.5),
                               ),
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                             ),
                           ),
@@ -699,12 +706,11 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '✨ GỢI Ý THÔNG MINH (${_suggestions.length})',
+                  'Gợi ý thông minh (${_suggestions.length})',
                   style: TextStyle(
                     color: cyan,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 if (!_api.isAdmin)
@@ -713,11 +719,11 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                         ? null
                         : _handleAnalyzeSuggestions,
                     child: Text(
-                      _isAnalyzingSuggestions ? 'ĐANG QUÉT...' : 'QUÉT GỢI Ý',
+                      _isAnalyzingSuggestions ? 'Đang quét...' : 'Quét gợi ý',
                       style: TextStyle(
                         color: cyan,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -726,24 +732,22 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
             const SizedBox(height: 10),
 
             if (_suggestions.isEmpty)
-              Container(
+              GlassCard(
                 padding: const EdgeInsets.symmetric(
                   vertical: 20,
                   horizontal: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.getSurface(isDark),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isDark ? Colors.white12 : Colors.black12,
-                  ),
+                  gradient: AppColors.getGlass(isDark),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.getBorder(isDark)),
                 ),
                 child: Text(
                   'Chưa có gợi ý mới. AI đang tiếp tục học thói quen bật/tắt thiết bị hàng ngày của bạn.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.getTextSecondary(isDark),
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               )
@@ -774,7 +778,7 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                   _buildFilterPill(
                     'Mức cao (HIGH)',
                     _selectedSeverity == 'HIGH',
-                    AppColors.accent,
+                    AppColors.getDanger(isDark),
                     isDark,
                     () => setState(() => _selectedSeverity = 'HIGH'),
                   ),
@@ -795,22 +799,21 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'LỊCH SỬ CẢNH BÁO THỰC TẾ (${filtered.length})',
+                  'Lịch sử cảnh báo thực tế (${filtered.length})',
                   style: TextStyle(
                     color: AppColors.getTextPrimary(isDark),
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 InkWell(
                   onTap: () => _loadRealData(),
                   child: Text(
-                    'LÀM MỚI',
+                    'Làm mới',
                     style: TextStyle(
                       color: cyan,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -825,43 +828,43 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                 child: Center(child: CircularProgressIndicator(color: cyan)),
               )
             else if (_errorMessage != null)
-              Container(
+              GlassCard(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.getSurface(isDark),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.accent.withOpacity(0.5)),
+                  gradient: AppColors.getGlass(isDark),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: AppColors.getDanger(isDark).withOpacity(0.5),
+                  ),
                 ),
                 child: Column(
                   children: [
                     Text(
                       _errorMessage!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: AppColors.accent,
-                        fontSize: 12,
+                      style: TextStyle(
+                        color: AppColors.getDanger(isDark),
+                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton(
                       onPressed: () => _loadRealData(),
-                      child: const Text('THỬ TẢI LẠI'),
+                      child: const Text('Thử tải lại'),
                     ),
                   ],
                 ),
               )
             else if (filtered.isEmpty)
-              Container(
+              GlassCard(
                 padding: const EdgeInsets.symmetric(
                   vertical: 34,
                   horizontal: 16,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.getSurface(isDark),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isDark ? Colors.white12 : Colors.black12,
-                  ),
+                  gradient: AppColors.getGlass(isDark),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.getBorder(isDark)),
                 ),
                 child: Column(
                   children: [
@@ -872,7 +875,7 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: AppColors.getTextSecondary(isDark),
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -880,7 +883,7 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
               )
             else
               ...filtered.map((alert) {
-                final badgeColor = _severityColor(alert.severity, cyan);
+                final badgeColor = _severityColor(alert.severity, cyan, isDark);
                 final severityLabel = alert.severity.trim().isEmpty
                     ? 'HIGH'
                     : alert.severity.toUpperCase();
@@ -903,12 +906,12 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                   metaParts.add('Z-Score: ${alert.zScore!.toStringAsFixed(2)}');
                 }
 
-                return Container(
+                return GlassCard(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.getSurface(isDark),
-                    borderRadius: BorderRadius.circular(14),
+                    gradient: AppColors.getGlass(isDark),
+                    borderRadius: BorderRadius.circular(22),
                     border: Border.all(color: badgeColor.withOpacity(0.45)),
                   ),
                   child: Column(
@@ -927,8 +930,8 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                               alert.title,
                               style: TextStyle(
                                 color: AppColors.getTextPrimary(isDark),
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -938,15 +941,19 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: badgeColor.withOpacity(0.18),
-                              borderRadius: BorderRadius.circular(6),
+                              color: AppColors.getTint(
+                                isDark,
+                                badgeColor,
+                                0.18,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               severityLabel,
                               style: TextStyle(
                                 color: badgeColor,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -958,7 +965,7 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                           alert.message,
                           style: TextStyle(
                             color: AppColors.getTextSecondary(isDark),
-                            fontSize: 12,
+                            fontSize: 13,
                             height: 1.35,
                           ),
                         ),
@@ -969,7 +976,7 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                           metaParts.join(' • '),
                           style: TextStyle(
                             color: cyan,
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -977,9 +984,9 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'Thời gian: ${_formatTimestamp(alert.createdAt)}',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 11,
+                        style: TextStyle(
+                          color: AppColors.getTextSecondary(isDark),
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -1016,12 +1023,12 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
 
     final isBusy = _processingSuggestionId == sug.id;
 
-    return Container(
+    return GlassCard(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.getSurface(isDark),
-        borderRadius: BorderRadius.circular(14),
+        gradient: AppColors.getGlass(isDark),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: accentColor.withOpacity(0.45)),
       ),
       child: Column(
@@ -1032,15 +1039,15 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: accentColor.withOpacity(0.16),
-                  borderRadius: BorderRadius.circular(6),
+                  color: AppColors.getTint(isDark, accentColor, 0.16),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   typeLabel,
                   style: TextStyle(
                     color: accentColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -1048,15 +1055,15 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: cyan.withOpacity(0.14),
-                  borderRadius: BorderRadius.circular(6),
+                  color: AppColors.getPrimaryTint(isDark, 0.14),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   'Tin cậy ${sug.confidencePercent}%',
                   style: TextStyle(
                     color: cyan,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -1067,8 +1074,8 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
             sug.title,
             style: TextStyle(
               color: AppColors.getTextPrimary(isDark),
-              fontSize: 13.5,
-              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
             ),
           ),
           if (sug.description.isNotEmpty) ...[
@@ -1077,7 +1084,7 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
               sug.description,
               style: TextStyle(
                 color: AppColors.getTextSecondary(isDark),
-                fontSize: 12,
+                fontSize: 13,
                 height: 1.35,
               ),
             ),
@@ -1087,7 +1094,7 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
             'Thiết bị: ${sug.deviceName}${sug.roomName != null && sug.roomName!.isNotEmpty ? ' • ${sug.roomName}' : ''}',
             style: TextStyle(
               color: cyan,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -1103,14 +1110,14 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                     side: BorderSide(color: AppColors.getBorder(isDark)),
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                   child: Text(
                     'Bỏ qua',
                     style: TextStyle(
                       color: AppColors.getTextSecondary(isDark),
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1123,10 +1130,10 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                   onPressed: isBusy ? null : () => _handleApplySuggestion(sug),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: cyan,
-                    foregroundColor: const Color(0xFF030A16),
+                    foregroundColor: AppColors.getOnPrimary(isDark),
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     elevation: 0,
                   ),
@@ -1137,8 +1144,8 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
                               ? '✓ Tạo kịch bản tự động'
                               : '✓ Áp dụng ngay'),
                     style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1160,18 +1167,18 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.getBackground(isDark),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.35)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.getBorder(isDark)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
+            style: TextStyle(
+              color: AppColors.getTextSecondary(isDark),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 3),
@@ -1179,8 +1186,8 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
             value,
             style: TextStyle(
               color: color,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -1201,24 +1208,22 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: selected
-                ? color.withOpacity(0.2)
-                : AppColors.getSurface(isDark),
+                ? AppColors.getTint(isDark, color, 0.2)
+                : AppColors.getPanel(isDark),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected
-                  ? color
-                  : (isDark ? Colors.white12 : Colors.black12),
+              color: selected ? color : AppColors.getBorder(isDark),
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
               color: selected ? color : AppColors.getTextSecondary(isDark),
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
         ),

@@ -21,8 +21,8 @@ void showDeviceExcelSheet({
   required void Function(String msg, {bool isError}) onSnack,
   required Future<void> Function() onRefresh,
 }) {
-  final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-  final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
+  final cyan = AppColors.getPrimary(isDark);
+  final green = AppColors.getPrimary(isDark);
 
   bool isBusy = false;
   String? pickedFileName;
@@ -291,11 +291,11 @@ void showDeviceExcelSheet({
                             Icon(Icons.table_view, color: green, size: 20),
                             const SizedBox(width: 8),
                             Text(
-                              'NHẬP / XUẤT EXCEL THIẾT BỊ',
+                              'Nhập / xuất Excel thiết bị',
                               style: TextStyle(
                                 color: AppColors.getTextPrimary(isDark),
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -311,11 +311,11 @@ void showDeviceExcelSheet({
 
                     // 1. XUẤT EXCEL & TẢI FILE MẪU
                     Text(
-                      '1. XUẤT DỮ LIỆU & FILE MẪU (.XLSX)',
+                      '1. Xuất dữ liệu & file mẫu (.xlsx)',
                       style: TextStyle(
                         color: cyan,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -325,9 +325,7 @@ void showDeviceExcelSheet({
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: green,
-                              foregroundColor: isDark
-                                  ? const Color(0xFF0A0E1A)
-                                  : Colors.white,
+                              foregroundColor: AppColors.getOnPrimary(isDark),
                               padding: const EdgeInsets.symmetric(vertical: 11),
                             ),
                             onPressed: isBusy
@@ -354,10 +352,10 @@ void showDeviceExcelSheet({
                               size: 18,
                             ),
                             label: Text(
-                              'XUẤT EXCEL (${devices.length})',
+                              'Xuất Excel (${devices.length})',
                               style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -390,10 +388,10 @@ void showDeviceExcelSheet({
                               size: 18,
                             ),
                             label: const Text(
-                              'TẢI FILE MẪU',
+                              'Tải file mẫu',
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -404,37 +402,35 @@ void showDeviceExcelSheet({
 
                     // 2. NHẬP THIẾT BỊ TỪ EXCEL
                     Text(
-                      '2. NHẬP THIẾT BỊ TỪ FILE EXCEL (.XLSX)',
+                      '2. Nhập thiết bị từ file Excel (.xlsx)',
                       style: TextStyle(
                         color: cyan,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Cấu trúc cột: [A] Tên thiết bị | [B] Loại (light, switch, fan, ac, sensor) | [C] MQTT Topic | [D] Tên phòng',
                       style: TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 11,
+                        color: AppColors.getTextSecondary(isDark),
+                        fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.getTextPrimary(isDark),
-                        side: BorderSide(
-                          color: isDark ? Colors.white24 : Colors.black26,
-                        ),
+                        side: BorderSide(color: AppColors.getControl(isDark)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       onPressed: isBusy ? null : pickAndParseExcel,
                       icon: Icon(Icons.upload_file, color: cyan),
                       label: Text(
-                        pickedFileName ?? 'CHỌN FILE EXCEL (.XLSX) TỪ MÁY',
+                        pickedFileName ?? 'Chọn file Excel (.xlsx) từ máy',
                         style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -444,10 +440,14 @@ void showDeviceExcelSheet({
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.accent.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(10),
+                          color: AppColors.getTint(
+                            isDark,
+                            AppColors.getDanger(isDark),
+                            0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: AppColors.accent.withOpacity(0.4),
+                            color: AppColors.getDanger(isDark).withOpacity(0.4),
                           ),
                         ),
                         child: Column(
@@ -455,10 +455,10 @@ void showDeviceExcelSheet({
                           children: [
                             Text(
                               'Bỏ qua ${skippedWarnings.length} dòng không hợp lệ / trùng topic:',
-                              style: const TextStyle(
-                                color: AppColors.accent,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                              style: TextStyle(
+                                color: AppColors.getDanger(isDark),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -467,9 +467,9 @@ void showDeviceExcelSheet({
                                 .map(
                                   (w) => Text(
                                     '• $w',
-                                    style: const TextStyle(
-                                      color: AppColors.textMuted,
-                                      fontSize: 10,
+                                    style: TextStyle(
+                                      color: AppColors.getTextSecondary(isDark),
+                                      fontSize: 12,
                                     ),
                                   ),
                                 ),
@@ -484,8 +484,8 @@ void showDeviceExcelSheet({
                         'Sẵn sàng nhập ${validRows.length} thiết bị hợp lệ:',
                         style: TextStyle(
                           color: green,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -500,8 +500,10 @@ void showDeviceExcelSheet({
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: AppColors.getBackground(isDark),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: green.withOpacity(0.35)),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: AppColors.getBorder(isDark),
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -519,16 +521,18 @@ void showDeviceExcelSheet({
                                       itemName,
                                       style: TextStyle(
                                         color: AppColors.getTextPrimary(isDark),
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
                                       ),
                                     ),
                                     Text(
                                       '${itemType.toUpperCase()} • $itemTopic',
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: AppColors.textMuted,
-                                        fontSize: 10,
+                                      style: TextStyle(
+                                        color: AppColors.getTextSecondary(
+                                          isDark,
+                                        ),
+                                        fontSize: 12,
                                       ),
                                     ),
                                   ],
@@ -545,9 +549,7 @@ void showDeviceExcelSheet({
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: cyan,
-                            foregroundColor: isDark
-                                ? const Color(0xFF0A0E1A)
-                                : Colors.white,
+                            foregroundColor: AppColors.getOnPrimary(isDark),
                           ),
                           onPressed: isBusy ? null : executeBatchImport,
                           icon: isBusy
@@ -561,11 +563,11 @@ void showDeviceExcelSheet({
                               : const Icon(Icons.cloud_upload_outlined),
                           label: Text(
                             isBusy
-                                ? 'ĐANG NHẬP DỮ LIỆU...'
-                                : 'XÁC NHẬN NHẬP (${validRows.length} THIẾT BỊ)',
+                                ? 'Đang nhập dữ liệu...'
+                                : 'Xác nhận nhập (${validRows.length} thiết bị)',
                             style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
                             ),
                           ),
                         ),

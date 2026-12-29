@@ -12,6 +12,7 @@ import '../widgets/home/device_card.dart';
 import '../widgets/home/device_dialogs.dart';
 import '../widgets/home/device_excel_sheet.dart';
 import '../widgets/spaces/space_excel_sheet.dart';
+import '../widgets/glass.dart';
 
 class SpaceDeviceManagementScreen extends StatefulWidget {
   const SpaceDeviceManagementScreen({super.key});
@@ -216,18 +217,18 @@ class _SpaceDeviceManagementScreenState
     final addrCtrl = TextEditingController(
       text: house?['address']?.toString() ?? '',
     );
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+    final cyan = AppColors.getPrimary(isDark);
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.getSurface(isDark),
         title: Text(
-          isEdit ? 'CẬP NHẬT NGÔI NHÀ' : 'THÊM NGÔI NHÀ MỚI',
+          isEdit ? 'Cập nhật ngôi nhà' : 'Thêm ngôi nhà mới',
           style: TextStyle(
             color: AppColors.getTextPrimary(isDark),
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
           ),
         ),
         content: Column(
@@ -249,12 +250,12 @@ class _SpaceDeviceManagementScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('HỦY'),
+            child: const Text('Hủy'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: cyan,
-              foregroundColor: isDark ? const Color(0xFF0A0E1A) : Colors.white,
+              foregroundColor: AppColors.getOnPrimary(isDark),
             ),
             onPressed: () async {
               if (nameCtrl.text.trim().isEmpty) return;
@@ -282,7 +283,7 @@ class _SpaceDeviceManagementScreenState
                 );
               }
             },
-            child: Text(isEdit ? 'LƯU' : 'TẠO MỚI'),
+            child: Text(isEdit ? 'Lưu' : 'Tạo mới'),
           ),
         ],
       ),
@@ -306,7 +307,7 @@ class _SpaceDeviceManagementScreenState
     if (!_houses.any((h) => h['id'].toString() == selectedHouseId)) {
       selectedHouseId = _houses.first['id'].toString();
     }
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+    final cyan = AppColors.getPrimary(isDark);
 
     showDialog(
       context: context,
@@ -315,11 +316,11 @@ class _SpaceDeviceManagementScreenState
           return AlertDialog(
             backgroundColor: AppColors.getSurface(isDark),
             title: Text(
-              isEdit ? 'CẬP NHẬT PHÒNG' : 'THÊM PHÒNG MỚI',
+              isEdit ? 'Cập nhật phòng' : 'Thêm phòng mới',
               style: TextStyle(
                 color: AppColors.getTextPrimary(isDark),
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
             ),
             content: Column(
@@ -330,7 +331,7 @@ class _SpaceDeviceManagementScreenState
                   dropdownColor: AppColors.getSurface(isDark),
                   style: TextStyle(
                     color: AppColors.getTextPrimary(isDark),
-                    fontSize: 13,
+                    fontSize: 14,
                   ),
                   decoration: const InputDecoration(
                     labelText: 'Thuộc ngôi nhà',
@@ -367,14 +368,12 @@ class _SpaceDeviceManagementScreenState
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('HỦY'),
+                child: const Text('Hủy'),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: cyan,
-                  foregroundColor: isDark
-                      ? const Color(0xFF0A0E1A)
-                      : Colors.white,
+                  foregroundColor: AppColors.getOnPrimary(isDark),
                 ),
                 onPressed: () async {
                   if (nameCtrl.text.trim().isEmpty) return;
@@ -405,7 +404,7 @@ class _SpaceDeviceManagementScreenState
                     );
                   }
                 },
-                child: Text(isEdit ? 'LƯU' : 'TẠO MỚI'),
+                child: Text(isEdit ? 'Lưu' : 'Tạo mới'),
               ),
             ],
           );
@@ -428,29 +427,29 @@ class _SpaceDeviceManagementScreenState
           title,
           style: TextStyle(
             color: AppColors.getTextPrimary(isDark),
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
           ),
         ),
         content: Text(
           message,
           style: TextStyle(
             color: AppColors.getTextSecondary(isDark),
-            fontSize: 13,
+            fontSize: 14,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('HỦY'),
+            child: const Text('Hủy'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: Colors.white,
+              backgroundColor: AppColors.getDanger(isDark),
+              foregroundColor: AppColors.getOnDanger(isDark),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('XÓA'),
+            child: const Text('Xóa'),
           ),
         ],
       ),
@@ -515,7 +514,7 @@ class _SpaceDeviceManagementScreenState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.getBackground(isDark),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.getBorder(isDark)),
       ),
       child: Column(
@@ -525,7 +524,7 @@ class _SpaceDeviceManagementScreenState
             label,
             style: TextStyle(
               color: AppColors.getTextSecondary(isDark),
-              fontSize: 10,
+              fontSize: 12,
             ),
           ),
           const SizedBox(height: 2),
@@ -533,8 +532,8 @@ class _SpaceDeviceManagementScreenState
             value,
             style: TextStyle(
               color: accent,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -562,9 +561,9 @@ class _SpaceDeviceManagementScreenState
     final houseName = (room['house_name'] ?? _resolveHouseName(houseId))
         .toString();
     final isAdmin = _isOwnerOrAdmin();
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-    final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
-    final amber = isDark ? Colors.amber : const Color(0xFFD97706);
+    final cyan = AppColors.getPrimary(isDark);
+    final green = AppColors.getPrimary(isDark);
+    final amber = AppColors.getTextSecondary(isDark);
 
     showModalBottomSheet(
       context: context,
@@ -623,7 +622,10 @@ class _SpaceDeviceManagementScreenState
                       Row(
                         children: [
                           CircleAvatar(
-                            backgroundColor: green.withOpacity(0.16),
+                            backgroundColor: AppColors.getPrimaryTint(
+                              isDark,
+                              0.16,
+                            ),
                             child: Icon(Icons.meeting_room, color: green),
                           ),
                           const SizedBox(width: 12),
@@ -636,7 +638,7 @@ class _SpaceDeviceManagementScreenState
                                   style: TextStyle(
                                     color: AppColors.getTextPrimary(isDark),
                                     fontSize: 16,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 Text(
@@ -645,7 +647,7 @@ class _SpaceDeviceManagementScreenState
                                       : 'Ngôi nhà: Nhà chính',
                                   style: TextStyle(
                                     color: AppColors.getTextSecondary(isDark),
-                                    fontSize: 12,
+                                    fontSize: 13,
                                   ),
                                 ),
                               ],
@@ -684,11 +686,11 @@ class _SpaceDeviceManagementScreenState
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'THIẾT BỊ TRONG PHÒNG (${liveRoomDevices.length})',
+                        'Thiết bị trong phòng (${liveRoomDevices.length})',
                         style: TextStyle(
                           color: AppColors.getTextSecondary(isDark),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -699,7 +701,7 @@ class _SpaceDeviceManagementScreenState
                             'Chưa có thiết bị nào trong phòng này.',
                             style: TextStyle(
                               color: AppColors.getTextSecondary(isDark),
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
                         )
@@ -720,7 +722,7 @@ class _SpaceDeviceManagementScreenState
                               ),
                               decoration: BoxDecoration(
                                 color: AppColors.getBackground(isDark),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: AppColors.getBorder(isDark),
                                 ),
@@ -739,8 +741,8 @@ class _SpaceDeviceManagementScreenState
                                             color: AppColors.getTextPrimary(
                                               isDark,
                                             ),
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
                                           ),
                                         ),
                                         Text(
@@ -749,7 +751,7 @@ class _SpaceDeviceManagementScreenState
                                             color: AppColors.getTextSecondary(
                                               isDark,
                                             ),
-                                            fontSize: 11,
+                                            fontSize: 12,
                                           ),
                                         ),
                                       ],
@@ -757,7 +759,6 @@ class _SpaceDeviceManagementScreenState
                                   ),
                                   Switch(
                                     value: isOn,
-                                    activeColor: green,
                                     onChanged: (_) async {
                                       await _toggleDevice(dev);
                                       setSheetState(() {});
@@ -770,11 +771,11 @@ class _SpaceDeviceManagementScreenState
                         ),
                       const SizedBox(height: 14),
                       Text(
-                        'KỊCH BẢN TỰ ĐỘNG HÓA LIÊN QUAN (${relatedRules.length})',
+                        'Kịch bản tự động hóa liên quan (${relatedRules.length})',
                         style: TextStyle(
                           color: AppColors.getTextSecondary(isDark),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -783,7 +784,7 @@ class _SpaceDeviceManagementScreenState
                           'Chưa có kịch bản tự động hóa nào gắn với phòng hoặc thiết bị này.',
                           style: TextStyle(
                             color: AppColors.getTextSecondary(isDark),
-                            fontSize: 12,
+                            fontSize: 13,
                           ),
                         )
                       else
@@ -800,7 +801,7 @@ class _SpaceDeviceManagementScreenState
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: AppColors.getBackground(isDark),
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: AppColors.getBorder(isDark),
                               ),
@@ -812,8 +813,8 @@ class _SpaceDeviceManagementScreenState
                                   rName,
                                   style: TextStyle(
                                     color: AppColors.getTextPrimary(isDark),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
                                   ),
                                 ),
                                 if (cond.isNotEmpty || act.isNotEmpty)
@@ -821,7 +822,7 @@ class _SpaceDeviceManagementScreenState
                                     'IF $cond → $act',
                                     style: TextStyle(
                                       color: AppColors.getTextSecondary(isDark),
-                                      fontSize: 11,
+                                      fontSize: 12,
                                     ),
                                   ),
                               ],
@@ -847,9 +848,9 @@ class _SpaceDeviceManagementScreenState
                               child: ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: cyan,
-                                  foregroundColor: isDark
-                                      ? const Color(0xFF0A0E1A)
-                                      : Colors.white,
+                                  foregroundColor: AppColors.getOnPrimary(
+                                    isDark,
+                                  ),
                                 ),
                                 onPressed: () {
                                   Navigator.pop(ctx);
@@ -883,12 +884,12 @@ class _SpaceDeviceManagementScreenState
     final isAdmin = apiService.isAdmin;
     final canControl = apiService.currentUserRole.toLowerCase() != 'guest';
 
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-    final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
-    final amber = isDark ? Colors.amber : const Color(0xFFD97706);
+    final cyan = AppColors.getPrimary(isDark);
+    final green = AppColors.getPrimary(isDark);
+    final amber = AppColors.getTextSecondary(isDark);
 
     return Scaffold(
-      backgroundColor: AppColors.getBackground(isDark),
+      backgroundColor: Colors.transparent,
       floatingActionButton: isAdmin ? _buildFloatingAction(isDark, cyan) : null,
       body: RefreshIndicator(
         color: cyan,
@@ -900,17 +901,17 @@ class _SpaceDeviceManagementScreenState
               children: [
                 Expanded(
                   child: _buildStatCard(
-                    'NGÔI NHÀ',
+                    'Ngôi nhà',
                     '${_houses.length}',
                     Icons.home_work_outlined,
-                    AppColors.secondary,
+                    AppColors.getPrimary(isDark),
                     isDark,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: _buildStatCard(
-                    'PHÒNG',
+                    'Phòng',
                     '${_rooms.length}',
                     Icons.meeting_room_outlined,
                     green,
@@ -920,7 +921,7 @@ class _SpaceDeviceManagementScreenState
                 const SizedBox(width: 8),
                 Expanded(
                   child: _buildStatCard(
-                    'THIẾT BỊ',
+                    'Thiết bị',
                     '${_devices.length}',
                     Icons.devices_other,
                     cyan,
@@ -930,21 +931,19 @@ class _SpaceDeviceManagementScreenState
               ],
             ),
             const SizedBox(height: 14),
-            Container(
+            GlassCard(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: AppColors.getSurface(isDark),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
+                gradient: AppColors.getGlass(isDark),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: AppColors.getBorder(isDark)),
               ),
               child: Row(
                 children: [
-                  _buildSubTabBtn('NHÀ (${_houses.length})', 0, cyan, isDark),
-                  _buildSubTabBtn('PHÒNG (${_rooms.length})', 1, cyan, isDark),
+                  _buildSubTabBtn('Nhà (${_houses.length})', 0, cyan, isDark),
+                  _buildSubTabBtn('Phòng (${_rooms.length})', 1, cyan, isDark),
                   _buildSubTabBtn(
-                    'THIẾT BỊ (${_devices.length})',
+                    'Thiết bị (${_devices.length})',
                     2,
                     cyan,
                     isDark,
@@ -979,10 +978,10 @@ class _SpaceDeviceManagementScreenState
                     ),
                     icon: const Icon(Icons.table_view, size: 18),
                     label: const Text(
-                      'NHẬP / XUẤT EXCEL NHÀ & PHÒNG (.XLSX)',
+                      'Nhập / xuất Excel nhà & phòng (.xlsx)',
                       style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -1014,12 +1013,12 @@ class _SpaceDeviceManagementScreenState
       return FloatingActionButton.extended(
         heroTag: 'fab_mgmt_house',
         backgroundColor: cyan,
-        foregroundColor: isDark ? const Color(0xFF0A0E1A) : Colors.white,
+        foregroundColor: AppColors.getOnPrimary(isDark),
         onPressed: () => _openHouseDialog(isDark),
         icon: const Icon(Icons.add_home),
         label: const Text(
-          'THÊM NHÀ',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+          'Thêm nhà',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
         ),
       );
     }
@@ -1027,12 +1026,12 @@ class _SpaceDeviceManagementScreenState
       return FloatingActionButton.extended(
         heroTag: 'fab_mgmt_room',
         backgroundColor: cyan,
-        foregroundColor: isDark ? const Color(0xFF0A0E1A) : Colors.white,
+        foregroundColor: AppColors.getOnPrimary(isDark),
         onPressed: () => _openRoomDialog(isDark),
         icon: const Icon(Icons.meeting_room),
         label: const Text(
-          'THÊM PHÒNG',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+          'Thêm phòng',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
         ),
       );
     }
@@ -1044,7 +1043,7 @@ class _SpaceDeviceManagementScreenState
           backgroundColor: AppColors.getSurface(isDark),
           foregroundColor: cyan,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(22),
             side: BorderSide(color: cyan, width: 1.3),
           ),
           onPressed: () => showWokwiDiscoveryDialog(
@@ -1059,15 +1058,15 @@ class _SpaceDeviceManagementScreenState
           ),
           icon: const Icon(Icons.radar, size: 18),
           label: const Text(
-            'QUÉT WOKWI',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+            'Quét Wokwi',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
           ),
         ),
         const SizedBox(width: 8),
         FloatingActionButton.extended(
           heroTag: 'fab_mgmt_device',
           backgroundColor: cyan,
-          foregroundColor: isDark ? const Color(0xFF0A0E1A) : Colors.white,
+          foregroundColor: AppColors.getOnPrimary(isDark),
           onPressed: () => showDeviceFormDialog(
             context: context,
             isDark: isDark,
@@ -1079,8 +1078,8 @@ class _SpaceDeviceManagementScreenState
           ),
           icon: const Icon(Icons.add, size: 18),
           label: const Text(
-            'THÊM THIẾT BỊ',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+            'Thêm thiết bị',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
           ),
         ),
       ],
@@ -1096,17 +1095,17 @@ class _SpaceDeviceManagementScreenState
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: active ? cyan : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(16),
           ),
           alignment: Alignment.center,
           child: Text(
             label,
             style: TextStyle(
               color: active
-                  ? (isDark ? const Color(0xFF0A0E1A) : Colors.white)
+                  ? AppColors.getOnPrimary(isDark)
                   : AppColors.getTextSecondary(isDark),
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -1121,12 +1120,12 @@ class _SpaceDeviceManagementScreenState
     Color color,
     bool isDark,
   ) {
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.getSurface(isDark),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.35)),
+        gradient: AppColors.getGlass(isDark),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.getBorder(isDark)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1138,14 +1137,14 @@ class _SpaceDeviceManagementScreenState
             style: TextStyle(
               color: AppColors.getTextPrimary(isDark),
               fontSize: 17,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
             ),
           ),
           Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 9.5,
+            style: TextStyle(
+              color: AppColors.getTextSecondary(isDark),
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1175,13 +1174,13 @@ class _SpaceDeviceManagementScreenState
         final roomCount = _countRoomsInHouse(id);
         final deviceCount = _countDevicesInHouse(id);
 
-        return Container(
+        return GlassCard(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.getSurface(isDark),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: cyan.withOpacity(0.35)),
+            gradient: AppColors.getGlass(isDark),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppColors.getBorder(isDark)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1189,7 +1188,7 @@ class _SpaceDeviceManagementScreenState
               Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: cyan.withOpacity(0.15),
+                    backgroundColor: AppColors.getPrimaryTint(isDark, 0.15),
                     child: Icon(Icons.home_work, color: cyan, size: 20),
                   ),
                   const SizedBox(width: 12),
@@ -1201,16 +1200,16 @@ class _SpaceDeviceManagementScreenState
                           name,
                           style: TextStyle(
                             color: AppColors.getTextPrimary(isDark),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           address,
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
+                          style: TextStyle(
+                            color: AppColors.getTextSecondary(isDark),
+                            fontSize: 13,
                           ),
                         ),
                       ],
@@ -1222,10 +1221,10 @@ class _SpaceDeviceManagementScreenState
                       onPressed: () => _openHouseDialog(isDark, house: h),
                     ),
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline,
                         size: 19,
-                        color: AppColors.accent,
+                        color: AppColors.getDanger(isDark),
                       ),
                       onPressed: () => _confirmDelete(
                         isDark: isDark,
@@ -1250,32 +1249,38 @@ class _SpaceDeviceManagementScreenState
                 ],
               ),
               const Divider(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '$roomCount phòng • $deviceCount thiết bị',
-                    style: TextStyle(
-                      color: green,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () => setState(() {
-                      _filterHouseId = id;
-                      _subTabIndex = 1;
-                    }),
-                    child: Text(
-                      'XEM DANH SÁCH PHÒNG →',
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      '$roomCount phòng • $deviceCount thiết bị',
                       style: TextStyle(
-                        color: cyan,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        color: green,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ),
-                ],
+                    InkWell(
+                      onTap: () => setState(() {
+                        _filterHouseId = id;
+                        _subTabIndex = 1;
+                      }),
+                      child: Text(
+                        'Xem danh sách phòng →',
+                        style: TextStyle(
+                          color: cyan,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1337,18 +1342,18 @@ class _SpaceDeviceManagementScreenState
                 .toString();
             final devCount = _countDevicesInRoom(id);
 
-            return Container(
+            return GlassCard(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.getSurface(isDark),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: green.withOpacity(0.35)),
+                gradient: AppColors.getGlass(isDark),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: AppColors.getBorder(isDark)),
               ),
               child: Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: green.withOpacity(0.15),
+                    backgroundColor: AppColors.getPrimaryTint(isDark, 0.15),
                     child: Icon(Icons.meeting_room, color: green, size: 20),
                   ),
                   const SizedBox(width: 12),
@@ -1360,16 +1365,16 @@ class _SpaceDeviceManagementScreenState
                           '$name (Tầng $floor)',
                           style: TextStyle(
                             color: AppColors.getTextPrimary(isDark),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 15,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           '${houseName.isNotEmpty ? "$houseName • " : ""}$devCount thiết bị',
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 11,
+                          style: TextStyle(
+                            color: AppColors.getTextSecondary(isDark),
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -1394,10 +1399,10 @@ class _SpaceDeviceManagementScreenState
                       onPressed: () => _openRoomDialog(isDark, room: r),
                     ),
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline,
                         size: 19,
-                        color: AppColors.accent,
+                        color: AppColors.getDanger(isDark),
                       ),
                       onPressed: () => _confirmDelete(
                         isDark: isDark,
@@ -1477,8 +1482,8 @@ class _SpaceDeviceManagementScreenState
               ),
               icon: const Icon(Icons.table_view, size: 18),
               label: const Text(
-                'NHẬP / XUẤT DANH SÁCH THIẾT BỊ EXCEL (.XLSX)',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                'Nhập / xuất danh sách thiết bị Excel (.xlsx)',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
           ),
@@ -1489,20 +1494,20 @@ class _SpaceDeviceManagementScreenState
           onChanged: (_) => setState(() {}),
           style: TextStyle(
             color: AppColors.getTextPrimary(isDark),
-            fontSize: 13,
+            fontSize: 14,
           ),
           decoration: InputDecoration(
             hintText: 'Tìm kiếm tên thiết bị hoặc MQTT topic...',
-            hintStyle: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 12,
+            hintStyle: TextStyle(
+              color: AppColors.getTextSecondary(isDark),
+              fontSize: 13,
             ),
             prefixIcon: Icon(Icons.search, color: cyan, size: 19),
             filled: true,
-            fillColor: AppColors.getSurface(isDark),
+            fillColor: AppColors.getPanel(isDark),
             isDense: true,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(22),
               borderSide: BorderSide.none,
             ),
           ),
@@ -1545,7 +1550,7 @@ class _SpaceDeviceManagementScreenState
             children: ['TẤT CẢ', 'LIGHT', 'SWITCH', 'FAN', 'AC', 'SENSOR']
                 .map(
                   (t) => _buildPill(
-                    t,
+                    HomeDeviceCard.labelForType(t),
                     _filterDeviceType == t,
                     cyan,
                     isDark,
@@ -1636,24 +1641,22 @@ class _SpaceDeviceManagementScreenState
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: selected
-                ? color.withOpacity(0.2)
-                : AppColors.getSurface(isDark),
+                ? AppColors.getTint(isDark, color, 0.2)
+                : AppColors.getPanel(isDark),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected
-                  ? color
-                  : (isDark ? Colors.white12 : Colors.black12),
+              color: selected ? color : AppColors.getBorder(isDark),
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
               color: selected ? color : AppColors.getTextSecondary(isDark),
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
         ),
@@ -1662,18 +1665,21 @@ class _SpaceDeviceManagementScreenState
   }
 
   Widget _buildEmptyBox(bool isDark, String text) {
-    return Container(
+    return GlassCard(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
       decoration: BoxDecoration(
-        color: AppColors.getSurface(isDark),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+        gradient: AppColors.getGlass(isDark),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.getBorder(isDark)),
       ),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+        style: TextStyle(
+          color: AppColors.getTextSecondary(isDark),
+          fontSize: 13,
+        ),
       ),
     );
   }

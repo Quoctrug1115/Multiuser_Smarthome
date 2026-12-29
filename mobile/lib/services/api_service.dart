@@ -12,18 +12,28 @@ typedef JsonList = List<JsonMap>;
 class ApiService extends ChangeNotifier {
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
-  // ApiService._internal() {
-  //   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-  //     _baseUrl = 'http://127.0.0.1:3000/api/v1';
-  //   }
-  // }
+  ApiService._internal();
 
-  // String _baseUrl = 'http://localhost:3000/api/v1';
-  ApiService._internal() {
-    _baseUrl = 'https://citadel-submitter-fretted.ngrok-free.dev/api/v1';
+  /// Địa chỉ truyền khi chạy, ưu tiên cao nhất:
+  /// flutter run --dart-define=API_URL=http://192.168.1.x:3000/api/v1
+  static const String _envBaseUrl = String.fromEnvironment('API_URL');
+
+  /// Địa chỉ dùng cho bản phát hành (cần bật ngrok trên máy chạy backend).
+  static const String _releaseBaseUrl =
+      'https://citadel-submitter-fretted.ngrok-free.dev/api/v1';
+
+  static String _defaultBaseUrl() {
+    if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+    if (!kDebugMode) return _releaseBaseUrl;
+    // Chạy thử: gọi thẳng backend trên máy tính.
+    // Máy ảo Android thấy máy tính qua địa chỉ 10.0.2.2.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:3000/api/v1';
+    }
+    return 'http://127.0.0.1:3000/api/v1';
   }
 
-  String _baseUrl = 'https://citadel-submitter-fretted.ngrok-free.dev/api/v1';
+  String _baseUrl = _defaultBaseUrl();
   String? _token;
   JsonMap? _currentUser;
 

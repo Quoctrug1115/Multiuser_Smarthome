@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
 import '../widgets/users/user_excel_sheet.dart';
+import '../widgets/glass.dart';
 
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
@@ -68,13 +69,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   Color _roleColor(String role, bool isDark) {
     switch (role.toLowerCase()) {
       case 'owner':
-        return isDark ? Colors.amber : const Color(0xFFD97706);
+        return AppColors.getTextSecondary(isDark);
       case 'admin':
-        return isDark ? AppColors.primary : const Color(0xFF0284C7);
+        return AppColors.getPrimary(isDark);
       case 'guest':
-        return AppColors.secondary;
+        return AppColors.getPrimary(isDark);
       default:
-        return isDark ? Colors.greenAccent : const Color(0xFF0D9488);
+        return AppColors.getPrimary(isDark);
     }
   }
 
@@ -93,7 +94,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     String selectedRole = 'Member';
     int durationHours = 24;
 
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+    final cyan = AppColors.getPrimary(isDark);
     final isCurrentOwner = _api.currentUserRole.toLowerCase() == 'owner';
 
     showDialog(
@@ -104,11 +105,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           return AlertDialog(
             backgroundColor: AppColors.getSurface(isDark),
             title: Text(
-              isGuest ? 'CẤP QUYỀN KHÁCH TẠM THỜI' : 'THÊM THÀNH VIÊN MỚI',
+              isGuest ? 'Cấp quyền khách tạm thời' : 'Thêm thành viên mới',
               style: TextStyle(
                 color: AppColors.getTextPrimary(isDark),
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
             ),
             content: SingleChildScrollView(
@@ -120,7 +121,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     dropdownColor: AppColors.getSurface(isDark),
                     style: TextStyle(
                       color: AppColors.getTextPrimary(isDark),
-                      fontSize: 13,
+                      fontSize: 14,
                     ),
                     decoration: const InputDecoration(
                       labelText: 'Vai trò (RBAC)',
@@ -177,7 +178,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       dropdownColor: AppColors.getSurface(isDark),
                       style: TextStyle(
                         color: AppColors.getTextPrimary(isDark),
-                        fontSize: 13,
+                        fontSize: 14,
                       ),
                       decoration: const InputDecoration(
                         labelText: 'Thời hạn hiệu lực (Guest)',
@@ -212,14 +213,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('HỦY'),
+                child: const Text('Hủy'),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: cyan,
-                  foregroundColor: isDark
-                      ? const Color(0xFF0A0E1A)
-                      : Colors.white,
+                  foregroundColor: AppColors.getOnPrimary(isDark),
                 ),
                 onPressed: () async {
                   final name = nameCtrl.text.trim();
@@ -260,8 +259,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   }
                 },
                 child: const Text(
-                  'TẠO TÀI KHOẢN',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  'Tạo tài khoản',
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -280,7 +279,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     String selectedRole = _normalizeRole(user['role'] ?? user['role_name']);
     bool isActive = user['is_active'] != false;
 
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+    final cyan = AppColors.getPrimary(isDark);
     final isCurrentOwner = _api.currentUserRole.toLowerCase() == 'owner';
 
     showDialog(
@@ -290,11 +289,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           return AlertDialog(
             backgroundColor: AppColors.getSurface(isDark),
             title: Text(
-              'CHỈNH SỬA PHÂN QUYỀN',
+              'Chỉnh sửa phân quyền',
               style: TextStyle(
                 color: AppColors.getTextPrimary(isDark),
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
             ),
             content: SingleChildScrollView(
@@ -312,7 +311,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     dropdownColor: AppColors.getSurface(isDark),
                     style: TextStyle(
                       color: AppColors.getTextPrimary(isDark),
-                      fontSize: 13,
+                      fontSize: 14,
                     ),
                     decoration: const InputDecoration(labelText: 'Vai trò'),
                     items: [
@@ -356,11 +355,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       'Trạng thái kích hoạt',
                       style: TextStyle(
                         color: AppColors.getTextPrimary(isDark),
-                        fontSize: 13,
+                        fontSize: 14,
                       ),
                     ),
                     value: isActive,
-                    activeColor: cyan,
                     onChanged: (val) => setDialogState(() => isActive = val),
                   ),
                 ],
@@ -369,14 +367,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('HỦY'),
+                child: const Text('Hủy'),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: cyan,
-                  foregroundColor: isDark
-                      ? const Color(0xFF0A0E1A)
-                      : Colors.white,
+                  foregroundColor: AppColors.getOnPrimary(isDark),
                 ),
                 onPressed: () async {
                   Navigator.pop(ctx);
@@ -400,8 +396,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   }
                 },
                 child: const Text(
-                  'LƯU',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  'Lưu',
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -414,25 +410,25 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Provider.of<ThemeProvider>(context).isDarkMode;
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-    final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
-    final amber = isDark ? Colors.amber : const Color(0xFFD97706);
+    final cyan = AppColors.getPrimary(isDark);
+    final green = AppColors.getPrimary(isDark);
+    final amber = AppColors.getTextSecondary(isDark);
 
     final currentUserId = (_api.currentUser?['id'] ?? '').toString();
     final isCurrentOwner = _api.currentUserRole.toLowerCase() == 'owner';
     final list = _filteredUsers;
 
     return Scaffold(
-      backgroundColor: AppColors.getBackground(isDark),
+      backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab_add_user',
         backgroundColor: cyan,
-        foregroundColor: isDark ? const Color(0xFF0A0E1A) : Colors.white,
+        foregroundColor: AppColors.getOnPrimary(isDark),
         onPressed: () => _showCreateAccountDialog(isDark),
         icon: const Icon(Icons.person_add_alt_1),
         label: const Text(
-          'THÊM TÀI KHOẢN',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+          'Thêm tài khoản',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
         ),
       ),
       body: RefreshIndicator(
@@ -443,15 +439,15 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           children: [
             // Thanh công cụ Owner: Nhập / Xuất Excel tài khoản
             if (isCurrentOwner) ...[
-              Container(
+              GlassCard(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.getSurface(isDark),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: amber.withOpacity(0.45)),
+                  gradient: AppColors.getGlass(isDark),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.getBorder(isDark)),
                 ),
                 child: Row(
                   children: [
@@ -459,19 +455,19 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'QUYỀN CHỦ NHÀ (${_users.length} TÀI KHOẢN)',
+                        'Quyền chủ nhà (${_users.length} tài khoản)',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.getTextPrimary(isDark),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                     const SizedBox(width: 6),
                     InkWell(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(16),
                       onTap: () => showUserExcelSheet(
                         context: context,
                         isDark: isDark,
@@ -486,9 +482,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: green.withOpacity(0.16),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: green.withOpacity(0.5)),
+                          color: AppColors.getPrimaryTint(isDark, 0.16),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.getBorder(isDark),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -496,11 +494,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                             Icon(Icons.table_view, size: 14, color: green),
                             const SizedBox(width: 4),
                             Text(
-                              'NHẬP / XUẤT EXCEL',
+                              'Nhập / xuất Excel',
                               style: TextStyle(
                                 color: green,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -529,27 +527,27 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
-                          vertical: 7,
+                          vertical: 9,
                         ),
                         decoration: BoxDecoration(
                           color: selected
-                              ? cyan.withOpacity(0.2)
-                              : AppColors.getSurface(isDark),
+                              ? AppColors.getPrimaryTint(isDark, 0.2)
+                              : AppColors.getPanel(isDark),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: selected
                                 ? cyan
-                                : (isDark ? Colors.white12 : Colors.black12),
+                                : AppColors.getBorder(isDark),
                           ),
                         ),
                         child: Text(
-                          role,
+                          role == 'TẤT CẢ' ? 'Tất cả' : role,
                           style: TextStyle(
                             color: selected
                                 ? cyan
                                 : AppColors.getTextSecondary(isDark),
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -566,17 +564,20 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 child: Center(child: CircularProgressIndicator(color: cyan)),
               )
             else if (list.isEmpty)
-              Container(
+              GlassCard(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: AppColors.getSurface(isDark),
-                  borderRadius: BorderRadius.circular(14),
+                  gradient: AppColors.getGlass(isDark),
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: AppColors.getBorder(isDark)),
                 ),
-                child: const Text(
+                child: Text(
                   'Không có tài khoản nào thuộc nhóm vai trò này.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(
+                    color: AppColors.getTextSecondary(isDark),
+                    fontSize: 13,
+                  ),
                 ),
               )
             else
@@ -592,27 +593,31 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 final rColor = _roleColor(role, isDark);
                 final isSelf = id.isNotEmpty && id == currentUserId;
 
-                return Container(
+                return GlassCard(
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.getSurface(isDark),
-                    borderRadius: BorderRadius.circular(12),
+                    gradient: AppColors.getGlass(isDark),
+                    borderRadius: BorderRadius.circular(22),
                     border: Border.all(
                       color: isActive
                           ? rColor.withOpacity(0.35)
-                          : AppColors.accent.withOpacity(0.4),
+                          : AppColors.getDanger(isDark).withOpacity(0.4),
                     ),
                   ),
                   child: Row(
                     children: [
                       CircleAvatar(
-                        backgroundColor: rColor.withOpacity(0.18),
+                        backgroundColor: AppColors.getTint(
+                          isDark,
+                          rColor,
+                          0.18,
+                        ),
                         child: Text(
                           name.isNotEmpty ? name[0].toUpperCase() : 'U',
                           style: TextStyle(
                             color: rColor,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -629,8 +634,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: AppColors.getTextPrimary(isDark),
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15,
                                     ),
                                   ),
                                 ),
@@ -641,15 +646,19 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: rColor.withOpacity(0.16),
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: AppColors.getTint(
+                                      isDark,
+                                      rColor,
+                                      0.16,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
-                                    role.toUpperCase(),
+                                    role,
                                     style: TextStyle(
                                       color: rColor,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
@@ -659,24 +668,24 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                             Text(
                               email,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 11,
+                              style: TextStyle(
+                                color: AppColors.getTextSecondary(isDark),
+                                fontSize: 12,
                               ),
                             ),
                             if (!isActive)
-                              const Text(
-                                'ĐÃ VÔ HIỆU HÓA',
+                              Text(
+                                'Đã vô hiệu hóa',
                                 style: TextStyle(
-                                  color: AppColors.accent,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.getDanger(isDark),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               )
                             else if (role == 'Guest' && expiresAt.isNotEmpty)
                               Text(
                                 'Hết hạn: $expiresAt',
-                                style: TextStyle(color: rColor, fontSize: 10),
+                                style: TextStyle(color: rColor, fontSize: 12),
                               ),
                           ],
                         ),
@@ -688,10 +697,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           onPressed: () => _showEditUserDialog(u, isDark),
                         ),
                         IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete_outline,
                             size: 19,
-                            color: AppColors.accent,
+                            color: AppColors.getDanger(isDark),
                           ),
                           onPressed: () async {
                             try {

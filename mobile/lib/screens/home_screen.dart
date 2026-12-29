@@ -9,10 +9,12 @@ import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
 import '../widgets/home/device_card.dart';
+import '../widgets/home/icon_orb.dart';
 import '../widgets/home/device_dialogs.dart';
 import '../widgets/home/device_excel_sheet.dart';
 import '../widgets/home/sensor_overview_section.dart';
 import '../widgets/home/space_manager_sheet.dart';
+import '../widgets/glass.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -380,12 +382,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final isOwner = _api.isAdmin;
     final canControl = _api.currentUserRole.toLowerCase() != 'guest';
 
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-    final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
+    final cyan = AppColors.getPrimary(isDark);
+    final green = AppColors.getPrimary(isDark);
     final filteredList = _filteredDevices;
 
     return Scaffold(
-      backgroundColor: AppColors.getBackground(isDark),
+      backgroundColor: Colors.transparent,
       floatingActionButton: isOwner
           ? Row(
               mainAxisSize: MainAxisSize.min,
@@ -394,8 +396,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   heroTag: 'fab_home_wokwi',
                   backgroundColor: AppColors.getSurface(isDark),
                   foregroundColor: cyan,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                  shape: StadiumBorder(
                     side: BorderSide(color: cyan, width: 1.3),
                   ),
                   onPressed: () => showWokwiDiscoveryDialog(
@@ -410,17 +411,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   icon: const Icon(Icons.radar, size: 18),
                   label: const Text(
-                    'QUÉT WOKWI',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                    'Quét Wokwi',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                 ),
                 const SizedBox(width: 8),
                 FloatingActionButton.extended(
                   heroTag: 'fab_home_add_device',
                   backgroundColor: cyan,
-                  foregroundColor: isDark
-                      ? const Color(0xFF0A0E1A)
-                      : Colors.white,
+                  foregroundColor: AppColors.getOnPrimary(isDark),
                   onPressed: () => showDeviceFormDialog(
                     context: context,
                     isDark: isDark,
@@ -432,8 +431,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text(
-                    'THÊM THIẾT BỊ',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                    'Thêm thiết bị',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                 ),
               ],
@@ -469,17 +468,16 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'THIẾT BỊ KẾT NỐI (${filteredList.length})',
+                  'Thiết bị kết nối (${filteredList.length})',
                   style: TextStyle(
                     color: AppColors.getTextPrimary(isDark),
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.6,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 if (isOwner)
                   InkWell(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () => showDeviceExcelSheet(
                       context: context,
                       isDark: isDark,
@@ -496,20 +494,20 @@ class _HomeScreenState extends State<HomeScreen> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: green.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: green.withOpacity(0.5)),
+                        color: AppColors.getPrimaryTint(isDark, 0.15),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.getBorder(isDark)),
                       ),
                       child: Row(
                         children: [
                           Icon(Icons.table_view, color: green, size: 14),
                           const SizedBox(width: 5),
                           Text(
-                            'NHẬP / XUẤT EXCEL',
+                            'Nhập / xuất Excel',
                             style: TextStyle(
                               color: green,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -527,90 +525,93 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Center(child: CircularProgressIndicator(color: cyan)),
               )
             else if (filteredList.isEmpty)
-              Container(
+              GlassCard(
                 padding: const EdgeInsets.symmetric(
                   vertical: 28,
                   horizontal: 16,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.getSurface(isDark),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isDark ? Colors.white12 : Colors.black12,
-                  ),
+                  gradient: AppColors.getGlass(isDark),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.getBorder(isDark)),
                 ),
-                child: const Text(
+                child: Text(
                   'Không có thiết bị nào phù hợp bộ lọc hiện tại.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(
+                    color: AppColors.getTextSecondary(isDark),
+                    fontSize: 13,
+                  ),
                 ),
               )
             else
-              ...filteredList.map((device) {
-                final id = (device['id'] ?? '').toString();
-                final name = (device['name'] ?? 'Thiết bị').toString();
-                final topic = (device['mqtt_topic'] ?? '').toString();
+              ..._deviceGrid(
+                filteredList.map((device) {
+                  final id = (device['id'] ?? '').toString();
+                  final name = (device['name'] ?? 'Thiết bị').toString();
+                  final topic = (device['mqtt_topic'] ?? '').toString();
 
-                return HomeDeviceCard(
-                  device: device,
-                  roomName: _resolveRoomName(device),
-                  isDark: isDark,
-                  isOwner: isOwner,
-                  canControl: canControl,
-                  onToggle: (newVal) async {
-                    final cmd = newVal ? 'ON' : 'OFF';
-                    setState(() {
-                      device['is_on'] = newVal;
-                      device['status'] = cmd;
-                    });
-                    try {
-                      await _api.controlDevice(id, cmd, mqttTopic: topic);
-                      _addLog(
-                        '${newVal ? "Bật" : "Tắt"} $name ($cmd)',
-                        'DEVICE',
-                      );
-                    } catch (e) {
-                      if (!mounted) return;
-                      setState(() {
-                        device['is_on'] = !newVal;
-                        device['status'] = !newVal ? 'ON' : 'OFF';
-                      });
-                      _showSnack(
-                        e.toString().replaceFirst('Exception: ', ''),
-                        isError: true,
-                      );
-                    }
-                  },
-                  onEdit: () => showDeviceFormDialog(
-                    context: context,
+                  return HomeDeviceCard(
+                    device: device,
+                    roomName: _resolveRoomName(device),
                     isDark: isDark,
-                    api: _api,
-                    rooms: _rooms,
-                    existingDevice: device,
-                    onLog: _addLog,
-                    onSnack: _showSnack,
-                    onRefresh: _loadSpacesAndDevices,
-                  ),
-                  onDelete: () async {
-                    try {
-                      await _api.deleteDevice(id);
+                    isOwner: isOwner,
+                    canControl: canControl,
+                    onToggle: (newVal) async {
+                      final cmd = newVal ? 'ON' : 'OFF';
                       setState(() {
-                        _deletedDeviceIds.add(id);
-                        _devices.removeWhere(
-                          (d) => (d['id'] ?? '').toString() == id,
-                        );
+                        device['is_on'] = newVal;
+                        device['status'] = cmd;
                       });
-                      _addLog('Xóa thiết bị: $name', 'DEVICE');
-                      _showSnack('Đã xóa $name');
-                    } catch (e) {
-                      _showSnack(
-                        e.toString().replaceFirst('Exception: ', ''),
-                        isError: true,
-                      );
-                    }
-                  },
-                );
-              }),
+                      try {
+                        await _api.controlDevice(id, cmd, mqttTopic: topic);
+                        _addLog(
+                          '${newVal ? "Bật" : "Tắt"} $name ($cmd)',
+                          'DEVICE',
+                        );
+                      } catch (e) {
+                        if (!mounted) return;
+                        setState(() {
+                          device['is_on'] = !newVal;
+                          device['status'] = !newVal ? 'ON' : 'OFF';
+                        });
+                        _showSnack(
+                          e.toString().replaceFirst('Exception: ', ''),
+                          isError: true,
+                        );
+                      }
+                    },
+                    onEdit: () => showDeviceFormDialog(
+                      context: context,
+                      isDark: isDark,
+                      api: _api,
+                      rooms: _rooms,
+                      existingDevice: device,
+                      onLog: _addLog,
+                      onSnack: _showSnack,
+                      onRefresh: _loadSpacesAndDevices,
+                    ),
+                    onDelete: () async {
+                      try {
+                        await _api.deleteDevice(id);
+                        setState(() {
+                          _deletedDeviceIds.add(id);
+                          _devices.removeWhere(
+                            (d) => (d['id'] ?? '').toString() == id,
+                          );
+                        });
+                        _addLog('Xóa thiết bị: $name', 'DEVICE');
+                        _showSnack('Đã xóa $name');
+                      } catch (e) {
+                        _showSnack(
+                          e.toString().replaceFirst('Exception: ', ''),
+                          isError: true,
+                        );
+                      }
+                    },
+                  );
+                }).toList(),
+              ),
             const SizedBox(height: 16),
 
             // 5. NHẬT KÝ HOẠT ĐỘNG HỆ THỐNG
@@ -621,18 +622,48 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Xếp ô thiết bị thành 2 cột; màn hình hẹp hoặc chữ phóng to thì 1 cột.
+  List<Widget> _deviceGrid(List<Widget> cards) {
+    final media = MediaQuery.of(context);
+    final columns =
+        media.size.width >= 370 && media.textScaler.scale(10) <= 11.5 ? 2 : 1;
+
+    return [
+      for (var i = 0; i < cards.length; i += columns)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: columns == 1
+              ? cards[i]
+              : IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: cards[i]),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: i + 1 < cards.length
+                            ? cards[i + 1]
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+    ];
+  }
+
   Widget _buildSpaceSelector(
     bool isDark,
     bool isOwner,
     Color cyan,
     Color green,
   ) {
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.getSurface(isDark),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cyan.withOpacity(0.35)),
+        gradient: AppColors.getGlass(isDark),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.getBorder(isDark)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -640,23 +671,27 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.home_work_outlined, color: cyan, size: 17),
-                  const SizedBox(width: 6),
-                  Text(
-                    'KHÔNG GIAN ĐIỀU KHIỂN',
-                    style: TextStyle(
-                      color: AppColors.getTextPrimary(isDark),
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.home_work_outlined, color: cyan, size: 17),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Không gian điều khiển',
+                        style: TextStyle(
+                          color: AppColors.getTextPrimary(isDark),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (isOwner)
                 InkWell(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(16),
                   onTap: () => showSpaceManagerSheet(
                     context: context,
                     isDark: isDark,
@@ -672,15 +707,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: cyan.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      color: AppColors.getPrimaryTint(isDark, 0.15),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Text(
-                      '+ NHÀ / PHÒNG',
+                      'Thêm nhà / phòng',
                       style: TextStyle(
                         color: cyan,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -718,23 +753,24 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           if (_visibleRooms.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildSpacePill(
+                  _buildRoomOrb(
+                    Icons.home_outlined,
                     'Tất cả phòng',
                     _selectedRoomId == 'ALL',
-                    green,
                     isDark,
                     () => setState(() => _selectedRoomId = 'ALL'),
                   ),
                   ..._visibleRooms.map(
-                    (r) => _buildSpacePill(
+                    (r) => _buildRoomOrb(
+                      Icons.meeting_room_outlined,
                       (r['name'] ?? '').toString(),
                       _selectedRoomId == r['id'].toString(),
-                      green,
                       isDark,
                       () =>
                           setState(() => _selectedRoomId = r['id'].toString()),
@@ -745,6 +781,47 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildRoomOrb(
+    IconData icon,
+    String label,
+    bool selected,
+    bool isDark,
+    VoidCallback onTap,
+  ) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          width: 84,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Column(
+            children: [
+              IconOrb(icon: icon, isDark: isDark, active: selected, size: 48),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: selected
+                      ? AppColors.getTextPrimary(isDark)
+                      : AppColors.getTextSecondary(isDark),
+                  fontSize: 12,
+                  height: 1.25,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -762,24 +839,22 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: selected
-                ? color.withOpacity(0.2)
+                ? AppColors.getTint(isDark, color, 0.2)
                 : AppColors.getBackground(isDark),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected
-                  ? color
-                  : (isDark ? Colors.white12 : Colors.black12),
+              color: selected ? color : AppColors.getBorder(isDark),
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
               color: selected ? color : AppColors.getTextSecondary(isDark),
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
         ),
@@ -800,23 +875,25 @@ class _HomeScreenState extends State<HomeScreen> {
         ? 'Cường độ ánh sáng thấp (${luxVal.toStringAsFixed(0)} lx). Đề xuất bật đèn chiếu sáng.'
         : 'Môi trường ổn định (${temp.toStringAsFixed(1)}°C • ${hum.toStringAsFixed(0)}%). Hệ thống AI đang giám sát.';
 
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.getSurface(isDark),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.secondary.withOpacity(0.45)),
+        gradient: AppColors.getGlass(isDark),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: AppColors.getPrimary(isDark).withOpacity(0.45),
+        ),
       ),
       child: Row(
         children: [
-          Icon(Icons.psychology_alt, color: cyan, size: 22),
+          IconOrb(icon: Icons.psychology_alt, isDark: isDark),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               hint,
               style: TextStyle(
                 color: AppColors.getTextSecondary(isDark),
-                fontSize: 11.5,
+                fontSize: 12,
               ),
             ),
           ),
@@ -833,20 +910,20 @@ class _HomeScreenState extends State<HomeScreen> {
           onChanged: (_) => setState(() {}),
           style: TextStyle(
             color: AppColors.getTextPrimary(isDark),
-            fontSize: 13,
+            fontSize: 14,
           ),
           decoration: InputDecoration(
             hintText: 'Tìm thiết bị hoặc MQTT topic...',
-            hintStyle: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 12,
+            hintStyle: TextStyle(
+              color: AppColors.getTextSecondary(isDark),
+              fontSize: 13,
             ),
             prefixIcon: Icon(Icons.search, color: cyan, size: 19),
             filled: true,
-            fillColor: AppColors.getSurface(isDark),
+            fillColor: AppColors.getPanel(isDark),
             isDense: true,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(22),
               borderSide: BorderSide.none,
             ),
           ),
@@ -858,7 +935,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: ['TẤT CẢ', 'LIGHT', 'SWITCH', 'FAN', 'AC', 'SENSOR']
                 .map(
                   (t) => _buildSpacePill(
-                    t,
+                    HomeDeviceCard.labelForType(t),
                     _selectedType == t,
                     cyan,
                     isDark,
@@ -873,12 +950,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildActivityLogSection(bool isDark, Color green) {
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.getSurface(isDark),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+        gradient: AppColors.getGlass(isDark),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.getBorder(isDark)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -886,29 +963,33 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.history, color: green, size: 17),
-                  const SizedBox(width: 6),
-                  Text(
-                    'NHẬT KÝ HOẠT ĐỘNG HỆ THỐNG',
-                    style: TextStyle(
-                      color: AppColors.getTextPrimary(isDark),
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.history, color: green, size: 17),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Nhật ký hoạt động hệ thống',
+                        style: TextStyle(
+                          color: AppColors.getTextPrimary(isDark),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (_logs.isNotEmpty)
                 InkWell(
                   onTap: () => setState(() => _logs.clear()),
-                  child: const Text(
-                    'XÓA LOG',
+                  child: Text(
+                    'Xóa log',
                     style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                      color: AppColors.getTextSecondary(isDark),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -916,9 +997,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 10),
           if (_logs.isEmpty)
-            const Text(
+            Text(
               'Chưa có nhật ký hoạt động mới.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+              style: TextStyle(
+                color: AppColors.getTextSecondary(isDark),
+                fontSize: 12,
+              ),
             )
           else
             ..._logs
@@ -928,13 +1012,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.only(bottom: 5),
                     child: RichText(
                       text: TextSpan(
-                        style: const TextStyle(fontSize: 11.5),
+                        style: const TextStyle(fontSize: 12),
                         children: [
                           TextSpan(
                             text: '[${log['time']}] ',
                             style: TextStyle(
                               color: green,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           TextSpan(

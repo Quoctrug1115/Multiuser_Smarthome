@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/glass.dart';
 
 class EnergyScreen extends StatefulWidget {
   const EnergyScreen({super.key});
@@ -287,9 +288,9 @@ class _EnergyScreenState extends State<EnergyScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Provider.of<ThemeProvider>(context).isDarkMode;
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
-    final green = isDark ? Colors.greenAccent : const Color(0xFF0D9488);
-    final amber = isDark ? Colors.amber : const Color(0xFFD97706);
+    final cyan = AppColors.getPrimary(isDark);
+    final green = AppColors.getPrimary(isDark);
+    final amber = AppColors.getTextSecondary(isDark);
 
     final loadDevices = _loadDevices;
     final instantWatt = _instantPowerWatt;
@@ -306,7 +307,7 @@ class _EnergyScreenState extends State<EnergyScreen> {
     final double maxBarScale = peakKwh > 0 ? peakKwh * 1.15 : 0.1;
 
     return Scaffold(
-      backgroundColor: AppColors.getBackground(isDark),
+      backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: cyan,
         onRefresh: () => _loadEnergyData(),
@@ -314,28 +315,34 @@ class _EnergyScreenState extends State<EnergyScreen> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
           children: [
             // HEADER & CHỌN CHU KỲ
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'PHÂN TÍCH ĐIỆN NĂNG',
-                  style: TextStyle(
-                    color: AppColors.getTextPrimary(isDark),
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.6,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    'Phân tích điện năng',
+                    style: TextStyle(
+                      color: AppColors.getTextPrimary(isDark),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                Row(
-                  children: [
-                    _buildRangeBtn('24H', '24H', cyan, isDark),
-                    const SizedBox(width: 6),
-                    _buildRangeBtn('7 NGÀY', '7D', cyan, isDark),
-                    const SizedBox(width: 6),
-                    _buildRangeBtn('30 NGÀY', '30D', cyan, isDark),
-                  ],
-                ),
-              ],
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildRangeBtn('24H', '24H', cyan, isDark),
+                      const SizedBox(width: 6),
+                      _buildRangeBtn('7 ngày', '7D', cyan, isDark),
+                      const SizedBox(width: 6),
+                      _buildRangeBtn('30 ngày', '30D', cyan, isDark),
+                    ],
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
 
@@ -347,35 +354,41 @@ class _EnergyScreenState extends State<EnergyScreen> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.accent.withOpacity(0.14),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.accent.withOpacity(0.45)),
+                  color: AppColors.getTint(
+                    isDark,
+                    AppColors.getDanger(isDark),
+                    0.14,
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: AppColors.getDanger(isDark).withOpacity(0.45),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline,
-                      color: AppColors.accent,
+                      color: AppColors.getDanger(isDark),
                       size: 18,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(
-                          color: AppColors.accent,
-                          fontSize: 11.5,
+                        style: TextStyle(
+                          color: AppColors.getDanger(isDark),
+                          fontSize: 12,
                         ),
                       ),
                     ),
                     InkWell(
                       onTap: () => _loadEnergyData(),
                       child: Text(
-                        'THỬ LẠI',
+                        'Thử lại',
                         style: TextStyle(
                           color: cyan,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -385,48 +398,51 @@ class _EnergyScreenState extends State<EnergyScreen> {
             ],
 
             // 3 THẺ TỔNG QUAN ĐIỆN NĂNG & TẢI TỨC THỜI
-            Row(
-              children: [
-                Expanded(
-                  child: _buildMetricCard(
-                    isDark: isDark,
-                    icon: Icons.bolt,
-                    color: cyan,
-                    value: '${_formatKwh(_totalKwh)} kWh',
-                    label: 'TỔNG TIÊU THỤ',
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _buildMetricCard(
+                      isDark: isDark,
+                      icon: Icons.bolt,
+                      color: cyan,
+                      value: '${_formatKwh(_totalKwh)} kWh',
+                      label: 'Tổng tiêu thụ',
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildMetricCard(
-                    isDark: isDark,
-                    icon: Icons.payments_outlined,
-                    color: green,
-                    value: _formatVnd(_estimatedCost),
-                    label: 'CHI PHÍ ƯỚC TÍNH',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildMetricCard(
+                      isDark: isDark,
+                      icon: Icons.payments_outlined,
+                      color: green,
+                      value: _formatVnd(_estimatedCost),
+                      label: 'Chi phí ước tính',
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildMetricCard(
-                    isDark: isDark,
-                    icon: Icons.speed,
-                    color: amber,
-                    value: '${instantWatt.toStringAsFixed(0)} W',
-                    label: 'TẢI TỨC THỜI',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildMetricCard(
+                      isDark: isDark,
+                      icon: Icons.speed,
+                      color: amber,
+                      value: '${instantWatt.toStringAsFixed(0)} W',
+                      label: 'Tải tức thời',
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 14),
 
             // BIỂU ĐỒ TIÊU THỤ (kWh)
-            Container(
+            GlassCard(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.getSurface(isDark),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: cyan.withOpacity(0.35)),
+                gradient: AppColors.getGlass(isDark),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: AppColors.getBorder(isDark)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -436,31 +452,31 @@ class _EnergyScreenState extends State<EnergyScreen> {
                     children: [
                       Text(
                         _selectedRange == '24H'
-                            ? 'BIỂU ĐỒ THEO GIỜ (kWh)'
-                            : 'BIỂU ĐỒ TIÊU THỤ (kWh)',
+                            ? 'Biểu đồ theo giờ (kWh)'
+                            : 'Biểu đồ tiêu thụ (kWh)',
                         style: TextStyle(
                           color: AppColors.getTextPrimary(isDark),
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
                         '${_formatVnd(_unitPriceVnd)}/kWh',
                         style: TextStyle(
                           color: green,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
                   if (_chartBars.length > 7) ...[
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Vuốt ngang biểu đồ để xem đầy đủ các mốc thời gian',
                       style: TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 10,
+                        color: AppColors.getTextSecondary(isDark),
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -476,8 +492,6 @@ class _EnergyScreenState extends State<EnergyScreen> {
                                   bar: bar,
                                   peakKwh: peakKwh,
                                   maxBarScale: maxBarScale,
-                                  cyan: cyan,
-                                  amber: amber,
                                   isDark: isDark,
                                 ),
                               );
@@ -494,8 +508,6 @@ class _EnergyScreenState extends State<EnergyScreen> {
                                     bar: bar,
                                     peakKwh: peakKwh,
                                     maxBarScale: maxBarScale,
-                                    cyan: cyan,
-                                    amber: amber,
                                     isDark: isDark,
                                   ),
                                 );
@@ -509,27 +521,32 @@ class _EnergyScreenState extends State<EnergyScreen> {
             const SizedBox(height: 18),
 
             // PHÂN BỔ CÔNG SUẤT THIẾT BỊ (W và %)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'PHÂN BỔ CÔNG SUẤT THIẾT BỊ (${loadDevices.length})',
-                  style: TextStyle(
-                    color: AppColors.getTextPrimary(isDark),
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                if (totalCapacityWatt > 0)
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
                   Text(
-                    'Tổng định mức: ${totalCapacityWatt.toStringAsFixed(0)} W',
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 10.5,
+                    'Phân bổ công suất thiết bị (${loadDevices.length})',
+                    style: TextStyle(
+                      color: AppColors.getTextPrimary(isDark),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-              ],
+                  if (totalCapacityWatt > 0)
+                    Text(
+                      'Tổng định mức: ${totalCapacityWatt.toStringAsFixed(0)} W',
+                      style: TextStyle(
+                        color: AppColors.getTextSecondary(isDark),
+                        fontSize: 12,
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
 
@@ -539,16 +556,19 @@ class _EnergyScreenState extends State<EnergyScreen> {
                 child: Center(child: CircularProgressIndicator(color: cyan)),
               )
             else if (loadDevices.isEmpty)
-              Container(
+              GlassCard(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppColors.getSurface(isDark),
-                  borderRadius: BorderRadius.circular(14),
+                  gradient: AppColors.getGlass(isDark),
+                  borderRadius: BorderRadius.circular(22),
                 ),
-                child: const Text(
+                child: Text(
                   'Chưa có thiết bị tiêu thụ điện nào được cấu hình.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(
+                    color: AppColors.getTextSecondary(isDark),
+                    fontSize: 13,
+                  ),
                 ),
               )
             else
@@ -559,16 +579,16 @@ class _EnergyScreenState extends State<EnergyScreen> {
                     : 0;
                 final progress = (pct / 100).clamp(0.0, 1.0);
 
-                return Container(
+                return GlassCard(
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.getSurface(isDark),
-                    borderRadius: BorderRadius.circular(14),
+                    gradient: AppColors.getGlass(isDark),
+                    borderRadius: BorderRadius.circular(22),
                     border: Border.all(
                       color: dev.isOn
                           ? cyan.withOpacity(0.45)
-                          : (isDark ? Colors.white12 : Colors.black12),
+                          : AppColors.getBorder(isDark),
                     ),
                   ),
                   child: Column(
@@ -581,55 +601,63 @@ class _EnergyScreenState extends State<EnergyScreen> {
                               dev.name,
                               style: TextStyle(
                                 color: AppColors.getTextPrimary(isDark),
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                           Text(
                             '${activeW.toStringAsFixed(0)} W ($pct%)',
                             style: TextStyle(
-                              color: dev.isOn ? cyan : AppColors.textMuted,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.bold,
+                              color: dev.isOn
+                                  ? cyan
+                                  : AppColors.getTextSecondary(isDark),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 8),
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(12),
                         child: LinearProgressIndicator(
                           value: progress,
                           minHeight: 6,
-                          backgroundColor: isDark
-                              ? Colors.white10
-                              : Colors.black12,
+                          backgroundColor: AppColors.getBorder(isDark),
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            dev.isOn ? cyan : AppColors.textMuted,
+                            dev.isOn
+                                ? cyan
+                                : AppColors.getTextSecondary(isDark),
                           ),
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            dev.isOn ? 'Đang hoạt động' : 'Đang tắt',
-                            style: TextStyle(
-                              color: dev.isOn ? green : AppColors.textMuted,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 8,
+                          children: [
+                            Text(
+                              dev.isOn ? 'Đang hoạt động' : 'Đang tắt',
+                              style: TextStyle(
+                                color: dev.isOn
+                                    ? green
+                                    : AppColors.getTextSecondary(isDark),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          Text(
-                            'Công suất định mức: ${dev.ratedPowerWatt.toStringAsFixed(0)} W',
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 10.5,
+                            Text(
+                              'Công suất định mức: ${dev.ratedPowerWatt.toStringAsFixed(0)} W',
+                              style: TextStyle(
+                                color: AppColors.getTextSecondary(isDark),
+                                fontSize: 12,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -645,14 +673,14 @@ class _EnergyScreenState extends State<EnergyScreen> {
     required Map<String, dynamic> bar,
     required double peakKwh,
     required double maxBarScale,
-    required Color cyan,
-    required Color amber,
     required bool isDark,
   }) {
     final kwh = _toDouble(bar['kwh']);
     final label = (bar['label'] ?? '').toString();
     final isPeak = peakKwh > 0 && kwh >= peakKwh;
-    final barColor = isPeak ? amber : cyan;
+    final barColor = isPeak
+        ? AppColors.getTextPrimary(isDark)
+        : AppColors.getChart(isDark);
     final ratio = maxBarScale > 0 ? (kwh / maxBarScale).clamp(0.0, 1.0) : 0.0;
     final barHeight = kwh > 0 ? (14.0 + ratio * 82.0) : 6.0;
 
@@ -666,21 +694,17 @@ class _EnergyScreenState extends State<EnergyScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: kwh > 0 ? barColor : AppColors.textMuted,
-              fontSize: 9,
-              fontWeight: kwh > 0 ? FontWeight.bold : FontWeight.normal,
+              color: AppColors.getTextSecondary(isDark),
+              fontSize: 12,
+              fontWeight: kwh > 0 ? FontWeight.w600 : FontWeight.normal,
             ),
           ),
           const SizedBox(height: 4),
           Container(
             height: barHeight,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [barColor, barColor.withOpacity(0.35)],
-              ),
-              borderRadius: BorderRadius.circular(6),
+              color: barColor,
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
           const SizedBox(height: 6),
@@ -690,7 +714,7 @@ class _EnergyScreenState extends State<EnergyScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: AppColors.getTextSecondary(isDark),
-              fontSize: 9,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -702,7 +726,7 @@ class _EnergyScreenState extends State<EnergyScreen> {
   Widget _buildRangeBtn(String label, String value, Color cyan, bool isDark) {
     final active = _selectedRange == value;
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(16),
       onTap: () {
         if (_selectedRange == value) return;
         setState(() => _selectedRange = value);
@@ -711,20 +735,20 @@ class _EnergyScreenState extends State<EnergyScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? cyan : AppColors.getSurface(isDark),
-          borderRadius: BorderRadius.circular(8),
+          color: active ? cyan : AppColors.getPanel(isDark),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: active ? cyan : (isDark ? Colors.white12 : Colors.black12),
+            color: active ? cyan : AppColors.getBorder(isDark),
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
             color: active
-                ? (isDark ? const Color(0xFF0A0E1A) : Colors.white)
+                ? AppColors.getOnPrimary(isDark)
                 : AppColors.getTextSecondary(isDark),
-            fontSize: 10.5,
-            fontWeight: FontWeight.bold,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -738,12 +762,12 @@ class _EnergyScreenState extends State<EnergyScreen> {
     required String value,
     required String label,
   }) {
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: AppColors.getSurface(isDark),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.35)),
+        gradient: AppColors.getGlass(isDark),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.getBorder(isDark)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -756,16 +780,16 @@ class _EnergyScreenState extends State<EnergyScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: AppColors.getTextPrimary(isDark),
-              fontSize: 13.5,
-              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 9,
+            style: TextStyle(
+              color: AppColors.getTextSecondary(isDark),
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),

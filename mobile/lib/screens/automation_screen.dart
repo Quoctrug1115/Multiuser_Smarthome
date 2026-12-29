@@ -5,6 +5,7 @@ import '../models/smarthome_models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/glass.dart';
 
 class AutomationScreen extends StatefulWidget {
   const AutomationScreen({super.key});
@@ -75,7 +76,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
         : 'Quạt Phòng Khách';
     String targetAction = 'ON';
 
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+    final cyan = AppColors.getPrimary(isDark);
 
     void syncTextsFromBuilder() {
       condCtrl.text =
@@ -91,11 +92,11 @@ class _AutomationScreenState extends State<AutomationScreen> {
           return AlertDialog(
             backgroundColor: AppColors.getSurface(isDark),
             title: Text(
-              'TẠO KỊCH BẢN TỰ ĐỘNG',
+              'Tạo kịch bản tự động',
               style: TextStyle(
                 color: AppColors.getTextPrimary(isDark),
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
             ),
             content: SingleChildScrollView(
@@ -103,9 +104,12 @@ class _AutomationScreenState extends State<AutomationScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Mẫu kích hoạt nhanh Wokwi:',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+                    style: TextStyle(
+                      color: AppColors.getTextSecondary(isDark),
+                      fontSize: 12,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -115,7 +119,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
                       ActionChip(
                         label: const Text(
                           'Nóng > 30°C → Bật Quạt',
-                          style: TextStyle(fontSize: 11),
+                          style: TextStyle(fontSize: 12),
                         ),
                         onPressed: () {
                           setDialogState(() {
@@ -128,7 +132,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
                       ActionChip(
                         label: const Text(
                           'Tối < 300 lx → Bật Đèn',
-                          style: TextStyle(fontSize: 11),
+                          style: TextStyle(fontSize: 12),
                         ),
                         onPressed: () {
                           setDialogState(() {
@@ -141,7 +145,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
                       ActionChip(
                         label: const Text(
                           'Có chuyển động → Bật Đèn',
-                          style: TextStyle(fontSize: 11),
+                          style: TextStyle(fontSize: 12),
                         ),
                         onPressed: () {
                           setDialogState(() {
@@ -171,7 +175,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
                           dropdownColor: AppColors.getSurface(isDark),
                           style: TextStyle(
                             color: AppColors.getTextPrimary(isDark),
-                            fontSize: 12,
+                            fontSize: 13,
                           ),
                           decoration: const InputDecoration(
                             labelText: 'Cảm biến',
@@ -213,7 +217,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
                           dropdownColor: AppColors.getSurface(isDark),
                           style: TextStyle(
                             color: AppColors.getTextPrimary(isDark),
-                            fontSize: 12,
+                            fontSize: 13,
                           ),
                           decoration: const InputDecoration(
                             labelText: 'So sánh',
@@ -242,7 +246,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
                           keyboardType: TextInputType.number,
                           style: TextStyle(
                             color: AppColors.getTextPrimary(isDark),
-                            fontSize: 12,
+                            fontSize: 13,
                           ),
                           decoration: const InputDecoration(
                             labelText: 'Ngưỡng',
@@ -264,7 +268,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
                             dropdownColor: AppColors.getSurface(isDark),
                             style: TextStyle(
                               color: AppColors.getTextPrimary(isDark),
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                             decoration: const InputDecoration(
                               labelText: 'Thiết bị thực thi',
@@ -299,17 +303,17 @@ class _AutomationScreenState extends State<AutomationScreen> {
                             dropdownColor: AppColors.getSurface(isDark),
                             style: TextStyle(
                               color: AppColors.getTextPrimary(isDark),
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                             decoration: const InputDecoration(
                               labelText: 'Lệnh',
                               isDense: true,
                             ),
                             items: const [
-                              DropdownMenuItem(value: 'ON', child: Text('BẬT')),
+                              DropdownMenuItem(value: 'ON', child: Text('Bật')),
                               DropdownMenuItem(
                                 value: 'OFF',
-                                child: Text('TẮT'),
+                                child: Text('Tắt'),
                               ),
                             ],
                             onChanged: (val) {
@@ -347,14 +351,12 @@ class _AutomationScreenState extends State<AutomationScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('HỦY'),
+                child: const Text('Hủy'),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: cyan,
-                  foregroundColor: isDark
-                      ? const Color(0xFF0A0E1A)
-                      : Colors.white,
+                  foregroundColor: AppColors.getOnPrimary(isDark),
                 ),
                 onPressed: () async {
                   if (nameCtrl.text.trim().isEmpty ||
@@ -378,8 +380,8 @@ class _AutomationScreenState extends State<AutomationScreen> {
                   }
                 },
                 child: const Text(
-                  'LƯU KỊCH BẢN',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  'Lưu kịch bản',
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -393,21 +395,21 @@ class _AutomationScreenState extends State<AutomationScreen> {
   Widget build(BuildContext context) {
     final isDark = Provider.of<ThemeProvider>(context).isDarkMode;
     final apiService = Provider.of<ApiService>(context);
-    final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+    final cyan = AppColors.getPrimary(isDark);
     final canEdit = apiService.currentUserRole.toLowerCase() != 'guest';
 
     return Scaffold(
-      backgroundColor: AppColors.getBackground(isDark),
+      backgroundColor: Colors.transparent,
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               heroTag: 'fab_automation',
               backgroundColor: cyan,
-              foregroundColor: isDark ? const Color(0xFF0A0E1A) : Colors.white,
+              foregroundColor: AppColors.getOnPrimary(isDark),
               onPressed: () => _showAddRuleDialog(isDark),
               icon: const Icon(Icons.add),
               label: const Text(
-                'THÊM LUẬT',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                'Thêm luật',
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
             )
           : null,
@@ -418,12 +420,14 @@ class _AutomationScreenState extends State<AutomationScreen> {
             ? Center(child: CircularProgressIndicator(color: cyan))
             : _rules.isEmpty
             ? ListView(
-                children: const [
+                children: [
                   SizedBox(height: 120),
                   Center(
                     child: Text(
                       'Chưa có kịch bản tự động nào trong Database',
-                      style: TextStyle(color: AppColors.textMuted),
+                      style: TextStyle(
+                        color: AppColors.getTextSecondary(isDark),
+                      ),
                     ),
                   ),
                 ],
@@ -444,12 +448,12 @@ class _AutomationScreenState extends State<AutomationScreen> {
                               'Hành động: ${rule['action'] ?? 'ON'}')
                           .toString();
 
-                  return Container(
+                  return GlassCard(
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.getSurface(isDark),
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: AppColors.getGlass(isDark),
+                      borderRadius: BorderRadius.circular(22),
                       border: Border.all(
                         color: active ? cyan : AppColors.getBorder(isDark),
                       ),
@@ -458,7 +462,9 @@ class _AutomationScreenState extends State<AutomationScreen> {
                       children: [
                         Icon(
                           Icons.auto_awesome,
-                          color: active ? cyan : AppColors.textMuted,
+                          color: active
+                              ? cyan
+                              : AppColors.getTextSecondary(isDark),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -469,25 +475,25 @@ class _AutomationScreenState extends State<AutomationScreen> {
                                 rule['name']?.toString() ?? 'Kịch bản',
                                 style: TextStyle(
                                   color: AppColors.getTextPrimary(isDark),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 'IF $condText',
-                                style: const TextStyle(
-                                  color: AppColors.secondary,
-                                  fontSize: 12,
+                                style: TextStyle(
+                                  color: AppColors.getPrimary(isDark),
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               if (actionText.isNotEmpty)
                                 Text(
                                   'THEN $actionText',
-                                  style: const TextStyle(
-                                    color: AppColors.textMuted,
-                                    fontSize: 12,
+                                  style: TextStyle(
+                                    color: AppColors.getTextSecondary(isDark),
+                                    fontSize: 13,
                                   ),
                                 ),
                             ],
@@ -495,7 +501,6 @@ class _AutomationScreenState extends State<AutomationScreen> {
                         ),
                         Switch(
                           value: active,
-                          activeColor: cyan,
                           onChanged: canEdit
                               ? (val) async {
                                   setState(() => rule['is_active'] = val);
@@ -516,9 +521,9 @@ class _AutomationScreenState extends State<AutomationScreen> {
                         ),
                         if (canEdit)
                           IconButton(
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete_outline,
-                              color: AppColors.accent,
+                              color: AppColors.getDanger(isDark),
                               size: 20,
                             ),
                             onPressed: () async {

@@ -14,6 +14,7 @@ import 'home_screen.dart';
 import 'settings_screen.dart';
 import 'space_device_management_screen.dart';
 import 'user_management_screen.dart';
+import '../widgets/glass.dart';
 
 class MainTabScreen extends StatefulWidget {
   const MainTabScreen({super.key});
@@ -80,68 +81,40 @@ class _MainTabScreenState extends State<MainTabScreen> {
       const SettingsScreen(),
     ];
 
-    final List<BottomNavigationBarItem> navItems = [
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.dashboard_outlined),
-        activeIcon: Icon(Icons.dashboard),
-        label: 'Tổng Quan',
-      ),
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.home_work_outlined),
-        activeIcon: Icon(Icons.home_work),
-        label: 'Quản Lý',
-      ),
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.bolt_outlined),
-        activeIcon: Icon(Icons.bolt),
-        label: 'Điện Năng',
-      ),
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.auto_awesome_outlined),
-        activeIcon: Icon(Icons.auto_awesome),
-        label: 'Tự Động',
-      ),
-      BottomNavigationBarItem(
-        icon: Badge(
-          isLabelVisible: _unreadAlerts > 0,
-          label: Text('$_unreadAlerts'),
-          backgroundColor: AppColors.accent,
-          child: const Icon(Icons.warning_amber_outlined),
-        ),
-        activeIcon: const Icon(Icons.warning_amber_rounded),
-        label: 'Cảnh Báo',
-      ),
-      if (isAdmin)
-        const BottomNavigationBarItem(
-          icon: Icon(Icons.people_outline),
-          activeIcon: Icon(Icons.people),
-          label: 'Thành Viên',
-        ),
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.settings_outlined),
-        activeIcon: Icon(Icons.settings),
-        label: 'Cài Đặt',
-      ),
+    // Thứ tự phải khớp với `screens`; mục 4 là Cảnh báo (có huy hiệu đếm)
+    final navItems = [
+      (Icons.dashboard_outlined, Icons.dashboard, 'Tổng quan'),
+      (Icons.home_work_outlined, Icons.home_work, 'Quản lý'),
+      (Icons.bolt_outlined, Icons.bolt, 'Điện năng'),
+      (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Tự động'),
+      (Icons.warning_amber_outlined, Icons.warning_amber_rounded, 'Cảnh báo'),
+      if (isAdmin) (Icons.people_outline, Icons.people, 'Thành viên'),
+      (Icons.settings_outlined, Icons.settings, 'Cài đặt'),
     ];
 
     final safeIndex = _currentIndex >= screens.length ? 0 : _currentIndex;
 
     return Scaffold(
-      backgroundColor: AppColors.getBackground(isDark),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.getSurface(isDark),
-        elevation: 1,
+        backgroundColor: isDark
+            ? Colors.transparent
+            : AppColors.getSurface(isDark),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: isDark
+            ? null
+            : Border(bottom: BorderSide(color: AppColors.getBorder(isDark))),
         title: Row(
           children: [
-            const Icon(Icons.hub, color: AppColors.primary, size: 22),
+            Icon(Icons.hub, color: AppColors.getPrimary(isDark), size: 22),
             const SizedBox(width: 8),
             Text(
               'Smarthome',
               style: TextStyle(
                 color: AppColors.getTextPrimary(isDark),
                 fontSize: 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -150,38 +123,108 @@ class _MainTabScreenState extends State<MainTabScreen> {
           IconButton(
             icon: Icon(
               isDark ? Icons.light_mode : Icons.dark_mode,
-              color: isDark ? Colors.amber : AppColors.secondary,
+              color: AppColors.getTextSecondary(isDark),
             ),
+            tooltip: 'Đổi giao diện Sáng / Tối',
             onPressed: () => themeProvider.toggleTheme(),
           ),
           const SizedBox(width: 8),
         ],
       ),
       body: IndexedStack(index: safeIndex, children: screens),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.getSurface(isDark),
-          border: Border(
-            top: BorderSide(color: AppColors.getBorder(isDark), width: 1),
+      // Thanh điều hướng nổi, bo tròn hai đầu
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        child: GlassBlur(
+          borderRadius: BorderRadius.circular(31),
+          child: Material(
+            color: AppColors.getPanel(isDark),
+            clipBehavior: Clip.antiAlias,
+            shape: StadiumBorder(
+              side: BorderSide(color: AppColors.getBorder(isDark)),
+            ),
+            child: Container(
+              height: 62,
+              padding: const EdgeInsets.all(4),
+              child: Row(
+                children: [
+                  for (var i = 0; i < navItems.length; i++)
+                    _buildNavItem(
+                      icon: i == safeIndex ? navItems[i].$2 : navItems[i].$1,
+                      label: navItems[i].$3,
+                      selected: i == safeIndex,
+                      badge: i == 4 ? _unreadAlerts : 0,
+                      isDark: isDark,
+                      onTap: () {
+                        setState(() {
+                          _currentIndex = i;
+                          if (i == 4) _unreadAlerts = 0;
+                        });
+                      },
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
-        child: BottomNavigationBar(
-          currentIndex: safeIndex,
-          onTap: (index) {
-            setState(() {
-              _currentIndex = index;
-              if (index == 4) _unreadAlerts = 0;
-            });
-          },
-          backgroundColor: AppColors.getSurface(isDark),
-          selectedItemColor: AppColors.primary,
-          unselectedItemColor: AppColors.getTextSecondary(isDark),
-          type: BottomNavigationBarType.fixed,
-          elevation: 0,
-          iconSize: 20,
-          selectedFontSize: 9.5,
-          unselectedFontSize: 8.5,
-          items: navItems,
+      ),
+    );
+  }
+
+  /// Mục đang chọn hiện nhãn; các mục khác chỉ hiện biểu tượng (nhãn ở tooltip)
+  /// để 7 mục vẫn đủ chỗ mà chữ không bị thu nhỏ.
+  Widget _buildNavItem({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required int badge,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    final color = selected ? Colors.white : AppColors.getTextSecondary(isDark);
+
+    return Expanded(
+      flex: selected ? 12 : 5,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Tooltip(
+          message: label,
+          child: Material(
+            color: selected ? AppColors.getNavOn(isDark) : Colors.transparent,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Badge(
+                    isLabelVisible: badge > 0,
+                    label: Text('$badge'),
+                    backgroundColor: AppColors.getDanger(isDark),
+                    textColor: AppColors.getOnDanger(isDark),
+                    child: Icon(icon, color: color, size: 24),
+                  ),
+                  if (selected) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

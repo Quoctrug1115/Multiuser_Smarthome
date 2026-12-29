@@ -14,7 +14,7 @@ void showWokwiDiscoveryDialog({
   required void Function(String msg, {bool isError}) onSnack,
   required Future<void> Function() onRefresh,
 }) {
-  final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+  final cyan = AppColors.getPrimary(isDark);
   String? chosenRoomId = rooms.isNotEmpty ? rooms.first['id'].toString() : null;
 
   final existingTopics = existingDevices
@@ -36,11 +36,11 @@ void showWokwiDiscoveryDialog({
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'QUÉT THIẾT BỊ WOKWI (MQTT)',
+                    'Quét thiết bị Wokwi (MQTT)',
                     style: TextStyle(
                       color: AppColors.getTextPrimary(isDark),
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -57,7 +57,7 @@ void showWokwiDiscoveryDialog({
                       dropdownColor: AppColors.getSurface(isDark),
                       style: TextStyle(
                         color: AppColors.getTextPrimary(isDark),
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                       decoration: const InputDecoration(
                         labelText: 'Gán vào phòng mặc định',
@@ -103,14 +103,14 @@ void showWokwiDiscoveryDialog({
                       }).toList();
 
                       if (discovered.isEmpty) {
-                        return const Padding(
+                        return Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
                           child: Text(
                             'Tất cả thiết bị Wokwi khả dụng đều đã được thêm vào nhà.\nNếu có thiết bị mới, hãy đảm bảo Wokwi đang chạy (Play) rồi bấm Quét lại.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12,
+                              color: AppColors.getTextSecondary(isDark),
+                              fontSize: 13,
                             ),
                           ),
                         );
@@ -136,9 +136,9 @@ void showWokwiDiscoveryDialog({
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
                                 color: AppColors.getBackground(isDark),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: cyan.withOpacity(0.4),
+                                  color: AppColors.getBorder(isDark),
                                 ),
                               ),
                               child: Row(
@@ -159,16 +159,18 @@ void showWokwiDiscoveryDialog({
                                             color: AppColors.getTextPrimary(
                                               isDark,
                                             ),
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
                                           ),
                                         ),
                                         Text(
                                           '${type.toUpperCase()} • $topic',
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: AppColors.textMuted,
-                                            fontSize: 10,
+                                          style: TextStyle(
+                                            color: AppColors.getTextSecondary(
+                                              isDark,
+                                            ),
+                                            fontSize: 12,
                                           ),
                                         ),
                                       ],
@@ -177,9 +179,9 @@ void showWokwiDiscoveryDialog({
                                   ElevatedButton(
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: cyan,
-                                      foregroundColor: isDark
-                                          ? const Color(0xFF0A0E1A)
-                                          : Colors.white,
+                                      foregroundColor: AppColors.getOnPrimary(
+                                        isDark,
+                                      ),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
                                       ),
@@ -217,10 +219,10 @@ void showWokwiDiscoveryDialog({
                                       }
                                     },
                                     child: const Text(
-                                      'THÊM',
+                                      'Thêm',
                                       style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12,
                                       ),
                                     ),
                                   ),
@@ -238,11 +240,11 @@ void showWokwiDiscoveryDialog({
             actions: [
               TextButton(
                 onPressed: () => setDialogState(() {}),
-                child: const Text('QUÉT LẠI'),
+                child: const Text('Quét lại'),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('ĐÓNG'),
+                child: const Text('Đóng'),
               ),
             ],
           );
@@ -263,7 +265,7 @@ void showDeviceFormDialog({
   required Future<void> Function() onRefresh,
 }) {
   final isEdit = existingDevice != null;
-  final cyan = isDark ? AppColors.primary : const Color(0xFF0284C7);
+  final cyan = AppColors.getPrimary(isDark);
   final nameCtrl = TextEditingController(
     text: existingDevice?['name']?.toString() ?? '',
   );
@@ -292,11 +294,11 @@ void showDeviceFormDialog({
         return AlertDialog(
           backgroundColor: AppColors.getSurface(isDark),
           title: Text(
-            isEdit ? 'CẬP NHẬT THIẾT BỊ' : 'THÊM THIẾT BỊ MỚI',
+            isEdit ? 'Cập nhật thiết bị' : 'Thêm thiết bị mới',
             style: TextStyle(
               color: AppColors.getTextPrimary(isDark),
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
             ),
           ),
           content: SingleChildScrollView(
@@ -307,7 +309,7 @@ void showDeviceFormDialog({
                   controller: nameCtrl,
                   style: TextStyle(
                     color: AppColors.getTextPrimary(isDark),
-                    fontSize: 13,
+                    fontSize: 14,
                   ),
                   decoration: InputDecoration(
                     labelText: 'Tên thiết bị',
@@ -324,7 +326,7 @@ void showDeviceFormDialog({
                   dropdownColor: AppColors.getSurface(isDark),
                   style: TextStyle(
                     color: AppColors.getTextPrimary(isDark),
-                    fontSize: 13,
+                    fontSize: 14,
                   ),
                   decoration: const InputDecoration(labelText: 'Loại thiết bị'),
                   items: const [
@@ -354,7 +356,7 @@ void showDeviceFormDialog({
                     dropdownColor: AppColors.getSurface(isDark),
                     style: TextStyle(
                       color: AppColors.getTextPrimary(isDark),
-                      fontSize: 13,
+                      fontSize: 14,
                     ),
                     decoration: const InputDecoration(
                       labelText: 'Vị trí phòng',
@@ -383,7 +385,7 @@ void showDeviceFormDialog({
                   controller: topicCtrl,
                   style: TextStyle(
                     color: AppColors.getTextPrimary(isDark),
-                    fontSize: 13,
+                    fontSize: 14,
                   ),
                   decoration: InputDecoration(
                     labelText: 'MQTT Topic',
@@ -400,14 +402,12 @@ void showDeviceFormDialog({
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('HỦY'),
+              child: const Text('Hủy'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: cyan,
-                foregroundColor: isDark
-                    ? const Color(0xFF0A0E1A)
-                    : Colors.white,
+                foregroundColor: AppColors.getOnPrimary(isDark),
               ),
               onPressed: () async {
                 final name = nameCtrl.text.trim();
@@ -447,8 +447,8 @@ void showDeviceFormDialog({
                 }
               },
               child: Text(
-                isEdit ? 'LƯU' : 'TẠO MỚI',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                isEdit ? 'Lưu' : 'Tạo mới',
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
           ],
