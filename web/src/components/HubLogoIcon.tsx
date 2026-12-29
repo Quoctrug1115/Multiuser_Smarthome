@@ -7,7 +7,7 @@ export function HubLogoIcon({ size = 40, className = '' }: HubLogoIconProps) {
   return (
     <div
       style={{ width: size, height: size }}
-      className={`rounded-full bg-[#00F0FF]/15 border-2 border-[#00F0FF] flex items-center justify-center shrink-0 text-[#00F0FF] ${className}`}
+      className={`rounded-full bg-accent flex items-center justify-center shrink-0 text-on-accent ${className}`}
     >
       <svg
         viewBox="0 0 24 24"

@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { Download, Pencil, Plus, Radar, Trash2, Upload, X } from 'lucide-react';
 import type {
   Device,
   ExcelSpacePreviewItem,
@@ -8,6 +9,8 @@ import type {
 } from '../../types/smarthome';
 import { API_BASE, getAuthHeaders } from '../../utils/api';
 import { getXlsxLib, normalizeExcelKey, readAllExcelSheets } from '../../utils/excelHelpers';
+import { DeviceTile } from '../DeviceTile';
+import { Badge, Button, EmptyState, Field, PageHeader, Panel } from '../ui';
 
 interface DevicesTabProps {
   houses: House[];
@@ -15,9 +18,6 @@ interface DevicesTabProps {
   devices: Device[];
   sensorData: SensorData | null;
   isOwnerOrAdmin: boolean;
-  isDark?: boolean;
-  cardBg: string;
-  inputBg: string;
   appendLog: (msg: string) => void;
   onRefresh: () => Promise<void>;
   onToggleDevice: (device: Device) => void;
@@ -29,9 +29,6 @@ export function DevicesTab({
   devices,
   sensorData,
   isOwnerOrAdmin,
-  isDark = true,
-  cardBg,
-  inputBg,
   appendLog,
   onRefresh,
   onToggleDevice,
@@ -738,34 +735,41 @@ export function DevicesTab({
     return devices;
   }, [devices, rooms, selectedHouseId, selectedRoomId]);
 
-  return (
-    <div className="space-y-6">
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className={`text-xl font-bold ${isDark ? 'text-slate-100' : 'text-slate-950'}`}>
-            Quản lý Không gian Nhà, Phòng & Thiết bị IoT
-          </h1>
-          <p className={`text-[13px] font-medium mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-            Hỗ trợ nhập/xuất hàng loạt qua Excel (Sheet 1: TenNha, DiaChi, TenPhong, Tang • Sheet 2:
-            TenThietBi, LoaiThietBi, MqttTopic, Phong)
-          </p>
-        </div>
+  const deviceTypeOptions = (
+    <>
+      <option value="light">Đèn (light)</option>
+      <option value="fan">Quạt (fan)</option>
+      <option value="ac">Điều hòa (ac)</option>
+      <option value="switch">Công tắc (switch)</option>
+      <option value="sensor">Cảm biến (sensor)</option>
+    </>
+  );
 
+  const roomOptions = (
+    <>
+      <option value="">Chưa phân phòng</option>
+      {rooms.map((r) => (
+        <option key={r.id} value={r.id}>
+          {r.name} ({r.house_name || 'Nhà'})
+        </option>
+      ))}
+    </>
+  );
+
+  const validCount = excelPreviewSpace.filter((i) => i.isValid).length;
+  const invalidCount = excelPreviewSpace.length - validCount;
+
+  return (
+    <>
+      <PageHeader
+        title="Quản lý Không gian Nhà, Phòng & Thiết bị IoT"
+        hint="Hỗ trợ nhập/xuất hàng loạt qua Excel (Sheet 1: TenNha, DiaChi, TenPhong, Tang • Sheet 2: TenThietBi, LoaiThietBi, MqttTopic, Phong)"
+      >
         {isOwnerOrAdmin && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={discoveringDevices}
-              onClick={handleDiscoverDevices}
-              className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition disabled:opacity-50 ${
-                isDark
-                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-300 hover:bg-amber-500/25'
-                  : 'bg-amber-50 border-amber-400 text-amber-900 hover:bg-amber-100'
-              }`}
-            >
-              {discoveringDevices ? 'Đang quét...' : 'Quét thiết bị'}
-            </button>
+          <>
+            <Button disabled={discoveringDevices} onClick={handleDiscoverDevices}>
+              <Radar size={16} /> {discoveringDevices ? 'Đang quét...' : 'Quét thiết bị'}
+            </Button>
             <input
               ref={fileInputRef}
               type="file"
@@ -773,756 +777,515 @@ export function DevicesTab({
               onChange={handleImportExcel}
               className="hidden"
             />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition ${
-                isDark
-                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
-                  : 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100'
-              }`}
-            >
-              Nhập Excel
-            </button>
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition ${
-                isDark
-                  ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25'
-                  : 'bg-sky-50 border-sky-400 text-sky-900 hover:bg-sky-100'
-              }`}
-            >
-              Xuất Excel
-            </button>
-          </div>
+            <Button onClick={() => fileInputRef.current?.click()}>
+              <Upload size={16} /> Nhập Excel
+            </Button>
+            <Button onClick={handleExportExcel}>
+              <Download size={16} /> Xuất Excel
+            </Button>
+          </>
         )}
-      </div>
+      </PageHeader>
 
-      {/* Excel / Discovery Preview Table */}
-      {excelPreviewSpace.length > 0 &&
-        (() => {
-          const validRows = excelPreviewSpace.filter((i) => i.isValid);
-          const invalidRows = excelPreviewSpace.filter((i) => !i.isValid);
-
-          return (
-            <div className={`p-5 rounded-2xl border border-cyan-500/40 space-y-4 ${cardBg}`}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-cyan-400">
-                    📋 Danh sách kiểm tra dữ liệu từ: {spaceExcelFileName}
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-3 mt-1 text-xs">
-                    <span className="text-slate-400">
-                      Tổng cộng:{' '}
-                      <strong className="text-slate-200">{excelPreviewSpace.length}</strong> dòng
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-semibold">
-                      ✓ Hợp lệ: {validRows.length}
-                    </span>
-                    {invalidRows.length > 0 && (
-                      <span className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 font-semibold">
-                        ✕ Không hợp lệ / Đã tồn tại: {invalidRows.length}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isImportingSpace}
-                    onClick={() => {
-                      setExcelPreviewSpace([]);
-                      setSpaceExcelFileName('');
-                    }}
-                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition disabled:opacity-50"
-                  >
-                    ✕ Hủy bỏ
-                  </button>
-                  <button
-                    type="button"
-                    disabled={validRows.length === 0 || isImportingSpace}
-                    onClick={handleConfirmImportSpaceItems}
-                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition disabled:opacity-40"
-                  >
-                    {isImportingSpace
-                      ? 'Đang tạo dữ liệu...'
-                      : `✓ Xác nhận tạo ${validRows.length} mục hợp lệ`}
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-800 overflow-x-auto max-h-72 overflow-y-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900/90 text-slate-400 uppercase text-[11px] sticky top-0">
-                    <tr>
-                      <th className="p-2.5">Nguồn / Dòng</th>
-                      <th className="p-2.5">Phân loại</th>
-                      <th className="p-2.5">Tên mục</th>
-                      <th className="p-2.5">Chi tiết (Nhà / Phòng / Topic)</th>
-                      <th className="p-2.5">Trạng thái kiểm tra</th>
-                      <th className="p-2.5 text-right">Bỏ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/70">
-                    {excelPreviewSpace.map((item) => (
-                      <tr
-                        key={item.id}
-                        className={item.isValid ? 'bg-emerald-500/5' : 'bg-rose-500/5 opacity-80'}
-                      >
-                        <td className="p-2.5 font-mono text-slate-400">
-                          {item.sheetName} #{item.rowNumber}
-                        </td>
-                        <td className="p-2.5">
-                          {item.kind === 'house' && (
-                            <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 font-semibold">
-                              🏠 Ngôi nhà
-                            </span>
-                          )}
-                          {item.kind === 'room' && (
-                            <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-semibold">
-                              🚪 Phòng
-                            </span>
-                          )}
-                          {item.kind === 'device' && (
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-semibold">
-                              🔌 Thiết bị
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-2.5 font-bold">
-                          {item.name || <span className="text-rose-400 italic">(Trống)</span>}
-                        </td>
-                        <td className="p-2.5 text-slate-300 font-mono text-[11px]">
-                          {item.kind === 'house' && (item.address || 'Không có địa chỉ')}
-                          {item.kind === 'room' &&
-                            `Nhà: ${item.houseName} • Tầng ${item.floor || 1}`}
-                          {item.kind === 'device' &&
-                            `${item.mqttTopic || 'Thiếu topic'} • ${
-                              item.roomName ? `Phòng: ${item.roomName}` : 'Chưa phân phòng'
-                            } (${item.deviceType})`}
-                        </td>
-                        <td className="p-2.5">
-                          {item.isValid ? (
-                            <span className="text-emerald-400 font-semibold">
-                              ✓ Hợp lệ (Sẵn sàng tạo)
-                            </span>
-                          ) : (
-                            <span className="text-rose-400 font-medium">✕ {item.errorReason}</span>
-                          )}
-                        </td>
-                        <td className="p-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePreviewSpaceItem(item.id)}
-                            className="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200"
-                            title="Loại khỏi danh sách nhập"
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+      {/* Bảng xem trước khi nhập Excel / quét thiết bị */}
+      {excelPreviewSpace.length > 0 && (
+        <Panel className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold">
+                Danh sách kiểm tra dữ liệu từ: {spaceExcelFileName}
+              </h2>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                <span>
+                  Tổng cộng: <strong className="text-ink">{excelPreviewSpace.length}</strong> dòng
+                </span>
+                <Badge tone="accent">Hợp lệ: {validCount}</Badge>
+                {invalidCount > 0 && (
+                  <Badge tone="danger">Không hợp lệ / Đã tồn tại: {invalidCount}</Badge>
+                )}
               </div>
             </div>
-          );
-        })()}
 
-      {/* Forms Create House / Room / Device */}
-      {isOwnerOrAdmin && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <form
-            onSubmit={handleCreateHouse}
-            className={`p-4 rounded-2xl border space-y-3 ${cardBg}`}
-          >
-            <h3 className={`font-bold text-[13px] uppercase ${isDark ? 'text-cyan-400' : 'text-sky-800'}`}>
-              + Thêm Ngôi nhà
-            </h3>
-            <input
-              type="text"
-              required
-              value={newHouseName}
-              onChange={(e) => setNewHouseName(e.target.value)}
-              placeholder="Tên nhà (VD: Nhà Quận 7)"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
-            />
-            <input
-              type="text"
-              value={newHouseAddress}
-              onChange={(e) => setNewHouseAddress(e.target.value)}
-              placeholder="Địa chỉ (Tùy chọn)"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
-            />
-            <button
-              type="submit"
-              className={`w-full py-2.5 rounded-xl font-bold text-[13px] transition ${
-                isDark
-                  ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
-                  : 'bg-sky-600 hover:bg-sky-700 text-white'
-              }`}
-            >
-              Tạo Ngôi nhà
-            </button>
-          </form>
-
-          <form
-            onSubmit={handleCreateRoom}
-            className={`p-4 rounded-2xl border space-y-3 ${cardBg}`}
-          >
-            <h3 className={`font-bold text-[13px] uppercase ${isDark ? 'text-amber-400' : 'text-amber-800'}`}>
-              + Thêm Phòng
-            </h3>
-            <select
-              value={newRoomHouseId || houses[0]?.id || ''}
-              onChange={(e) => setNewRoomHouseId(e.target.value)}
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
-            >
-              <option value="">-- Chọn ngôi nhà --</option>
-              {houses.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name}
-                </option>
-              ))}
-            </select>
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="text"
-                required
-                value={newRoomName}
-                onChange={(e) => setNewRoomName(e.target.value)}
-                placeholder="Tên phòng (VD: Phòng khách)"
-                className={`col-span-2 px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
-              />
-              <input
-                type="number"
-                value={newRoomFloor}
-                onChange={(e) => setNewRoomFloor(Number(e.target.value))}
-                placeholder="Tầng"
-                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
-              />
-            </div>
-            <button
-              type="submit"
-              className={`w-full py-2.5 rounded-xl font-bold text-[13px] transition ${
-                isDark
-                  ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                  : 'bg-amber-600 hover:bg-amber-700 text-white'
-              }`}
-            >
-              Tạo Phòng
-            </button>
-          </form>
-
-          <form
-            onSubmit={handleCreateDevice}
-            className={`p-4 rounded-2xl border space-y-3 ${cardBg}`}
-          >
-            <h3 className={`font-bold text-[13px] uppercase ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>
-              + Thêm Thiết bị IoT
-            </h3>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                required
-                value={newDeviceName}
-                onChange={(e) => setNewDeviceName(e.target.value)}
-                placeholder="Tên thiết bị"
-                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
-              />
-              <select
-                value={newDeviceType}
-                onChange={(e) => setNewDeviceType(e.target.value)}
-                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
-              >
-                <option value="light">Đèn (light)</option>
-                <option value="fan">Quạt (fan)</option>
-                <option value="ac">Điều hòa (ac)</option>
-                <option value="switch">Công tắc (switch)</option>
-                <option value="sensor">Cảm biến (sensor)</option>
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                required
-                value={newDeviceTopic}
-                onChange={(e) => setNewDeviceTopic(e.target.value)}
-                placeholder="MQTT Topic (smarthome/{chip_id}/light)"
-                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
-              />
-              <select
-                value={newDeviceRoomId}
-                onChange={(e) => setNewDeviceRoomId(e.target.value)}
-                className={`px-3.5 py-2.5 rounded-xl border text-[13px] ${inputBg}`}
-              >
-                <option value="">Chưa phân phòng</option>
-                {rooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} ({r.house_name || 'Nhà'})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="submit"
-              className={`w-full py-2.5 rounded-xl font-bold text-[13px] transition ${
-                isDark
-                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-              }`}
-            >
-              Kết nối Thiết bị
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Inline Edit Forms */}
-      {editingHouse && (
-        <form
-          onSubmit={handleUpdateHouse}
-          className={`p-4 rounded-2xl border border-cyan-500/40 flex flex-wrap items-center gap-3 ${cardBg}`}
-        >
-          <span className="text-xs font-bold text-cyan-400">✏️ Sửa Ngôi nhà:</span>
-          <input
-            type="text"
-            required
-            value={editingHouse.name}
-            onChange={(e) => setEditingHouse({ ...editingHouse, name: e.target.value })}
-            className={`px-3 py-1.5 rounded-xl border text-xs ${inputBg}`}
-          />
-          <input
-            type="text"
-            value={editingHouse.address || ''}
-            onChange={(e) => setEditingHouse({ ...editingHouse, address: e.target.value })}
-            placeholder="Địa chỉ"
-            className={`px-3 py-1.5 rounded-xl border text-xs ${inputBg}`}
-          />
-          <button
-            type="submit"
-            className="px-3 py-1.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs"
-          >
-            Lưu
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditingHouse(null)}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs"
-          >
-            Hủy
-          </button>
-        </form>
-      )}
-
-      {editingRoom && (
-        <form
-          onSubmit={handleUpdateRoom}
-          className={`p-4 rounded-2xl border border-amber-500/40 flex flex-wrap items-center gap-3 ${cardBg}`}
-        >
-          <span className="text-xs font-bold text-amber-400">✏️ Sửa Phòng:</span>
-          <select
-            value={editingRoom.house_id}
-            onChange={(e) => setEditingRoom({ ...editingRoom, house_id: e.target.value })}
-            className={`px-3 py-1.5 rounded-xl border text-xs ${inputBg}`}
-          >
-            {houses.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            required
-            value={editingRoom.name}
-            onChange={(e) => setEditingRoom({ ...editingRoom, name: e.target.value })}
-            className={`px-3 py-1.5 rounded-xl border text-xs ${inputBg}`}
-          />
-          <input
-            type="number"
-            value={editingRoom.floor}
-            onChange={(e) => setEditingRoom({ ...editingRoom, floor: Number(e.target.value) })}
-            className={`w-20 px-3 py-1.5 rounded-xl border text-xs ${inputBg}`}
-          />
-          <button
-            type="submit"
-            className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs"
-          >
-            Lưu
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditingRoom(null)}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs"
-          >
-            Hủy
-          </button>
-        </form>
-      )}
-
-      {/* Houses Filter Bar */}
-      <div className={`p-4 rounded-2xl border ${cardBg}`}>
-        <div className={`text-[13px] font-bold mb-2.5 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
-          DANH SÁCH NGÔI NHÀ
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => {
-              setSelectedHouseId(null);
-              setSelectedRoomId(null);
-            }}
-            className={`px-3.5 py-2 rounded-xl text-[13px] font-bold border transition ${
-              selectedHouseId === null
-                ? isDark
-                  ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                  : 'bg-sky-100 border-sky-400 text-sky-900'
-                : isDark
-                ? 'border-slate-700 text-slate-300 hover:border-slate-500'
-                : 'bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100'
-            }`}
-          >
-            Tất cả nhà ({houses.length})
-          </button>
-          {houses.map((h) => (
-            <div
-              key={h.id}
-              className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-[13px] border transition ${
-                selectedHouseId === h.id
-                  ? isDark
-                    ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                    : 'bg-sky-100 border-sky-400 text-sky-950'
-                  : isDark
-                  ? 'border-slate-700 text-slate-200'
-                  : 'bg-slate-50 border-slate-300 text-slate-900'
-              }`}
-            >
-              <button
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                disabled={isImportingSpace}
                 onClick={() => {
+                  setExcelPreviewSpace([]);
+                  setSpaceExcelFileName('');
+                }}
+              >
+                Hủy bỏ
+              </Button>
+              <Button
+                variant="primary"
+                disabled={validCount === 0 || isImportingSpace}
+                onClick={handleConfirmImportSpaceItems}
+              >
+                {isImportingSpace ? 'Đang tạo dữ liệu...' : `Xác nhận tạo ${validCount} mục hợp lệ`}
+              </Button>
+            </div>
+          </div>
+
+          <div className="max-h-72 overflow-auto rounded-2xl border border-line">
+            <table className="data-table text-[13px]">
+              <thead className="sticky top-0">
+                <tr>
+                  <th>Nguồn / Dòng</th>
+                  <th>Phân loại</th>
+                  <th>Tên mục</th>
+                  <th>Chi tiết (Nhà / Phòng / Topic)</th>
+                  <th>Trạng thái kiểm tra</th>
+                  <th className="text-right">Bỏ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {excelPreviewSpace.map((item) => (
+                  <tr key={item.id}>
+                    <td className="whitespace-nowrap text-muted">
+                      {item.sheetName} #{item.rowNumber}
+                    </td>
+                    <td className="whitespace-nowrap">{KIND_LABELS[item.kind]}</td>
+                    <td className="font-semibold">
+                      {item.name || <span className="text-danger">(Trống)</span>}
+                    </td>
+                    <td className="text-muted">
+                      {item.kind === 'house' && (item.address || 'Không có địa chỉ')}
+                      {item.kind === 'room' && `Nhà: ${item.houseName} • Tầng ${item.floor || 1}`}
+                      {item.kind === 'device' &&
+                        `${item.mqttTopic || 'Thiếu topic'} • ${
+                          item.roomName ? `Phòng: ${item.roomName}` : 'Chưa phân phòng'
+                        } (${item.deviceType})`}
+                    </td>
+                    <td className={`font-medium ${item.isValid ? 'text-accent' : 'text-danger'}`}>
+                      {item.isValid ? 'Hợp lệ (Sẵn sàng tạo)' : item.errorReason}
+                    </td>
+                    <td className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleRemovePreviewSpaceItem(item.id)}
+                        title="Loại khỏi danh sách nhập"
+                        aria-label={`Loại ${item.name || 'dòng này'} khỏi danh sách nhập`}
+                      >
+                        <X size={16} />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+
+      {/* Biểu mẫu tạo nhà / phòng / thiết bị; tự mở khi chưa có thiết bị nào */}
+      {isOwnerOrAdmin && (
+        <details open={devices.length === 0} className="group glass">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-3xl px-5 font-semibold [&::-webkit-details-marker]:hidden">
+            <Plus size={18} className="text-accent transition-transform duration-150 group-open:rotate-45" aria-hidden="true" />
+            Thêm nhà, phòng, thiết bị
+          </summary>
+          <div className="grid grid-cols-1 border-t border-line max-lg:divide-y lg:grid-cols-3 lg:divide-x divide-line">
+            <form onSubmit={handleCreateHouse} className="flex flex-col gap-3 p-5">
+              <h3 className="font-semibold">Thêm Ngôi nhà</h3>
+              <Field label="Tên nhà">
+                <input
+                  type="text"
+                  required
+                  value={newHouseName}
+                  onChange={(e) => setNewHouseName(e.target.value)}
+                  placeholder="VD: Nhà Quận 7"
+                  className="field"
+                />
+              </Field>
+              <Field label="Địa chỉ (Tùy chọn)">
+                <input
+                  type="text"
+                  value={newHouseAddress}
+                  onChange={(e) => setNewHouseAddress(e.target.value)}
+                  className="field"
+                />
+              </Field>
+              <Button type="submit" className="mt-auto w-full">
+                Tạo Ngôi nhà
+              </Button>
+            </form>
+
+            <form onSubmit={handleCreateRoom} className="flex flex-col gap-3 p-5">
+              <h3 className="font-semibold">Thêm Phòng</h3>
+              <Field label="Ngôi nhà">
+                <select
+                  value={newRoomHouseId || houses[0]?.id || ''}
+                  onChange={(e) => setNewRoomHouseId(e.target.value)}
+                  className="field"
+                >
+                  <option value="">-- Chọn ngôi nhà --</option>
+                  {houses.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div className="grid grid-cols-3 gap-2">
+                <Field label="Tên phòng" className="col-span-2">
+                  <input
+                    type="text"
+                    required
+                    value={newRoomName}
+                    onChange={(e) => setNewRoomName(e.target.value)}
+                    placeholder="VD: Phòng khách"
+                    className="field"
+                  />
+                </Field>
+                <Field label="Tầng">
+                  <input
+                    type="number"
+                    value={newRoomFloor}
+                    onChange={(e) => setNewRoomFloor(Number(e.target.value))}
+                    className="field"
+                  />
+                </Field>
+              </div>
+              <Button type="submit" className="mt-auto w-full">
+                Tạo Phòng
+              </Button>
+            </form>
+
+            <form onSubmit={handleCreateDevice} className="flex flex-col gap-3 p-5">
+              <h3 className="font-semibold">Thêm Thiết bị IoT</h3>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Tên thiết bị">
+                  <input
+                    type="text"
+                    required
+                    value={newDeviceName}
+                    onChange={(e) => setNewDeviceName(e.target.value)}
+                    className="field"
+                  />
+                </Field>
+                <Field label="Loại thiết bị">
+                  <select
+                    value={newDeviceType}
+                    onChange={(e) => setNewDeviceType(e.target.value)}
+                    className="field"
+                  >
+                    {deviceTypeOptions}
+                  </select>
+                </Field>
+                <Field label="MQTT Topic">
+                  <input
+                    type="text"
+                    required
+                    value={newDeviceTopic}
+                    onChange={(e) => setNewDeviceTopic(e.target.value)}
+                    placeholder="smarthome/{chip_id}/light"
+                    className="field"
+                  />
+                </Field>
+                <Field label="Phòng">
+                  <select
+                    value={newDeviceRoomId}
+                    onChange={(e) => setNewDeviceRoomId(e.target.value)}
+                    className="field"
+                  >
+                    {roomOptions}
+                  </select>
+                </Field>
+              </div>
+              <Button type="submit" className="mt-auto w-full">
+                Kết nối Thiết bị
+              </Button>
+            </form>
+          </div>
+        </details>
+      )}
+
+      {/* Bộ lọc nhà và phòng */}
+      <Panel className="divide-y divide-line">
+        <div className="space-y-3 p-4 sm:px-5">
+          <h2 className="font-semibold">Danh sách ngôi nhà</h2>
+          <div className="flex flex-wrap gap-2">
+            <FilterChip
+              label={`Tất cả nhà (${houses.length})`}
+              selected={selectedHouseId === null}
+              onSelect={() => {
+                setSelectedHouseId(null);
+                setSelectedRoomId(null);
+              }}
+            />
+            {houses.map((h) => (
+              <FilterChip
+                key={h.id}
+                label={h.name}
+                selected={selectedHouseId === h.id}
+                onSelect={() => {
                   setSelectedHouseId(h.id);
                   setSelectedRoomId(null);
                 }}
-                className="font-bold"
-              >
-                {h.name}
-              </button>
-              {isOwnerOrAdmin && (
-                <>
-                  <button
-                    onClick={() => setEditingHouse(h)}
-                    className={`text-xs font-bold ${isDark ? 'text-sky-400 hover:text-sky-300' : 'text-sky-700 hover:text-sky-900'}`}
-                    title="Sửa nhà"
-                  >
-                  </button>
-                  <button
-                    onClick={() => handleDeleteHouse(h)}
-                    className={`text-xs font-bold ${isDark ? 'text-rose-400 hover:text-rose-300' : 'text-rose-700 hover:text-rose-900'}`}
-                    title="Xóa nhà"
-                  >
-                    ✕
-                  </button>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Rooms Filter Bar */}
-      <div className={`p-4 rounded-2xl border ${cardBg}`}>
-        <div className={`text-[13px] font-bold mb-2.5 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
-          DANH SÁCH PHÒNG
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setSelectedRoomId(null)}
-            className={`px-3.5 py-2 rounded-xl text-[13px] font-bold border transition ${
-              selectedRoomId === null
-                ? isDark
-                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                  : 'bg-amber-100 border-amber-400 text-amber-950'
-                : isDark
-                ? 'border-slate-700 text-slate-300 hover:border-slate-500'
-                : 'bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100'
-            }`}
-          >
-            Tất cả phòng ({filteredRooms.length})
-          </button>
-          {filteredRooms.map((r) => (
-            <div
-              key={r.id}
-              className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-[13px] border transition ${
-                selectedRoomId === r.id
-                  ? isDark
-                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                    : 'bg-amber-100 border-amber-400 text-amber-950'
-                  : isDark
-                  ? 'border-slate-700 text-slate-200'
-                  : 'bg-slate-50 border-slate-300 text-slate-900'
-              }`}
-            >
-              <button onClick={() => setSelectedRoomId(r.id)} className="font-bold">
-                {r.name} (T{r.floor})
-              </button>
-              {isOwnerOrAdmin && (
-                <>
-                  <button
-                    onClick={() => setEditingRoom(r)}
-                    className={`text-xs font-bold ${isDark ? 'text-sky-400 hover:text-sky-300' : 'text-sky-700 hover:text-sky-900'}`}
-                    title="Sửa phòng"
-                  >
-                  
-                  </button>
-                  <button
-                    onClick={() => handleDeleteRoom(r)}
-                    className={`text-xs font-bold ${isDark ? 'text-rose-400 hover:text-rose-300' : 'text-rose-700 hover:text-rose-900'}`}
-                    title="Xóa phòng"
-                  >
-                    ✕
-                  </button>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Devices Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredDevices.length === 0 ? (
-          <div
-            className={`col-span-full p-10 rounded-2xl border text-center text-[13px] font-semibold ${
-              isDark ? 'text-slate-400' : 'text-slate-700'
-            } ${cardBg}`}
-          >
-            Chưa có thiết bị nào trong khu vực này.
+                kind="nhà"
+                onEdit={isOwnerOrAdmin ? () => setEditingHouse(h) : undefined}
+                onDelete={isOwnerOrAdmin ? () => handleDeleteHouse(h) : undefined}
+              />
+            ))}
           </div>
-        ) : (
-          filteredDevices.map((dev) => {
-            const isEditingThis = editingDevice?.id === dev.id;
 
-            if (isEditingThis && editingDevice) {
+          {editingHouse && (
+            <form
+              onSubmit={handleUpdateHouse}
+              aria-label="Sửa Ngôi nhà"
+              className="flex flex-wrap items-end gap-3 rounded-2xl border border-accent bg-sunken p-4"
+            >
+              <Field label="Sửa tên nhà" className="grow basis-48">
+                <input
+                  type="text"
+                  required
+                  value={editingHouse.name}
+                  onChange={(e) => setEditingHouse({ ...editingHouse, name: e.target.value })}
+                  className="field"
+                />
+              </Field>
+              <Field label="Địa chỉ" className="grow basis-48">
+                <input
+                  type="text"
+                  value={editingHouse.address || ''}
+                  onChange={(e) => setEditingHouse({ ...editingHouse, address: e.target.value })}
+                  className="field"
+                />
+              </Field>
+              <Button type="submit" variant="primary">
+                Lưu
+              </Button>
+              <Button onClick={() => setEditingHouse(null)}>Hủy</Button>
+            </form>
+          )}
+        </div>
+
+        <div className="space-y-3 p-4 sm:px-5">
+          <h2 className="font-semibold">Danh sách phòng</h2>
+          <div className="flex flex-wrap gap-2">
+            <FilterChip
+              label={`Tất cả phòng (${filteredRooms.length})`}
+              selected={selectedRoomId === null}
+              onSelect={() => setSelectedRoomId(null)}
+            />
+            {filteredRooms.map((r) => (
+              <FilterChip
+                key={r.id}
+                label={`${r.name} (T${r.floor})`}
+                selected={selectedRoomId === r.id}
+                onSelect={() => setSelectedRoomId(r.id)}
+                kind="phòng"
+                onEdit={isOwnerOrAdmin ? () => setEditingRoom(r) : undefined}
+                onDelete={isOwnerOrAdmin ? () => handleDeleteRoom(r) : undefined}
+              />
+            ))}
+          </div>
+
+          {editingRoom && (
+            <form
+              onSubmit={handleUpdateRoom}
+              aria-label="Sửa Phòng"
+              className="flex flex-wrap items-end gap-3 rounded-2xl border border-accent bg-sunken p-4"
+            >
+              <Field label="Ngôi nhà" className="grow basis-44">
+                <select
+                  value={editingRoom.house_id}
+                  onChange={(e) => setEditingRoom({ ...editingRoom, house_id: e.target.value })}
+                  className="field"
+                >
+                  {houses.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Sửa tên phòng" className="grow basis-44">
+                <input
+                  type="text"
+                  required
+                  value={editingRoom.name}
+                  onChange={(e) => setEditingRoom({ ...editingRoom, name: e.target.value })}
+                  className="field"
+                />
+              </Field>
+              <Field label="Tầng" className="w-20">
+                <input
+                  type="number"
+                  value={editingRoom.floor}
+                  onChange={(e) => setEditingRoom({ ...editingRoom, floor: Number(e.target.value) })}
+                  className="field"
+                />
+              </Field>
+              <Button type="submit" variant="primary">
+                Lưu
+              </Button>
+              <Button onClick={() => setEditingRoom(null)}>Hủy</Button>
+            </form>
+          )}
+        </div>
+      </Panel>
+
+      {/* Lưới thiết bị */}
+      {filteredDevices.length === 0 ? (
+        <EmptyState>Chưa có thiết bị nào trong khu vực này.</EmptyState>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {filteredDevices.map((dev) => {
+            if (editingDevice?.id === dev.id) {
               return (
                 <form
                   key={dev.id}
                   onSubmit={handleUpdateDevice}
-                  className={`p-4 rounded-2xl border border-cyan-500/50 flex flex-col justify-between gap-3 shadow-lg ${cardBg}`}
+                  className="flex flex-col gap-3 glass border-accent! p-4"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-cyan-400">✏️ Chỉnh sửa thiết bị</span>
-                    <button
-                      type="button"
-                      onClick={() => setEditingDevice(null)}
-                      className="text-xs text-slate-400 hover:text-slate-200 px-1.5 py-0.5 rounded hover:bg-slate-800"
-                    >
-                      ✕
-                    </button>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Tên thiết bị</label>
-                      <input
-                        type="text"
-                        required
-                        value={editingDevice.name}
+                  <h3 className="font-semibold">Chỉnh sửa thiết bị</h3>
+                  <Field label="Tên thiết bị">
+                    <input
+                      type="text"
+                      required
+                      value={editingDevice.name}
+                      onChange={(e) => setEditingDevice({ ...editingDevice, name: e.target.value })}
+                      className="field"
+                    />
+                  </Field>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="Loại thiết bị">
+                      <select
+                        value={editingDevice.device_type}
                         onChange={(e) =>
-                          setEditingDevice({ ...editingDevice, name: e.target.value })
+                          setEditingDevice({ ...editingDevice, device_type: e.target.value })
                         }
-                        placeholder="Tên thiết bị"
-                        className={`w-full px-3 py-1.5 rounded-xl border text-xs ${inputBg}`}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">
-                          Loại thiết bị
-                        </label>
-                        <select
-                          value={editingDevice.device_type}
-                          onChange={(e) =>
-                            setEditingDevice({ ...editingDevice, device_type: e.target.value })
-                          }
-                          className={`w-full px-2.5 py-1.5 rounded-xl border text-xs ${inputBg}`}
-                        >
-                          <option value="light">Đèn (light)</option>
-                          <option value="fan">Quạt (fan)</option>
-                          <option value="ac">Điều hòa (ac)</option>
-                          <option value="switch">Công tắc (switch)</option>
-                          <option value="sensor">Cảm biến (sensor)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">Phòng</label>
-                        <select
-                          value={editingDevice.room_id || ''}
-                          onChange={(e) =>
-                            setEditingDevice({
-                              ...editingDevice,
-                              room_id: e.target.value || null,
-                            })
-                          }
-                          className={`w-full px-2.5 py-1.5 rounded-xl border text-xs ${inputBg}`}
-                        >
-                          <option value="">Chưa phân phòng</option>
-                          {rooms.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name} ({r.house_name || 'Nhà'})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">MQTT Topic</label>
-                      <input
-                        type="text"
-                        required
-                        value={editingDevice.mqtt_topic}
+                        className="field"
+                      >
+                        {deviceTypeOptions}
+                      </select>
+                    </Field>
+                    <Field label="Phòng">
+                      <select
+                        value={editingDevice.room_id || ''}
                         onChange={(e) =>
-                          setEditingDevice({ ...editingDevice, mqtt_topic: e.target.value })
+                          setEditingDevice({ ...editingDevice, room_id: e.target.value || null })
                         }
-                        placeholder="smarthome/devices/..."
-                        className={`w-full px-3 py-1.5 rounded-xl border text-xs font-mono ${inputBg}`}
-                      />
-                    </div>
+                        className="field"
+                      >
+                        {roomOptions}
+                      </select>
+                    </Field>
                   </div>
-
+                  <Field label="MQTT Topic">
+                    <input
+                      type="text"
+                      required
+                      value={editingDevice.mqtt_topic}
+                      onChange={(e) =>
+                        setEditingDevice({ ...editingDevice, mqtt_topic: e.target.value })
+                      }
+                      placeholder="smarthome/devices/..."
+                      className="field"
+                    />
+                  </Field>
                   <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      type="submit"
-                      className="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition"
-                    >
-                      ✓ Lưu thay đổi
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingDevice(null)}
-                      className="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition"
-                    >
-                      Hủy
-                    </button>
+                    <Button type="submit" variant="primary">
+                      Lưu thay đổi
+                    </Button>
+                    <Button onClick={() => setEditingDevice(null)}>Hủy</Button>
                   </div>
                 </form>
               );
             }
 
             return (
-              <div
+              <DeviceTile
                 key={dev.id}
-                className={`p-4 rounded-2xl border flex flex-col justify-between gap-4 ${cardBg}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className={`font-bold text-[15px] truncate ${isDark ? 'text-slate-100' : 'text-slate-950'}`}>
-                      {dev.name}
-                    </div>
-                    <div className={`text-xs font-medium mt-1 flex flex-wrap items-center gap-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                      <span>
-                        {dev.room_name || 'Chưa phân phòng'} •{' '}
-                        <span className={`uppercase font-bold ${isDark ? 'text-cyan-400' : 'text-sky-700'}`}>
-                          {dev.device_type}
-                        </span>
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                          dev.is_online === false
-                            ? isDark
-                              ? 'bg-rose-500/20 text-rose-300'
-                              : 'bg-rose-100 text-rose-900 border border-rose-300'
-                            : isDark
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                        }`}
-                      >
-                        {dev.is_online === false ? '● OFFLINE' : '● ONLINE'}
-                      </span>
-                    </div>
-                    <div className={`text-xs font-mono mt-1.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                      {dev.mqtt_topic}
-                    </div>
-
-                    {dev.device_type === 'sensor' && (
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
-                        {hasLiveSensor && sensorData ? (
-                          <>
-                            <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">
-                              {sensorData.temperature.toFixed(1)}°C
-                            </span>
-                            <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300">
-                              {sensorData.humidity.toFixed(0)}%
-                            </span>
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
-                              {sensorData.lux} Lux
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded ${
-                                sensorData.motion
-                                  ? 'bg-rose-500/20 text-rose-300'
-                                  : 'bg-slate-800 text-slate-400'
-                              }`}
-                            >
-                              {sensorData.motion ? 'Có người' : 'Yên tĩnh'}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400">
-                            Đang chờ gói tin MQTT...
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {isOwnerOrAdmin && (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
+                detailed
+                device={dev}
+                sensorData={hasLiveSensor ? sensorData : null}
+                onToggle={() => onToggleDevice(dev)}
+                actions={
+                  isOwnerOrAdmin && (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => setEditingDevice({ ...dev })}
-                        className="px-2 py-1 rounded bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 text-xs"
+                        title="Sửa"
+                        aria-label={`Sửa ${dev.name}`}
                       >
-                        Sửa
-                      </button>
-                      <button
+                        <Pencil size={16} />
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="icon"
                         onClick={() => handleDeleteDevice(dev)}
-                        className="px-2 py-1 rounded bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 text-xs"
+                        title="Xóa"
+                        aria-label={`Xóa ${dev.name}`}
                       >
-                        Xóa
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  disabled={dev.is_online === false}
-                  onClick={() => onToggleDevice(dev)}
-                  className={`w-full py-2.5 rounded-xl font-bold text-[13px] transition ${
-                    dev.is_online === false
-                      ? isDark
-                        ? 'bg-slate-800/60 text-slate-500 cursor-not-allowed'
-                        : 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                      : dev.is_on
-                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                      : isDark
-                      ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-                      : 'bg-slate-200 text-slate-900 hover:bg-slate-300 border border-slate-300'
-                  }`}
-                >
-                  {dev.is_online === false
-                    ? '⚠ THIẾT BỊ MẤT KẾT NỐI'
-                    : dev.is_on
-                    ? '● ĐANG BẬT (Nhấn để TẮT)'
-                    : '○ ĐANG TẮT (Nhấn để BẬT)'}
-                </button>
-              </div>
+                        <Trash2 size={16} />
+                      </Button>
+                    </>
+                  )
+                }
+              />
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
+const KIND_LABELS = { house: 'Ngôi nhà', room: 'Phòng', device: 'Thiết bị' };
+
+interface FilterChipProps {
+  label: string;
+  selected: boolean;
+  onSelect: () => void;
+  kind?: string;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}
+
+function FilterChip({ label, selected, onSelect, kind, onEdit, onDelete }: FilterChipProps) {
+  const action =
+    'flex size-8 items-center justify-center rounded-full transition-colors duration-150';
+  return (
+    <div
+      className={`inline-flex min-h-10 max-w-full items-center rounded-full border text-sm transition-colors duration-150 ${
+        selected ? 'border-accent bg-accent-soft text-accent' : 'border-control text-ink hover:border-accent'
+      }`}
+    >
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
+        className="min-h-10 min-w-0 truncate rounded-full px-4 font-semibold"
+      >
+        {label}
+      </button>
+      {onEdit && (
+        <button
+          type="button"
+          onClick={onEdit}
+          title={`Sửa ${kind}`}
+          aria-label={`Sửa ${kind} ${label}`}
+          className={`${action} shrink-0 text-muted hover:bg-canvas hover:text-ink`}
+        >
+          <Pencil size={14} />
+        </button>
+      )}
+      {onDelete && (
+        <button
+          type="button"
+          onClick={onDelete}
+          title={`Xóa ${kind}`}
+          aria-label={`Xóa ${kind} ${label}`}
+          className={`${action} mr-1 shrink-0 text-danger hover:bg-danger-soft`}
+        >
+          <Trash2 size={14} />
+        </button>
+      )}
     </div>
   );
 }

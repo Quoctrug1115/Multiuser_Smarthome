@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import type { AutomationRule, Device } from '../../types/smarthome';
 import { API_BASE, getAuthHeaders } from '../../utils/api';
+import { Button, Dialog, EmptyState, Field, PageHeader, Panel, Switch } from '../ui';
 
 interface AutomationsTabProps {
   automations: AutomationRule[];
   setAutomations: React.Dispatch<React.SetStateAction<AutomationRule[]>>;
   devices?: Device[];
   isOwnerOrAdmin: boolean;
-  isDark?: boolean;
-  cardBg: string;
-  inputBg: string;
   appendLog: (msg: string) => void;
   onRefresh: () => Promise<void>;
 }
@@ -28,9 +27,6 @@ export function AutomationsTab({
   setAutomations,
   devices: propDevices,
   isOwnerOrAdmin,
-  isDark = true,
-  cardBg,
-  inputBg,
   appendLog,
   onRefresh,
 }: AutomationsTabProps) {
@@ -48,8 +44,6 @@ export function AutomationsTab({
 
   const [newAutoCondition, setNewAutoCondition] = useState('Nhiệt độ > 30');
   const [newAutoAction, setNewAutoAction] = useState('');
-
-  const isLightMode = !isDark || cardBg.includes('bg-white');
 
   // Tự tải danh sách thiết bị nếu component cha chưa truyền prop devices
   useEffect(() => {
@@ -215,316 +209,194 @@ export function AutomationsTab({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Thanh tiêu đề & nút mở Modal tạo kịch bản */}
-      <div
-        className={`p-5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${cardBg}`}
+    <>
+      <PageHeader
+        title="Kịch bản tự động hóa (IF - THEN)"
+        hint="Tự động điều khiển thiết bị theo ngưỡng cảm biến nhiệt độ, độ ẩm, ánh sáng và chuyển động."
       >
-        <div>
-          <h2 className={`font-bold text-base tracking-wide ${isLightMode ? 'text-slate-950' : 'text-slate-100'}`}>
-            KỊCH BẢN TỰ ĐỘNG HÓA (IF - THEN)
-          </h2>
-          <p className={`text-[13px] font-medium mt-1 ${isLightMode ? 'text-slate-700' : 'text-slate-300'}`}>
-            Tự động điều khiển thiết bị theo ngưỡng cảm biến nhiệt độ, độ ẩm, ánh sáng và chuyển động.
-          </p>
-        </div>
         {isOwnerOrAdmin && (
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className={`py-2.5 px-5 rounded-full font-bold text-[13px] tracking-wide transition ${
-              isLightMode
-                ? 'bg-sky-600 hover:bg-sky-700 text-white shadow-sm'
-                : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-lg shadow-cyan-500/20'
-            }`}
-          >
-            + THÊM LUẬT
-          </button>
+          <Button variant="primary" onClick={openCreateModal}>
+            <Plus size={16} /> Thêm luật
+          </Button>
         )}
-      </div>
+      </PageHeader>
 
-      {/* Danh sách kịch bản hiện có */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {automations.length === 0 ? (
-          <div
-            className={`col-span-full p-10 rounded-2xl border text-center text-[13px] font-semibold ${
-              isLightMode ? 'text-slate-700' : 'text-slate-400'
-            } ${cardBg}`}
-          >
-            Chưa có kịch bản tự động hóa nào trong ngôi nhà của bạn.
-          </div>
-        ) : (
-          automations.map((rule) => (
+      {automations.length === 0 ? (
+        <EmptyState>Chưa có kịch bản tự động hóa nào trong ngôi nhà của bạn.</EmptyState>
+      ) : (
+        <Panel className="divide-y divide-line">
+          {automations.map((rule) => (
             <div
               key={rule.id}
-              className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${cardBg}`}
+              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4 sm:px-5"
             >
-              <div>
-                <div className={`font-bold text-[15px] ${isLightMode ? 'text-slate-950' : 'text-slate-100'}`}>
-                  {rule.name}
-                </div>
-                <div className={`text-[13px] font-medium mt-1 ${isLightMode ? 'text-slate-700' : 'text-slate-300'}`}>
-                  IF{' '}
-                  <span className={`font-mono font-bold ${isLightMode ? 'text-amber-800' : 'text-amber-400'}`}>
-                    {rule.condition_text}
-                  </span>{' '}
-                  → THEN{' '}
-                  <span className={`font-bold ${isLightMode ? 'text-sky-800' : 'text-cyan-400'}`}>
-                    {rule.action_text}
-                  </span>
-                </div>
+              <div className="min-w-0 flex-1 basis-60">
+                <h2 className="font-semibold">{rule.name}</h2>
+                <p className="mt-0.5 text-muted">
+                  IF <span className="font-medium text-ink">{rule.condition_text}</span> → THEN{' '}
+                  <span className="font-medium text-ink">{rule.action_text}</span>
+                </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleToggleAutomation(rule)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                    rule.is_active
-                      ? isLightMode
-                        ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                        : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-                      : isLightMode
-                      ? 'bg-slate-200 text-slate-800 border-slate-300'
-                      : 'bg-slate-800 text-slate-300 border-slate-700'
-                  }`}
-                >
-                  {rule.is_active ? 'Đang BẬT' : 'Đang TẮT'}
-                </button>
+              <div className="ml-auto flex items-center gap-2">
                 {isOwnerOrAdmin && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
+                    size="icon"
                     onClick={() => handleDeleteAutomation(rule)}
-                    className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 text-xs"
+                    title="Xóa"
+                    aria-label={`Xóa ${rule.name}`}
                   >
-                    Xóa
-                  </button>
+                    <Trash2 size={16} />
+                  </Button>
                 )}
+                <Switch
+                  checked={rule.is_active}
+                  onChange={() => handleToggleAutomation(rule)}
+                  label={rule.name}
+                />
               </div>
             </div>
-          ))
-        )}
-      </div>
-
-      {/* MODAL TẠO KỊCH BẢN TỰ ĐỘNG (ĐỒNG BỘ VỚI MOBILE) */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div
-            className={`w-full max-w-lg rounded-3xl border p-6 shadow-2xl ${
-              isLightMode
-                ? 'bg-white border-slate-200 text-slate-900'
-                : 'bg-[#121726] border-slate-800 text-slate-100'
-            }`}
-          >
-            <h3 className="text-base font-bold tracking-wide">
-              TẠO KỊCH BẢN TỰ ĐỘNG
-            </h3>
-
-            {/* Mẫu kích hoạt nhanh Wokwi */}
-            <div className="mt-4">
-              <div className="text-xs text-slate-400 mb-2">
-                Mẫu kích hoạt nhanh Wokwi:
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => applyWokwiPreset('HOT_FAN')}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition ${
-                    isLightMode
-                      ? 'bg-slate-100 border-slate-300 text-slate-700 hover:border-cyan-500'
-                      : 'bg-[#181F32] border-slate-700 text-slate-200 hover:border-cyan-400 hover:text-cyan-300'
-                  }`}
-                >
-                  Nóng &gt; 30°C → Bật Quạt
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyWokwiPreset('DARK_LIGHT')}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition ${
-                    isLightMode
-                      ? 'bg-slate-100 border-slate-300 text-slate-700 hover:border-cyan-500'
-                      : 'bg-[#181F32] border-slate-700 text-slate-200 hover:border-cyan-400 hover:text-cyan-300'
-                  }`}
-                >
-                  Tối &lt; 300 lx → Bật Đèn
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyWokwiPreset('PIR_LIGHT')}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition ${
-                    isLightMode
-                      ? 'bg-slate-100 border-slate-300 text-slate-700 hover:border-cyan-500'
-                      : 'bg-[#181F32] border-slate-700 text-slate-200 hover:border-cyan-400 hover:text-cyan-300'
-                  }`}
-                >
-                  Có chuyển động → Bật Đèn
-                </button>
-              </div>
-            </div>
-
-            <form onSubmit={handleCreateAutomation} className="mt-5 space-y-4">
-              {/* Tên kịch bản */}
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">
-                  Tên kịch bản
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newAutoName}
-                  onChange={(e) => setNewAutoName(e.target.value)}
-                  placeholder="VD: Tự động làm mát khi nóng"
-                  className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-                />
-              </div>
-
-              {/* Hàng 1: Cảm biến | So sánh | Ngưỡng */}
-              <div className="grid grid-cols-12 gap-3">
-                <div className="col-span-5">
-                  <label className="block text-xs text-slate-400 mb-1">
-                    Cảm biến
-                  </label>
-                  <select
-                    value={sensorLabel}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setSensorLabel(next);
-                      const found = SENSOR_OPTIONS.find((s) => s.label === next);
-                      if (found) {
-                        setOperator(found.defaultOp);
-                        setThreshold(found.defaultVal);
-                      }
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-                  >
-                    {SENSOR_OPTIONS.map((s) => (
-                      <option key={s.key} value={s.label}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="col-span-3">
-                  <label className="block text-xs text-slate-400 mb-1">
-                    So sánh
-                  </label>
-                  <select
-                    value={operator}
-                    onChange={(e) => setOperator(e.target.value)}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-                  >
-                    {OPERATOR_OPTIONS.map((op) => (
-                      <option key={op} value={op}>
-                        {op}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="col-span-4">
-                  <label className="block text-xs text-slate-400 mb-1">
-                    Ngưỡng
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    required
-                    value={threshold}
-                    onChange={(e) => setThreshold(e.target.value)}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-                  />
-                </div>
-              </div>
-
-              {/* Hàng 2: Thiết bị thực thi | Lệnh */}
-              <div className="grid grid-cols-12 gap-3">
-                <div className="col-span-8">
-                  <label className="block text-xs text-slate-400 mb-1">
-                    Thiết bị thực thi
-                  </label>
-                  <select
-                    value={selectedDevice ? String(selectedDevice.id) : ''}
-                    onChange={(e) => setSelectedDeviceId(e.target.value)}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-                  >
-                    {actuatorDevices.length === 0 ? (
-                      <option value="">Chưa có thiết bị</option>
-                    ) : (
-                      actuatorDevices.map((dev) => (
-                        <option key={dev.id} value={String(dev.id)}>
-                          {dev.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-
-                <div className="col-span-4">
-                  <label className="block text-xs text-slate-400 mb-1">
-                    Lệnh
-                  </label>
-                  <select
-                    value={actionCmd}
-                    onChange={(e) =>
-                      setActionCmd(e.target.value as 'ON' | 'OFF')
-                    }
-                    className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-                  >
-                    <option value="ON">BẬT</option>
-                    <option value="OFF">TẮT</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Điều kiện kích hoạt (IF) */}
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">
-                  Điều kiện kích hoạt (IF)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newAutoCondition}
-                  onChange={(e) => setNewAutoCondition(e.target.value)}
-                  className={`w-full px-3 py-2 rounded-xl border text-xs font-mono text-amber-400 ${inputBg}`}
-                />
-              </div>
-
-              {/* Hành động thực thi (THEN) */}
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">
-                  Hành động thực thi (THEN)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newAutoAction}
-                  onChange={(e) => setNewAutoAction(e.target.value)}
-                  className={`w-full px-3 py-2 rounded-xl border text-xs text-cyan-400 ${inputBg}`}
-                />
-              </div>
-
-              {/* Nút HỦY & LƯU KỊCH BẢN */}
-              <div className="flex items-center justify-end gap-3 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 transition"
-                >
-                  HỦY
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="py-2.5 px-6 rounded-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs tracking-wide shadow-lg shadow-cyan-500/20 transition disabled:opacity-50"
-                >
-                  {isSubmitting ? 'ĐANG LƯU...' : 'LƯU KỊCH BẢN'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          ))}
+        </Panel>
       )}
-    </div>
+
+      {/* Hộp thoại tạo kịch bản (đồng bộ với mobile) */}
+      {isModalOpen && (
+        <Dialog title="Tạo kịch bản tự động" onClose={() => setIsModalOpen(false)}>
+          <div className="mt-4">
+            <div className="mb-2 text-[13px] text-muted">Mẫu kích hoạt nhanh Wokwi:</div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => applyWokwiPreset('HOT_FAN')}>
+                Nóng &gt; 30°C → Bật Quạt
+              </Button>
+              <Button size="sm" onClick={() => applyWokwiPreset('DARK_LIGHT')}>
+                Tối &lt; 300 lx → Bật Đèn
+              </Button>
+              <Button size="sm" onClick={() => applyWokwiPreset('PIR_LIGHT')}>
+                Có chuyển động → Bật Đèn
+              </Button>
+            </div>
+          </div>
+
+          <form onSubmit={handleCreateAutomation} className="mt-5 space-y-4">
+            <Field label="Tên kịch bản">
+              <input
+                type="text"
+                required
+                value={newAutoName}
+                onChange={(e) => setNewAutoName(e.target.value)}
+                placeholder="VD: Tự động làm mát khi nóng"
+                className="field"
+              />
+            </Field>
+
+            <div className="grid grid-cols-12 gap-3">
+              <Field label="Cảm biến" className="col-span-5">
+                <select
+                  value={sensorLabel}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSensorLabel(next);
+                    const found = SENSOR_OPTIONS.find((s) => s.label === next);
+                    if (found) {
+                      setOperator(found.defaultOp);
+                      setThreshold(found.defaultVal);
+                    }
+                  }}
+                  className="field"
+                >
+                  {SENSOR_OPTIONS.map((s) => (
+                    <option key={s.key} value={s.label}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="So sánh" className="col-span-3">
+                <select
+                  value={operator}
+                  onChange={(e) => setOperator(e.target.value)}
+                  className="field"
+                >
+                  {OPERATOR_OPTIONS.map((op) => (
+                    <option key={op} value={op}>
+                      {op}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Ngưỡng" className="col-span-4">
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={threshold}
+                  onChange={(e) => setThreshold(e.target.value)}
+                  className="field"
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-12 gap-3">
+              <Field label="Thiết bị thực thi" className="col-span-8">
+                <select
+                  value={selectedDevice ? String(selectedDevice.id) : ''}
+                  onChange={(e) => setSelectedDeviceId(e.target.value)}
+                  className="field"
+                >
+                  {actuatorDevices.length === 0 ? (
+                    <option value="">Chưa có thiết bị</option>
+                  ) : (
+                    actuatorDevices.map((dev) => (
+                      <option key={dev.id} value={String(dev.id)}>
+                        {dev.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </Field>
+              <Field label="Lệnh" className="col-span-4">
+                <select
+                  value={actionCmd}
+                  onChange={(e) => setActionCmd(e.target.value as 'ON' | 'OFF')}
+                  className="field"
+                >
+                  <option value="ON">Bật</option>
+                  <option value="OFF">Tắt</option>
+                </select>
+              </Field>
+            </div>
+
+            <Field label="Điều kiện kích hoạt (IF)">
+              <input
+                type="text"
+                required
+                value={newAutoCondition}
+                onChange={(e) => setNewAutoCondition(e.target.value)}
+                className="field"
+              />
+            </Field>
+            <Field label="Hành động thực thi (THEN)">
+              <input
+                type="text"
+                required
+                value={newAutoAction}
+                onChange={(e) => setNewAutoAction(e.target.value)}
+                className="field"
+              />
+            </Field>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button variant="ghost" onClick={() => setIsModalOpen(false)}>
+                Hủy
+              </Button>
+              <Button type="submit" variant="primary" disabled={isSubmitting}>
+                {isSubmitting ? 'Đang lưu...' : 'Lưu kịch bản'}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </>
   );
 }

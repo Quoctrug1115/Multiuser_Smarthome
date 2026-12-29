@@ -1,4 +1,7 @@
 import React, { useState, useMemo } from 'react';
+import { Banknote, Gauge, TrendingUp, Zap } from 'lucide-react';
+import { Badge, EmptyState, PageHeader, Panel, SectionHeader, Segmented, StatGrid } from './ui';
+import { UNIT_PRICE_VND, formatKwh } from './ui/energy';
 
 export type EnergyPeriod = 'day' | 'week' | 'month';
 
@@ -38,12 +41,20 @@ interface EnergyAnalyticsPanelProps {
   energyData: EnergyState;
   devices: DeviceItem[];
   rooms: RoomItem[];
-  isDark: boolean;
   period: EnergyPeriod;
   onPeriodChange: (period: EnergyPeriod) => void;
 }
 
-const UNIT_PRICE_VND = 2500;
+const PERIOD_OPTIONS = [
+  { key: 'day', label: 'Ngày' },
+  { key: 'week', label: 'Tuần' },
+  { key: 'month', label: 'Tháng' },
+] as const;
+
+const CHART_OPTIONS = [
+  { key: 'bar', label: 'Cột' },
+  { key: 'line', label: 'Đường' },
+] as const;
 
 function getDeviceWatt(dev: DeviceItem): number {
   // 1. Ưu tiên lấy công suất định mức thật từ Database
@@ -74,33 +85,14 @@ function getDeviceWatt(dev: DeviceItem): number {
   return 25;
 }
 
-function formatKwh(val: number): string {
-  if (val > 0 && val < 0.01) return val.toFixed(4);
-  if (val > 0 && val < 1) return val.toFixed(3);
-  return val.toFixed(2);
-}
-
 export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
   energyData,
   devices,
-  isDark,
   period,
   onPeriodChange,
 }) => {
   const [chartType, setChartType] = useState<'bar' | 'line'>('bar');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-
-  const cardBg = isDark
-    ? 'bg-[#0e1629] border-slate-800/80 text-slate-100'
-    : 'bg-white border-slate-200/90 text-slate-900 shadow-xs';
-
-  const subText = isDark ? 'text-slate-300' : 'text-slate-600';
-  const mutedText = isDark ? 'text-slate-400' : 'text-slate-500';
-
-  const cyanText = isDark ? 'text-cyan-400' : 'text-sky-600';
-  const emeraldText = isDark ? 'text-emerald-400' : 'text-emerald-600';
-  const skyText = isDark ? 'text-sky-400' : 'text-blue-600';
-  const amberText = isDark ? 'text-amber-400' : 'text-amber-600';
 
   // ==================== 1. TÍNH CÔNG SUẤT TỨC THỜI & PHÂN BỔ PHỤ TẢI ====================
   const deviceLoadBreakdown = useMemo(() => {
@@ -141,38 +133,34 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
         key: 'hvac',
         label: 'Quạt & Điều hòa',
         watt: hvacWatt,
-        color: isDark ? '#06b6d4' : '#0284c7',
-        dotClass: isDark ? 'bg-cyan-400' : 'bg-sky-600',
+        color: 'var(--chart-1)',
         pct: totalLiveWatt > 0 ? Math.round((hvacWatt / totalLiveWatt) * 100) : 0,
       },
       {
         key: 'light',
         label: 'Đèn chiếu sáng',
         watt: lightWatt,
-        color: isDark ? '#f59e0b' : '#d97706',
-        dotClass: isDark ? 'bg-amber-400' : 'bg-amber-500',
+        color: 'var(--chart-2)',
         pct: totalLiveWatt > 0 ? Math.round((lightWatt / totalLiveWatt) * 100) : 0,
       },
       {
         key: 'switch',
         label: 'Công tắc & Ổ cắm',
         watt: switchWatt,
-        color: isDark ? '#10b981' : '#059669',
-        dotClass: isDark ? 'bg-emerald-400' : 'bg-emerald-600',
+        color: 'var(--chart-3)',
         pct: totalLiveWatt > 0 ? Math.round((switchWatt / totalLiveWatt) * 100) : 0,
       },
       {
         key: 'sensor',
         label: 'Cảm biến IoT',
         watt: sensorWatt,
-        color: isDark ? '#8b5cf6' : '#7c3aed',
-        dotClass: isDark ? 'bg-violet-400' : 'bg-violet-600',
+        color: 'var(--chart-4)',
         pct: totalLiveWatt > 0 ? Math.round((sensorWatt / totalLiveWatt) * 100) : 0,
       },
     ];
 
     return { items, totalLiveWatt, activeCount, groups };
-  }, [devices, isDark]);
+  }, [devices]);
 
   // ==================== 2. CHUẨN HÓA DỮ LIỆU BIỂU ĐỒ THEO KỲ ====================
   const chartStats = useMemo(() => {
@@ -241,613 +229,331 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
   const circumference = 2 * Math.PI * radius;
   let cumulativeOffset = 0;
 
+  const points = chartStats.points;
+  const hovered = hoveredIdx !== null ? points[hoveredIdx] : undefined;
+  const toPct = (kwh: number) => Math.min(100, (kwh / chartStats.maxScale) * 100);
+  const isPeak = (kwh: number) => kwh > 0 && kwh === chartStats.peakPoint.kwh;
+  const labelStep = points.length <= 12 ? 1 : Math.ceil(points.length / 6);
+
+  const handleChartKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    setHoveredIdx((prev) =>
+      prev === null ? 0 : Math.min(points.length - 1, Math.max(0, prev + step))
+    );
+  };
+
   return (
-    <div className="space-y-6">
-      {/* ==================== ROW 1: 4 KPI CARDS ==================== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className={`p-5 rounded-2xl border ${cardBg}`}>
-          <div className={`flex items-center justify-between text-xs ${subText} mb-2`}>
-            <span>Tổng điện năng tiêu thụ</span>
-            <span
-              className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                isDark
-                  ? 'bg-cyan-500/15 text-cyan-400'
-                  : 'bg-sky-50 text-sky-700 border border-sky-200'
-              }`}
-            >
-              {periodBadge}
-            </span>
-          </div>
-          <div className={`text-2xl font-bold ${cyanText} font-mono`}>
-            {formatKwh(chartStats.totalKwh)} kWh
-          </div>
-          <div className={`text-[11px] ${mutedText} mt-1.5`}>
-            Công suất tức thời:{' '}
-            <strong className={isDark ? 'text-slate-200' : 'text-slate-800'}>
-              {deviceLoadBreakdown.totalLiveWatt} W
-            </strong>
-          </div>
-        </div>
+    <>
+      <PageHeader title="Thống kê năng lượng">
+        <Segmented
+          label="Kỳ thống kê"
+          options={PERIOD_OPTIONS}
+          value={period}
+          onChange={onPeriodChange}
+          className="border border-line"
+        />
+      </PageHeader>
 
-        <div className={`p-5 rounded-2xl border ${cardBg}`}>
-          <div className={`flex items-center justify-between text-xs ${subText} mb-2`}>
-            <span>Chi phí ước tính</span>
-            <span
-              className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                isDark
-                  ? 'bg-emerald-500/15 text-emerald-400'
-                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-              }`}
-            >
-              ~2.500đ/kWh
-            </span>
-          </div>
-          <div className={`text-2xl font-bold ${emeraldText} font-mono`}>
-            {chartStats.estimatedCost.toLocaleString('vi-VN')} đ
-          </div>
-          <div className={`text-[11px] ${mutedText} mt-1.5`}>
-            Trung bình ~{chartStats.avgCostPerUnit.toLocaleString('vi-VN')} đ/
-            {unitLabel}
-          </div>
-        </div>
+      <StatGrid
+        stats={[
+          {
+            icon: Zap,
+            label: 'Tổng điện năng tiêu thụ',
+            value: formatKwh(chartStats.totalKwh),
+            unit: 'kWh',
+            status: `Công suất tức thời: ${deviceLoadBreakdown.totalLiveWatt} W`,
+            note: periodBadge,
+          },
+          {
+            icon: Banknote,
+            label: 'Chi phí ước tính',
+            value: chartStats.estimatedCost.toLocaleString('vi-VN'),
+            unit: 'đ',
+            status: `Trung bình ~${chartStats.avgCostPerUnit.toLocaleString('vi-VN')} đ/${unitLabel}`,
+            note: '~2.500đ/kWh',
+          },
+          {
+            icon: Gauge,
+            label: `Trung bình mỗi ${unitLabel}`,
+            value: formatKwh(chartStats.avgKwh),
+            unit: 'kWh',
+            status: 'Định mức',
+            note: 'Đường nét đứt trên biểu đồ',
+          },
+          {
+            icon: TrendingUp,
+            label: `${period === 'day' ? 'Giờ' : 'Ngày'} tiêu thụ cao nhất`,
+            value: chartStats.peakPoint.label,
+            unit: `${formatKwh(chartStats.peakPoint.kwh)} kWh`,
+            status: `Cao hơn TB ${Math.max(0, chartStats.peakAboveAvgPct)}%`,
+            note: periodBadge,
+          },
+        ]}
+      />
 
-        <div className={`p-5 rounded-2xl border ${cardBg}`}>
-          <div className={`flex items-center justify-between text-xs ${subText} mb-2`}>
-            <span>Trung bình mỗi {unitLabel}</span>
-            <span
-              className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                isDark
-                  ? 'bg-sky-500/15 text-sky-400'
-                  : 'bg-blue-50 text-blue-700 border border-blue-200'
-              }`}
-            >
-              Định mức
-            </span>
-          </div>
-          <div className={`text-2xl font-bold ${skyText} font-mono`}>
-            {formatKwh(chartStats.avgKwh)} kWh
-          </div>
-          <div className={`text-[11px] ${mutedText} mt-1.5`}>
-            Đường tham chiếu màu xanh trên biểu đồ
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <Panel className="min-w-0 p-5 xl:col-span-2">
+          <SectionHeader
+            title={`Biểu đồ tiêu thụ điện năng theo ${unitLabel} (kWh)`}
+            hint="Rê chuột vào từng mốc để xem chi tiết sản lượng và chi phí tiền điện"
+          >
+            <Segmented
+              label="Kiểu biểu đồ"
+              options={CHART_OPTIONS}
+              value={chartType}
+              onChange={setChartType}
+            />
+          </SectionHeader>
 
-        <div className={`p-5 rounded-2xl border ${cardBg}`}>
-          <div className={`flex items-center justify-between text-xs ${subText} mb-2`}>
-            <span>{period === 'day' ? 'Giờ' : 'Ngày'} tiêu thụ cao nhất</span>
-            <span
-              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                isDark
-                  ? 'bg-amber-500/15 text-amber-400'
-                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}
-            >
-              PEAK
-            </span>
-          </div>
-          <div className={`text-2xl font-bold ${amberText} font-mono`}>
-            {chartStats.peakPoint.label} ({formatKwh(chartStats.peakPoint.kwh)}{' '}
-            kWh)
-          </div>
-          <div className={`text-[11px] ${mutedText} mt-1.5`}>
-            Cao hơn TB{' '}
-            <strong className={amberText}>
-              {Math.max(0, chartStats.peakAboveAvgPct)}%
-            </strong>
-          </div>
-        </div>
-      </div>
-
-      {/* ==================== ROW 2: BIỂU ĐỒ TIÊU THỤ + TỶ TRỌNG PHỤ TẢI ==================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div
-          className={`lg:col-span-2 p-5 rounded-2xl border flex flex-col justify-between ${cardBg}`}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-            <div>
-              <h2 className="font-bold text-sm">
-                Biểu đồ tiêu thụ điện năng theo {unitLabel} (kWh)
-              </h2>
-              <p className={`text-xs ${subText} mt-0.5`}>
-                Rê chuột vào từng mốc để xem chi tiết sản lượng và chi phí tiền điện
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              <div className="flex items-center gap-3 mr-1">
-                <span className={`inline-flex items-center gap-1.5 ${subText}`}>
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      isDark ? 'bg-cyan-400' : 'bg-sky-600'
-                    }`}
-                  />
-                  Bình thường
+          {/* Dòng chú giải; khi rê vào một mốc thì hiện số liệu của mốc đó */}
+          <div className="mt-4 flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+            {hovered ? (
+              <span aria-live="polite">
+                <strong className="text-ink">{hovered.label}</strong> •{' '}
+                <strong className="text-ink">{formatKwh(hovered.kwh)} kWh</strong> (~
+                {Math.round(hovered.kwh * UNIT_PRICE_VND).toLocaleString('vi-VN')} đ)
+              </span>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-xs bg-chart" /> Bình thường
                 </span>
-                <span className={`inline-flex items-center gap-1.5 ${subText}`}>
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      isDark ? 'bg-amber-400' : 'bg-amber-500'
-                    }`}
-                  />
-                  Đỉnh ({formatKwh(chartStats.peakPoint.kwh)} kWh)
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-xs bg-ink" /> Đỉnh (
+                  {formatKwh(chartStats.peakPoint.kwh)} kWh)
                 </span>
-              </div>
-
-              <div
-                className={`inline-flex rounded-xl border p-0.5 ${
-                  isDark
-                    ? 'bg-slate-900/90 border-slate-800'
-                    : 'bg-slate-100 border-slate-200'
-                }`}
-              >
-                {(
-                  [
-                    { key: 'day', label: 'Ngày' },
-                    { key: 'week', label: 'Tuần' },
-                    { key: 'month', label: 'Tháng' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => onPeriodChange(tab.key)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
-                      period === tab.key
-                        ? isDark
-                          ? 'bg-emerald-500 text-slate-950'
-                          : 'bg-emerald-600 text-white shadow-xs'
-                        : isDark
-                        ? 'text-slate-400 hover:text-slate-200'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              <div
-                className={`inline-flex rounded-xl border p-0.5 ${
-                  isDark
-                    ? 'bg-slate-900/90 border-slate-800'
-                    : 'bg-slate-100 border-slate-200'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setChartType('bar')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
-                    chartType === 'bar'
-                      ? isDark
-                        ? 'bg-cyan-500 text-slate-950'
-                        : 'bg-sky-600 text-white shadow-xs'
-                      : isDark
-                      ? 'text-slate-400 hover:text-slate-200'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Cột
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChartType('line')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
-                    chartType === 'line'
-                      ? isDark
-                        ? 'bg-cyan-500 text-slate-950'
-                        : 'bg-sky-600 text-white shadow-xs'
-                      : isDark
-                      ? 'text-slate-400 hover:text-slate-200'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Đường mượt
-                </button>
-              </div>
-            </div>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-4 border-t-2 border-dashed border-muted" /> Trung bình
+                </span>
+              </>
+            )}
           </div>
 
           <div
-            className={`relative rounded-xl border p-4 pt-6 ${
-              isDark
-                ? 'border-slate-800/80 bg-[#090f1e]'
-                : 'border-slate-200 bg-slate-50/80'
-            }`}
+            role="group"
+            tabIndex={0}
+            aria-label={`Biểu đồ điện năng ${periodBadge}. Dùng phím trái, phải để xem từng mốc.`}
+            onKeyDown={handleChartKey}
+            onBlur={() => setHoveredIdx(null)}
+            className="mt-3 flex gap-3 rounded-md"
           >
-            {hoveredIdx !== null && chartStats.points[hoveredIdx] && (
-              <div
-                className={`absolute top-2 right-3 z-10 px-3 py-1.5 rounded-lg border text-xs shadow-lg pointer-events-none ${
-                  isDark
-                    ? 'bg-slate-900/95 border-cyan-500/40'
-                    : 'bg-white/95 border-sky-200'
-                }`}
-              >
-                <span className={`font-bold ${cyanText} mr-2`}>
-                  {chartStats.points[hoveredIdx].label}
+            <div className="flex h-56 flex-col xl:h-76 justify-between text-right text-xs leading-none text-muted select-none">
+              {[1, 0.75, 0.5, 0.25, 0].map((f) => (
+                <span key={f} className="h-0 -translate-y-1.5">
+                  {(chartStats.maxScale * f).toFixed(2)}
                 </span>
-                <span
-                  className={`font-mono font-semibold mr-2 ${
-                    isDark ? 'text-white' : 'text-slate-900'
-                  }`}
-                >
-                  {formatKwh(chartStats.points[hoveredIdx].kwh)} kWh
-                </span>
-                <span className={`${emeraldText} font-mono`}>
-                  (~
-                  {Math.round(
-                    chartStats.points[hoveredIdx].kwh * UNIT_PRICE_VND
-                  ).toLocaleString('vi-VN')}{' '}
-                  đ)
-                </span>
-              </div>
-            )}
+              ))}
+            </div>
 
-            <div className="flex gap-3">
-              <div
-                className={`flex flex-col justify-between text-[10px] font-mono ${mutedText} py-1 select-none`}
-              >
-                <span>{chartStats.maxScale.toFixed(2)}</span>
-                <span>{(chartStats.maxScale * 0.75).toFixed(2)}</span>
-                <span>{(chartStats.maxScale * 0.5).toFixed(2)}</span>
-                <span>{(chartStats.maxScale * 0.25).toFixed(2)}</span>
-                <span>0.00</span>
-              </div>
-
-              <div className="flex-1 relative h-52 flex flex-col justify-end">
-                <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+            <div className="min-w-0 flex-1">
+              <div className="relative h-56 xl:h-76">
+                <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
                   {[0, 1, 2, 3, 4].map((line) => (
-                    <div
-                      key={line}
-                      className={`w-full border-b border-dashed ${
-                        isDark ? 'border-slate-800/80' : 'border-slate-200'
-                      }`}
-                    />
+                    <div key={line} className="h-0 border-t border-line" />
                   ))}
                 </div>
 
-                {chartStats.avgKwh > 0 && (
-                  <div
-                    style={{
-                      bottom: `${Math.min(
-                        100,
-                        (chartStats.avgKwh / chartStats.maxScale) * 100
-                      )}%`,
-                    }}
-                    className={`absolute left-0 right-0 border-t border-dashed pointer-events-none z-10 ${
-                      isDark ? 'border-emerald-400/70' : 'border-emerald-600/75'
-                    }`}
-                  />
-                )}
-
-                {chartType === 'bar' ? (
-                  <div className="relative z-10 h-full flex items-end gap-1.5 px-1">
-                    {chartStats.points.map((pt, idx) => {
-                      const ratio = Math.min(1, pt.kwh / chartStats.maxScale);
-                      const heightPct = pt.kwh > 0 ? Math.max(6, ratio * 100) : 2;
-                      const isPeak =
-                        pt.kwh > 0 && pt.kwh === chartStats.peakPoint.kwh;
-
-                      return (
-                        <div
-                          key={`${pt.label}-${idx}`}
-                          onMouseEnter={() => setHoveredIdx(idx)}
-                          onMouseLeave={() => setHoveredIdx(null)}
-                          className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer"
-                        >
-                          <div
-                            style={{ height: `${heightPct}%` }}
-                            className={`w-full max-w-[18px] rounded-t-md transition-all duration-200 ${
-                              isPeak
-                                ? isDark
-                                  ? 'bg-amber-400 group-hover:bg-amber-300'
-                                  : 'bg-amber-500 group-hover:bg-amber-400'
-                                : pt.kwh > 0
-                                ? isDark
-                                  ? 'bg-cyan-400 group-hover:bg-cyan-300'
-                                  : 'bg-sky-500 group-hover:bg-sky-400'
-                                : isDark
-                                ? 'bg-cyan-500/35 group-hover:bg-cyan-400'
-                                : 'bg-sky-300/60 group-hover:bg-sky-400'
-                            }`}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <svg
-                    viewBox="0 0 600 180"
-                    preserveAspectRatio="none"
-                    className="relative z-10 w-full h-full overflow-visible"
-                  >
-                    {(() => {
-                      const pts = chartStats.points;
-                      const stepX = pts.length > 1 ? 600 / (pts.length - 1) : 300;
-                      const coords = pts.map((p, i) => {
-                        const x = i * stepX;
-                        const y = 176 - (p.kwh / chartStats.maxScale) * 168;
-                        return { x, y, pt: p, idx: i };
-                      });
-                      const pathD = coords
-                        .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x} ${c.y}`)
-                        .join(' ');
-                      const areaD = `${pathD} L 600 180 L 0 180 Z`;
-                      const lineStroke = isDark ? '#22d3ee' : '#0284c7';
-                      const peakFill = isDark ? '#fbbf24' : '#f59e0b';
-
-                      return (
-                        <>
-                          <path
-                            d={areaD}
-                            fill={
-                              isDark
-                                ? 'rgba(6, 182, 212, 0.14)'
-                                : 'rgba(2, 132, 199, 0.12)'
-                            }
-                          />
-                          <path
-                            d={pathD}
-                            fill="none"
-                            stroke={lineStroke}
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                          {coords.map((c) => (
-                            <circle
-                              key={c.idx}
-                              cx={c.x}
-                              cy={c.y}
-                              r={hoveredIdx === c.idx ? 5 : 3.5}
-                              fill={
-                                c.pt.kwh > 0 &&
-                                c.pt.kwh === chartStats.peakPoint.kwh
-                                  ? peakFill
-                                  : lineStroke
-                              }
-                              className="cursor-pointer"
-                              onMouseEnter={() => setHoveredIdx(c.idx)}
-                              onMouseLeave={() => setHoveredIdx(null)}
-                            />
-                          ))}
-                        </>
-                      );
-                    })()}
-                  </svg>
-                )}
-              </div>
-            </div>
-
-            <div
-              className={`flex justify-between pl-9 pr-1 mt-2 text-[10px] font-mono ${mutedText}`}
-            >
-              {chartStats.points.map((pt, idx) => {
-                const showLabel =
-                  chartStats.points.length <= 12 ||
-                  idx % Math.ceil(chartStats.points.length / 6) === 0 ||
-                  idx === chartStats.points.length - 1;
-                return (
-                  <span key={`${pt.label}-x-${idx}`} className="truncate">
-                    {showLabel ? pt.label : ''}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Tỷ trọng Công suất Tức thời */}
-        <div
-          className={`p-5 rounded-2xl border flex flex-col justify-between ${cardBg}`}
-        >
-          <div>
-            <h2 className="font-bold text-sm">Tỷ trọng Công suất Tức thời</h2>
-            <p className={`text-xs ${subText} mt-0.5`}>
-              Phân bố phụ tải theo nhóm thiết bị đang bật
-            </p>
-          </div>
-
-          <div className="my-4 flex items-center justify-center">
-            <div className="relative w-44 h-44 flex items-center justify-center">
-              <svg viewBox="0 0 110 110" className="w-full h-full -rotate-90">
-                <circle
-                  cx="55"
-                  cy="55"
-                  r={radius}
-                  fill="none"
-                  stroke={isDark ? '#1e293b' : '#e2e8f0'}
-                  strokeWidth="12"
-                />
-                {deviceLoadBreakdown.totalLiveWatt > 0 &&
-                  deviceLoadBreakdown.groups.map((grp) => {
-                    if (grp.watt <= 0) return null;
-                    const fraction = grp.watt / deviceLoadBreakdown.totalLiveWatt;
-                    const dashLength = fraction * circumference;
-                    const dashOffset = -cumulativeOffset;
-                    cumulativeOffset += dashLength;
-
+                <div className="absolute inset-0 flex">
+                  {points.map((pt, idx) => {
+                    const active = hoveredIdx === idx;
+                    const color = isPeak(pt.kwh) ? 'bg-ink' : 'bg-chart';
                     return (
-                      <circle
-                        key={grp.key}
-                        cx="55"
-                        cy="55"
-                        r={radius}
-                        fill="none"
-                        stroke={grp.color}
-                        strokeWidth="12"
-                        strokeDasharray={`${dashLength} ${circumference}`}
-                        strokeDashoffset={dashOffset}
-                        strokeLinecap="butt"
-                      />
+                      <div
+                        key={`${pt.label}-${idx}`}
+                        onMouseEnter={() => setHoveredIdx(idx)}
+                        onMouseLeave={() => setHoveredIdx(null)}
+                        className={`relative flex h-full flex-1 items-end justify-center px-px ${
+                          active ? 'bg-accent-soft' : ''
+                        }`}
+                      >
+                        {chartType === 'bar' ? (
+                          <div
+                            style={{ height: `${pt.kwh > 0 ? Math.max(1.5, toPct(pt.kwh)) : 0}%` }}
+                            className={`w-full max-w-6 rounded-t-lg ${color}`}
+                          />
+                        ) : (
+                          <span
+                            style={{ bottom: `${toPct(pt.kwh)}%` }}
+                            className={`absolute left-1/2 size-2 -translate-x-1/2 translate-y-1/2 rounded-full ${color}`}
+                          />
+                        )}
+                      </div>
                     );
                   })}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}
-                >
-                  TỔNG TẢI
-                </span>
-                <span className={`text-xl font-extrabold ${cyanText} font-mono`}>
-                  {deviceLoadBreakdown.totalLiveWatt}W
-                </span>
-                <span className={`text-[11px] ${subText}`}>
-                  {deviceLoadBreakdown.activeCount} thiết bị bật
-                </span>
+                </div>
+
+                {chartType === 'line' && (
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 size-full overflow-visible"
+                    aria-hidden="true"
+                  >
+                    <polyline
+                      points={points
+                        .map((p, i) => `${((i + 0.5) / points.length) * 100},${100 - toPct(p.kwh)}`)
+                        .join(' ')}
+                      fill="none"
+                      stroke="var(--chart-1)"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                )}
+
+                {chartStats.avgKwh > 0 && (
+                  <div
+                    style={{ bottom: `${toPct(chartStats.avgKwh)}%` }}
+                    className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-muted"
+                  />
+                )}
+              </div>
+
+              <div className="mt-2 flex h-4 text-xs leading-none text-muted">
+                {points.map((pt, idx) => (
+                  <span key={`${pt.label}-x-${idx}`} className="flex w-0 flex-1 justify-center whitespace-nowrap">
+                    {idx % labelStep === 0 ? pt.label : ''}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
+        </Panel>
 
-          <div className="space-y-2.5 text-xs">
-            {deviceLoadBreakdown.groups.map((grp) => (
-              <div key={grp.key} className="flex items-center justify-between">
-                <div
-                  className={`flex items-center gap-2 ${
-                    isDark ? 'text-slate-300' : 'text-slate-700'
-                  }`}
-                >
-                  <span className={`w-2.5 h-2.5 rounded-full ${grp.dotClass}`} />
-                  <span>{grp.label}</span>
-                </div>
-                <div className="font-mono">
-                  <strong
-                    className={isDark ? 'text-slate-100' : 'text-slate-900'}
-                  >
-                    {grp.watt}W
-                  </strong>{' '}
-                  <span className={mutedText}>({grp.pct}%)</span>
-                </div>
-              </div>
-            ))}
+        {/* Tỷ trọng công suất tức thời */}
+        <Panel className="flex flex-col gap-5 p-5 sm:max-xl:flex-row sm:max-xl:flex-wrap sm:max-xl:items-center">
+          <SectionHeader
+            className="sm:max-xl:w-full"
+            title="Tỷ trọng Công suất Tức thời"
+            hint="Phân bố phụ tải theo nhóm thiết bị đang bật"
+          />
+
+          <div className="relative mx-auto size-44 shrink-0">
+            <svg viewBox="0 0 110 110" className="size-full -rotate-90" aria-hidden="true">
+              <circle cx="55" cy="55" r={radius} fill="none" stroke="var(--line)" strokeWidth="10" />
+              {deviceLoadBreakdown.totalLiveWatt > 0 &&
+                deviceLoadBreakdown.groups.map((grp) => {
+                  if (grp.watt <= 0) return null;
+                  const fraction = grp.watt / deviceLoadBreakdown.totalLiveWatt;
+                  const dashLength = fraction * circumference;
+                  const dashOffset = -cumulativeOffset;
+                  cumulativeOffset += dashLength;
+
+                  return (
+                    <circle
+                      key={grp.key}
+                      cx="55"
+                      cy="55"
+                      r={radius}
+                      fill="none"
+                      stroke={grp.color}
+                      strokeWidth="10"
+                      strokeDasharray={`${dashLength} ${circumference}`}
+                      strokeDashoffset={dashOffset}
+                    />
+                  );
+                })}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="text-xs text-muted">Tổng tải</span>
+              <span className="text-2xl font-semibold tracking-tight">
+                {deviceLoadBreakdown.totalLiveWatt}W
+              </span>
+              <span className="text-xs text-muted">{deviceLoadBreakdown.activeCount} thiết bị bật</span>
+            </div>
           </div>
-        </div>
+
+          <ul className="flex-1 divide-y divide-line">
+            {deviceLoadBreakdown.groups.map((grp) => (
+              <li key={grp.key} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="flex items-center gap-2">
+                  <span className="size-2.5 rounded-xs" style={{ background: grp.color }} />
+                  {grp.label}
+                </span>
+                <span>
+                  <strong>{grp.watt}W</strong> <span className="text-muted">({grp.pct}%)</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
 
-      {/* ==================== ROW 3: CHI TIẾT CÔNG SUẤT TỪNG THIẾT BỊ IOT ==================== */}
-      <div className={`p-5 rounded-2xl border ${cardBg}`}>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-bold text-sm">
-            🔌 Chi tiết công suất từng thiết bị IoT
-          </h2>
-          <span className={`text-xs font-mono ${subText}`}>
-            Tổng: {deviceLoadBreakdown.items.length} thiết bị
-          </span>
-        </div>
+      {/* Chi tiết công suất từng thiết bị */}
+      <section>
+        <SectionHeader
+          className="mb-3"
+          title="Chi tiết công suất từng thiết bị IoT"
+          hint={`Tổng: ${deviceLoadBreakdown.items.length} thiết bị`}
+        />
 
         {deviceLoadBreakdown.items.length === 0 ? (
-          <div className={`p-8 text-center text-xs ${mutedText}`}>
-            Chưa có thiết bị IoT nào trong hệ thống.
-          </div>
+          <EmptyState>Chưa có thiết bị IoT nào trong hệ thống.</EmptyState>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead
-                className={`border-b uppercase text-[11px] ${
-                  isDark
-                    ? 'border-slate-800 text-slate-300'
-                    : 'border-slate-200 text-slate-600 bg-slate-50/70'
-                }`}
-              >
+          <Panel className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <th className="py-2.5 px-3">Thiết bị</th>
-                  <th className="py-2.5 px-3">Phòng</th>
-                  <th className="py-2.5 px-3">Trạng thái</th>
-                  <th className="py-2.5 px-3">Mức tải</th>
-                  <th className="py-2.5 px-3 text-right">Công suất</th>
+                  <th className="sm:pl-5">Thiết bị</th>
+                  <th className="max-sm:hidden">Phòng</th>
+                  <th>Trạng thái</th>
+                  <th className="max-md:hidden">Mức tải</th>
+                  <th className="text-right sm:pr-5">Công suất</th>
                 </tr>
               </thead>
-              <tbody
-                className={`divide-y ${
-                  isDark ? 'divide-slate-800/70' : 'divide-slate-200/80'
-                }`}
-              >
+              <tbody>
                 {deviceLoadBreakdown.items.map((dev) => {
                   const loadSharePct =
                     deviceLoadBreakdown.totalLiveWatt > 0
-                      ? Math.round(
-                          (dev.currentWatt /
-                            deviceLoadBreakdown.totalLiveWatt) *
-                            100
-                        )
+                      ? Math.round((dev.currentWatt / deviceLoadBreakdown.totalLiveWatt) * 100)
                       : 0;
-                  const isSensor = dev.device_type
-                    .toLowerCase()
-                    .includes('sensor');
+                  const isSensor = dev.device_type.toLowerCase().includes('sensor');
+                  const roomName = dev.room_name || 'Chưa phân phòng';
 
                   return (
-                    <tr
-                      key={dev.id}
-                      className={`transition ${
-                        isDark ? 'hover:bg-slate-800/30' : 'hover:bg-slate-50'
-                      }`}
-                    >
-                      <td className="py-3 px-3 font-bold">{dev.name}</td>
-                      <td className={`py-3 px-3 ${subText}`}>
-                        {dev.room_name || 'Chưa phân phòng'}
+                    <tr key={dev.id}>
+                      <td className="font-semibold sm:pl-5">
+                        {dev.name}
+                        <span className="block text-[13px] font-normal text-muted sm:hidden">
+                          {roomName}
+                        </span>
                       </td>
-                      <td className="py-3 px-3">
-                        {dev.is_on ? (
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              isDark
-                                ? 'bg-emerald-500/15 text-emerald-400'
-                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            }`}
-                          >
-                            {isSensor ? 'ONLINE' : 'ĐANG BẬT'}
-                          </span>
-                        ) : (
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                              isDark
-                                ? 'bg-slate-800 text-slate-300'
-                                : 'bg-slate-100 text-slate-600 border border-slate-200'
-                            }`}
-                          >
-                            ĐANG TẮT
-                          </span>
-                        )}
+                      <td className="text-muted max-sm:hidden">{roomName}</td>
+                      <td>
+                        <Badge tone={dev.is_on ? 'live' : 'neutral'}>
+                          {!dev.is_on ? 'Đang tắt' : isSensor ? 'Trực tuyến' : 'Đang bật'}
+                        </Badge>
                       </td>
-                      <td className="py-3 px-3 w-48">
+                      <td className="w-56 max-md:hidden">
                         <div className="flex items-center gap-2">
-                          <div
-                            className={`flex-1 h-1.5 rounded-full overflow-hidden ${
-                              isDark ? 'bg-slate-800' : 'bg-slate-200'
-                            }`}
-                          >
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-sm bg-line">
                             <div
-                              style={{
-                                width: `${
-                                  dev.is_on ? Math.max(4, loadSharePct) : 0
-                                }%`,
-                              }}
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                isDark ? 'bg-cyan-400' : 'bg-sky-600'
-                              }`}
+                              style={{ width: `${loadSharePct}%` }}
+                              className="h-full bg-chart"
                             />
                           </div>
-                          <span
-                            className={`text-[10px] font-mono ${mutedText} w-8 text-right`}
-                          >
+                          <span className="w-10 text-right text-[13px] text-muted">
                             {loadSharePct}%
                           </span>
                         </div>
                       </td>
-                      <td
-                        className={`py-3 px-3 text-right font-mono font-bold ${cyanText}`}
-                      >
+                      <td className="text-right font-semibold whitespace-nowrap sm:pr-5">
                         {dev.currentWatt} W
+                        <span className="block text-[13px] font-normal text-muted md:hidden">
+                          {loadSharePct}%
+                        </span>
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </div>
+          </Panel>
         )}
-      </div>
-    </div>
+      </section>
+    </>
   );
 };
-
-export default EnergyAnalyticsPanel;

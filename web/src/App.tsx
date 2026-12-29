@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { EnergyAnalyticsPanel, type EnergyPeriod } from './components/EnergyAnalyticsPanel';
 import { Sidebar } from './components/layout/Sidebar';
@@ -30,6 +30,13 @@ function SmartHomeWorkspace() {
   // ==================== UI & NAVIGATION STATE ====================
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [isDark, setIsDark] = useState(true);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setIsMenuOpen(false), []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+  }, [isDark]);
+
   const [systemLogs, setSystemLogs] = useState<string[]>([
     'SYSTEM: Khởi động giao diện quản trị SmartHome IoT.',
   ]);
@@ -182,7 +189,7 @@ function SmartHomeWorkspace() {
   }, [currentUser?.id, energyPeriod]);
 
   // ==================== WEBSOCKET REALTIME ====================
-  const wsConnected = useSmartHomeSocket({
+  useSmartHomeSocket({
     currentUser,
     setSensorData,
     setDevices,
@@ -224,18 +231,8 @@ function SmartHomeWorkspace() {
     );
   }
 
-  // ==================== STYLING HELPERS ====================
-  const pageBg = isDark ? 'bg-[#080d1a] text-slate-100' : 'bg-slate-100 text-slate-950';
-  const sidebarBg = isDark ? 'bg-[#0b1121] border-slate-800/80' : 'bg-white border-slate-300';
-  const cardBg = isDark
-    ? 'bg-[#0e1629] border-slate-800/80 text-slate-100'
-    : 'bg-white border-slate-300 text-slate-950 shadow-xs';
-  const inputBg = isDark
-    ? 'bg-[#131c31] border-slate-700 text-slate-100 placeholder-slate-400'
-    : 'bg-white border-slate-300 text-slate-950 placeholder-slate-500 font-medium';
-
   return (
-    <div className={`min-h-screen flex ${pageBg}`}>
+    <div className="flex min-h-dvh">
       <Sidebar
         currentUser={currentUser}
         isOwnerOrAdmin={isOwnerOrAdmin}
@@ -247,23 +244,22 @@ function SmartHomeWorkspace() {
         automationsCount={automations.length}
         aiAlertsCount={aiAlerts.length}
         usersCount={usersList.length}
-        isDark={isDark}
-        sidebarBg={sidebarBg}
+        isOpen={isMenuOpen}
+        onClose={closeMenu}
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex min-w-0 flex-1 flex-col">
         <TopHeader
           housesCount={houses.length}
           roomsCount={rooms.length}
           devicesCount={devices.length}
-          wsConnected={wsConnected}
           userRole={currentUser.role}
           isDark={isDark}
           onToggleTheme={() => setIsDark(!isDark)}
-          sidebarBg={sidebarBg}
+          onOpenMenu={() => setIsMenuOpen(true)}
         />
 
-        <main className="flex-1 p-6 overflow-y-auto space-y-6">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-6 p-4">
           {activeTab === 'overview' && (
             <OverviewTab
               houses={houses}
@@ -272,13 +268,12 @@ function SmartHomeWorkspace() {
               automations={automations}
               aiAlerts={aiAlerts}
               energyData={energyData}
+              energyPeriod={energyPeriod}
               sensorData={sensorData}
               systemLogs={systemLogs}
               onClearLogs={() => setSystemLogs([])}
               onNavigateTab={setActiveTab}
               onToggleDevice={handleToggleDevice}
-              isDark={isDark}
-              cardBg={cardBg}
             />
           )}
 
@@ -289,9 +284,6 @@ function SmartHomeWorkspace() {
               devices={devices}
               sensorData={sensorData}
               isOwnerOrAdmin={isOwnerOrAdmin}
-              isDark={isDark}
-              cardBg={cardBg}
-              inputBg={inputBg}
               appendLog={appendLog}
               onRefresh={() => fetchAllDatabaseData()}
               onToggleDevice={handleToggleDevice}
@@ -304,9 +296,6 @@ function SmartHomeWorkspace() {
               setAutomations={setAutomations}
               devices={devices}
               isOwnerOrAdmin={isOwnerOrAdmin}
-              isDark={isDark}
-              cardBg={cardBg}
-              inputBg={inputBg}
               appendLog={appendLog}
               onRefresh={() => fetchAllDatabaseData()}
             />
@@ -317,7 +306,6 @@ function SmartHomeWorkspace() {
               energyData={energyData}
               devices={devices}
               rooms={rooms}
-              isDark={isDark}
               period={energyPeriod}
               onPeriodChange={(p: EnergyPeriod) => {
                 setEnergyPeriod(p);
@@ -330,8 +318,6 @@ function SmartHomeWorkspace() {
             <AiAlertsTab
               aiAlerts={aiAlerts}
               isOwnerOrAdmin={isOwnerOrAdmin}
-              isDark={isDark}
-              cardBg={cardBg}
               appendLog={appendLog}
               onRefresh={() => fetchAllDatabaseData()}
             />
@@ -341,9 +327,6 @@ function SmartHomeWorkspace() {
             <AccountsTab
               currentUser={currentUser}
               usersList={usersList}
-              isDark={isDark}
-              cardBg={cardBg}
-              inputBg={inputBg}
               appendLog={appendLog}
               onRefresh={() => fetchAllDatabaseData()}
             />

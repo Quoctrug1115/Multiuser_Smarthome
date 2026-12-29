@@ -1,68 +1,293 @@
 @import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
 
-/* 1. Theme Tối Sci-Fi (Cyber Dark) */
-.dark-theme {
-  background-color: #030a16;
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(0, 162, 255, 0.12) 0%, transparent 60%),
-    linear-gradient(to bottom, #030a16, #051126);
-  color: #e2e8f0;
+/*
+  Bảng màu theo vai trò. Màu "live" (hổ phách) chỉ dùng cho trạng thái ĐANG BẬT.
+  Đổi giao diện sáng/tối bằng thuộc tính data-theme trên thẻ <html>.
+*/
+:root {
+  color-scheme: light;
+  --canvas: #edf1ef;
+  --surface: #ffffff;
+  --sunken: #f4f7f5;
+  --line: #d3dcd9;
+  --control: #7c8f8b;
+  --ink: #172625;
+  --muted: #526462;
+  --accent: #0e5e5a;
+  --accent-strong: #0a4a47;
+  --accent-soft: #dcebe8;
+  --on-accent: #ffffff;
+  --live: #f0b03a;
+  --live-line: #d99a22;
+  --live-soft: #fdf0d2;
+  --live-ink: #6b4700;
+  --danger: #b3372f;
+  --danger-soft: #fae6e3;
+  --on-danger: #ffffff;
+  --chart-1: #008b7c;
+  --chart-2: #5b6fd0;
+  --chart-3: #b8568f;
+  --chart-4: #6f7f1f;
+  --shadow: 0 16px 40px rgb(23 38 37 / 0.18);
+
+  /* Mặt thẻ và khung điều hướng */
+  --glass: #ffffff;
+  --glass-line: #d3dcd9;
+  --glass-on: #fdf0d2;
+  --glass-on-line: #d99a22;
+  --glass-edge: none;
+  --bar: rgb(255 255 255 / 0.92);
+  --bar-dim: 1;
+  --sheet: #ffffff;
+  --nav-on: #0e5e5a;
+  --nav-on-ink: #ffffff;
+  --nav-on-line: transparent;
+  /* Vòng tròn biểu tượng, nút gạt */
+  --orb: #edf1ef;
+  --orb-ink: #0e5e5a;
+  --orb-on: #f0b03a;
+  --orb-on-ink: #172625;
+  --knob-on: #172625;
+  --live-badge: #fdf0d2;
+  --live-badge-ink: #6b4700;
+  /* Cột được chọn trong biểu đồ thống kê */
+  --spot: #0e5e5a;
+  --spot-ink: #ffffff;
+  --spot-line: #8fdfd2;
+  /* Khung cảnh phòng ở tab Tổng quan */
+  --scene-wall: #dfe9e6;
+  --scene-cut: #dfe9e6;
+  --scene-floor: #c6d5d1;
+  --scene-far: #b3c6c1;
+  --scene-mid: #7fa09a;
+  --scene-near: #42706a;
+  --scene-glow: #ffd98a;
 }
 
-.dark-theme .cyber-card {
-  background: rgba(8, 24, 48, 0.75);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(0, 195, 255, 0.35);
-  box-shadow: 0 0 15px rgba(0, 195, 255, 0.08), inset 0 0 15px rgba(0, 195, 255, 0.05);
-  border-radius: 6px;
-  position: relative;
+/* Giao diện tối: thẻ kính xanh trên ảnh nền, điểm nhấn trắng và xanh tím nhạt */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #060a12;
+  --canvas: rgb(255 255 255 / 0.1);
+  --surface: #2c4f82;
+  --sunken: rgb(255 255 255 / 0.09);
+  --line: rgb(255 255 255 / 0.16);
+  --control: #a9c2e4;
+  --ink: #ffffff;
+  --muted: #e9f1fb;
+  --accent: #e2eeff;
+  --accent-strong: #ffffff;
+  --accent-soft: rgb(255 255 255 / 0.08);
+  --on-accent: #1b3a66;
+  --live: #c6d2ff;
+  --live-line: #c6d2ff;
+  --live-soft: #c6d2ff;
+  --live-ink: #e6ecff;
+  --danger: #ffcdc8;
+  --danger-soft: #7a3040;
+  --on-danger: #4a1210;
+  --chart-1: #62cfc0;
+  --chart-2: #a3b1ff;
+  --chart-3: #ff9db4;
+  --chart-4: #cbd66e;
+  --shadow: 0 16px 40px rgb(10 26 52 / 0.45);
+
+  --glass: linear-gradient(140deg, rgb(170 205 255 / 0.34), rgb(100 155 235 / 0.28) 60%);
+  --glass-line: rgb(220 235 255 / 0.36);
+  --glass-edge: inset 0 0 26px rgb(200 225 255 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.22);
+  --glass-on: linear-gradient(140deg, rgb(130 175 255 / 0.56), rgb(70 125 240 / 0.52) 60%);
+  --glass-on-line: rgb(214 224 255 / 0.75);
+  --bar: rgb(66 100 155 / 0.5);
+  --bar-dim: 0.5;
+  --sheet: rgb(38 64 106 / 0.8);
+  --nav-on: rgb(120 190 255 / 0.38);
+  --nav-on-ink: #ffffff;
+  --nav-on-line: rgb(170 220 255 / 0.8);
+  --orb: rgb(255 255 255 / 0.14);
+  --orb-ink: #ffffff;
+  --orb-on: #ffffff;
+  --orb-on-ink: #1d3f86;
+  --knob-on: #1d3f86;
+  --live-badge: #c6d2ff;
+  --live-badge-ink: #1a326b;
+  --spot: #ffffff;
+  --spot-ink: #1d3f86;
+  --spot-line: #2f5fd0;
+  --scene-wall: rgb(90 140 220 / 0.2);
+  --scene-cut: #1f3a63;
+  --scene-floor: rgb(20 40 80 / 0.5);
+  --scene-far: #3f689f;
+  --scene-mid: #6a92c8;
+  --scene-near: #a4c0e6;
+  --scene-glow: #dfe8ff;
 }
 
-.dark-theme .cyber-card::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  width: 8px;
-  height: 8px;
-  border-top: 2px solid #00f0ff;
-  border-left: 2px solid #00f0ff;
+@theme inline {
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-live: var(--live);
+  --color-live-line: var(--live-line);
+  --color-live-soft: var(--live-soft);
+  --color-live-ink: var(--live-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-danger: var(--on-danger);
+  --color-chart: var(--chart-1);
+  --color-nav-on: var(--nav-on);
+  --color-nav-on-ink: var(--nav-on-ink);
+  --color-nav-on-line: var(--nav-on-line);
+  --color-orb: var(--orb);
+  --color-orb-ink: var(--orb-ink);
+  --color-orb-on: var(--orb-on);
+  --color-orb-on-ink: var(--orb-on-ink);
+  --color-knob-on: var(--knob-on);
+  --color-live-badge: var(--live-badge);
+  --color-live-badge-ink: var(--live-badge-ink);
+  --color-spot: var(--spot);
+  --color-spot-ink: var(--spot-ink);
+  --shadow-pop: var(--shadow);
 }
 
-.dark-theme .cyber-card::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  right: -1px;
-  width: 8px;
-  height: 8px;
-  border-bottom: 2px solid #00f0ff;
-  border-right: 2px solid #00f0ff;
+@layer base {
+  body {
+    background: var(--page, var(--canvas));
+    color: var(--ink);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Ảnh nền giao diện tối: đứng yên khi cuộn, phủ một lớp tối để chữ trên nền vẫn rõ */
+  :root[data-theme='dark'] body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(rgb(6 14 30 / 0.42), rgb(6 14 30 / 0.42)),
+      url('./assets/dark-bg.jpg') center / cover no-repeat;
+  }
+
+  /* Chữ nằm thẳng trên ảnh nền có bóng; chữ trong thẻ và nút thì không cần */
+  :root[data-theme='dark'] main {
+    text-shadow: 0 0 6px rgb(4 10 22 / 0.9), 0 1px 2px rgb(4 10 22 / 0.9);
+  }
+  :root[data-theme='dark'] main :is(.glass, button, dialog) {
+    text-shadow: none;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--control) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
 }
 
-/* 2. Theme Sáng (Modern Light) */
-.light-theme {
-  background-color: #f8fafc;
-  background-image: linear-gradient(to bottom, #f1f5f9, #f8fafc);
-  color: #0f172a;
-}
+@layer components {
+  /* Mặt thẻ kính: thấy ảnh nền nhòe phía sau. Lớp mờ chỉ bật ở giao diện tối (xem bên dưới). */
+  .glass {
+    border: 1px solid var(--glass-line);
+    border-radius: 1.5rem;
+    background: var(--glass);
+    box-shadow: var(--glass-edge);
+  }
+  :root[data-theme='dark'] .glass {
+    /* Giảm sáng phần nhòe để chữ vẫn rõ khi thẻ nằm trên chỗ chói của ảnh */
+    backdrop-filter: blur(14px) brightness(0.65);
+  }
+  .glass-on {
+    border-color: var(--glass-on-line);
+    background: var(--glass-on);
+  }
+  /* Hộp thoại, ngăn kéo: đục hơn thẻ vì đè lên nội dung khác. */
+  .glass-sheet {
+    background: var(--sheet);
+    backdrop-filter: blur(22px);
+  }
 
-.light-theme .cyber-card {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  border-radius: 8px;
-}
+  /* Thanh nổi, có nội dung cuộn bên dưới. */
+  .glass-bar {
+    border: 1px solid var(--glass-line);
+    background: var(--bar);
+    backdrop-filter: blur(18px) brightness(var(--bar-dim));
+  }
 
-/* Thanh cuộn chung */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #0284c7;
-  border-radius: 3px;
+  .field {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--control);
+    border-radius: 0.875rem;
+    background: var(--sunken);
+    color: var(--ink);
+    font-size: 0.875rem;
+  }
+  .field option {
+    background: var(--surface);
+  }
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  .field:focus-visible {
+    outline-offset: 0;
+    border-color: var(--accent);
+  }
+
+  .data-table {
+    width: 100%;
+    text-align: left;
+  }
+  .data-table th {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--sunken);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  /* Đầu bảng đứng yên khi cuộn thì phải đục để không lẫn chữ bên dưới */
+  .data-table thead.sticky th {
+    background: var(--surface);
+  }
+  .data-table td {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .data-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
 }

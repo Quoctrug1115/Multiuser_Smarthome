@@ -1,14 +1,13 @@
 import React, { useRef, useState } from 'react';
+import { Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import type { ExcelUserPreviewItem, UserProfile } from '../../types/smarthome';
 import { API_BASE, getAuthHeaders } from '../../utils/api';
 import { getXlsxLib, normalizeExcelKey, readExcelRows } from '../../utils/excelHelpers';
+import { Badge, Button, Field, PageHeader, Panel } from '../ui';
 
 interface AccountsTabProps {
   currentUser: UserProfile;
   usersList: UserProfile[];
-  isDark?: boolean;
-  cardBg: string;
-  inputBg: string;
   appendLog: (msg: string) => void;
   onRefresh: () => Promise<void>;
 }
@@ -16,9 +15,6 @@ interface AccountsTabProps {
 export function AccountsTab({
   currentUser,
   usersList,
-  isDark = true,
-  cardBg,
-  inputBg,
   appendLog,
   onRefresh,
 }: AccountsTabProps) {
@@ -280,285 +276,218 @@ export function AccountsTab({
     }
   };
 
+  const validCount = excelPreviewUsers.filter((u) => u.isValid).length;
+  const invalidCount = excelPreviewUsers.length - validCount;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className={`text-xl font-bold ${isDark ? 'text-slate-100' : 'text-slate-950'}`}>
-            👥 Quản lý Tài khoản Thành viên trong Gia đình
-          </h1>
-          <p className={`text-[13px] font-medium mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-            Cấp tài khoản phụ (Admin / Member / Guest) • Hỗ trợ nhập/xuất hàng loạt qua Excel (cột:
-            HoTen, Email, MatKhau, VaiTro)
-          </p>
-        </div>
+    <>
+      <PageHeader
+        title="Quản lý Tài khoản Thành viên trong Gia đình"
+        hint="Cấp tài khoản phụ (Admin / Member / Guest) • Hỗ trợ nhập/xuất hàng loạt qua Excel (cột: HoTen, Email, MatKhau, VaiTro)"
+      >
+        <input
+          ref={userExcelInputRef}
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          onChange={handleImportUsersExcel}
+          className="hidden"
+        />
+        <Button onClick={() => userExcelInputRef.current?.click()}>
+          <Upload size={16} /> Nhập Excel
+        </Button>
+        <Button onClick={handleExportUsersExcel}>
+          <Download size={16} /> Xuất Excel
+        </Button>
+      </PageHeader>
 
-        <div className="flex items-center gap-2">
-          <input
-            ref={userExcelInputRef}
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            onChange={handleImportUsersExcel}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => userExcelInputRef.current?.click()}
-            className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition ${
-              isDark
-                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
-                : 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100'
-            }`}
-          >
-            Nhập Excel
-          </button>
-          <button
-            type="button"
-            onClick={handleExportUsersExcel}
-            className={`px-3.5 py-2 rounded-xl border text-[13px] font-bold transition ${
-              isDark
-                ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25'
-                : 'bg-sky-50 border-sky-400 text-sky-900 hover:bg-sky-100'
-            }`}
-          >
-            Xuất Excel
-          </button>
-        </div>
-      </div>
-
-      {/* Excel Preview Table */}
-      {excelPreviewUsers.length > 0 &&
-        (() => {
-          const validRows = excelPreviewUsers.filter((u) => u.isValid);
-          const invalidRows = excelPreviewUsers.filter((u) => !u.isValid);
-
-          return (
-            <div className={`p-5 rounded-2xl border border-cyan-500/40 space-y-4 ${cardBg}`}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-cyan-400">
-                    📋 Danh sách kiểm tra dữ liệu từ file: {excelFileName}
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-3 mt-1 text-xs">
-                    <span className="text-slate-400">
-                      Tổng cộng:{' '}
-                      <strong className="text-slate-200">{excelPreviewUsers.length}</strong> dòng
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-semibold">
-                      ✓ Hợp lệ: {validRows.length}
-                    </span>
-                    {invalidRows.length > 0 && (
-                      <span className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 font-semibold">
-                        ✕ Không hợp lệ / Bị trùng: {invalidRows.length}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isImportingUsers}
-                    onClick={() => {
-                      setExcelPreviewUsers([]);
-                      setExcelFileName('');
-                    }}
-                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition disabled:opacity-50"
-                  >
-                    ✕ Hủy bỏ
-                  </button>
-                  <button
-                    type="button"
-                    disabled={validRows.length === 0 || isImportingUsers}
-                    onClick={handleConfirmImportValidUsers}
-                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition disabled:opacity-40"
-                  >
-                    {isImportingUsers
-                      ? 'Đang tạo tài khoản...'
-                      : `✓ Xác nhận tạo ${validRows.length} tài khoản hợp lệ`}
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-800 overflow-x-auto max-h-72 overflow-y-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900/90 text-slate-400 uppercase text-[11px] sticky top-0">
-                    <tr>
-                      <th className="p-2.5">Dòng</th>
-                      <th className="p-2.5">Họ và tên</th>
-                      <th className="p-2.5">Email</th>
-                      <th className="p-2.5">Mật khẩu</th>
-                      <th className="p-2.5">Vai trò</th>
-                      <th className="p-2.5">Trạng thái kiểm tra</th>
-                      <th className="p-2.5 text-right">Bỏ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/70">
-                    {excelPreviewUsers.map((item) => (
-                      <tr
-                        key={item.rowNumber}
-                        className={item.isValid ? 'bg-emerald-500/5' : 'bg-rose-500/5 opacity-80'}
-                      >
-                        <td className="p-2.5 font-mono text-slate-500">#{item.rowNumber}</td>
-                        <td className="p-2.5 font-semibold">
-                          {item.name || <span className="text-rose-400 italic">(Trống)</span>}
-                        </td>
-                        <td className="p-2.5 font-mono text-slate-300">
-                          {item.email || <span className="text-rose-400 italic">(Trống)</span>}
-                        </td>
-                        <td className="p-2.5 font-mono text-slate-400">
-                          {item.isDefaultPassword ? '123456 (mặc định)' : '••••••'}
-                        </td>
-                        <td className="p-2.5">
-                          <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 font-semibold">
-                            {item.role}
-                          </span>
-                        </td>
-                        <td className="p-2.5">
-                          {item.isValid ? (
-                            <span className="text-emerald-400 font-semibold">
-                              ✓ Hợp lệ (Sẵn sàng tạo)
-                            </span>
-                          ) : (
-                            <span className="text-rose-400 font-medium">✕ {item.errorReason}</span>
-                          )}
-                        </td>
-                        <td className="p-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePreviewUser(item.rowNumber)}
-                            className="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200"
-                            title="Loại khỏi danh sách nhập"
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+      {/* Bảng xem trước khi nhập Excel */}
+      {excelPreviewUsers.length > 0 && (
+        <Panel className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold">
+                Danh sách kiểm tra dữ liệu từ file: {excelFileName}
+              </h2>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                <span>
+                  Tổng cộng: <strong className="text-ink">{excelPreviewUsers.length}</strong> dòng
+                </span>
+                <Badge tone="accent">Hợp lệ: {validCount}</Badge>
+                {invalidCount > 0 && (
+                  <Badge tone="danger">Không hợp lệ / Bị trùng: {invalidCount}</Badge>
+                )}
               </div>
             </div>
-          );
-        })()}
 
-      {/* Form tạo 1 tài khoản thủ công */}
-      <form
-        onSubmit={handleCreateSubUser}
-        className={`p-5 rounded-2xl border grid grid-cols-1 md:grid-cols-5 gap-3 items-end ${cardBg}`}
-      >
-        <div>
-          <label className="block text-xs text-slate-400 mb-1">Họ và tên</label>
-          <input
-            type="text"
-            required
-            value={newUserName}
-            onChange={(e) => setNewUserName(e.target.value)}
-            placeholder="Nguyễn Văn C"
-            className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-          />
-        </div>
-        <div>
-          <label className="block text-xs text-slate-400 mb-1">Email đăng nhập</label>
-          <input
-            type="email"
-            required
-            value={newUserEmail}
-            onChange={(e) => setNewUserEmail(e.target.value)}
-            placeholder="member@family.vn"
-            className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-          />
-        </div>
-        <div>
-          <label className="block text-xs text-slate-400 mb-1">Mật khẩu</label>
-          <input
-            type="password"
-            required
-            value={newUserPassword}
-            onChange={(e) => setNewUserPassword(e.target.value)}
-            placeholder="••••••"
-            className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-          />
-        </div>
-        <div>
-          <label className="block text-xs text-slate-400 mb-1">Vai trò</label>
-          <select
-            value={newUserRole}
-            onChange={(e) => setNewUserRole(e.target.value)}
-            className={`w-full px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-          >
-            <option value="Member">Member (Thành viên)</option>
-            <option value="Admin">Admin (Quản trị phụ)</option>
-            <option value="Guest">Guest (Khách)</option>
-          </select>
-        </div>
-        <button
-          type="submit"
-          className="py-2 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs"
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                disabled={isImportingUsers}
+                onClick={() => {
+                  setExcelPreviewUsers([]);
+                  setExcelFileName('');
+                }}
+              >
+                Hủy bỏ
+              </Button>
+              <Button
+                variant="primary"
+                disabled={validCount === 0 || isImportingUsers}
+                onClick={handleConfirmImportValidUsers}
+              >
+                {isImportingUsers
+                  ? 'Đang tạo tài khoản...'
+                  : `Xác nhận tạo ${validCount} tài khoản hợp lệ`}
+              </Button>
+            </div>
+          </div>
+
+          <div className="max-h-72 overflow-auto rounded-2xl border border-line">
+            <table className="data-table text-[13px]">
+              <thead className="sticky top-0">
+                <tr>
+                  <th>Dòng</th>
+                  <th>Họ và tên</th>
+                  <th>Email</th>
+                  <th>Mật khẩu</th>
+                  <th>Vai trò</th>
+                  <th>Trạng thái kiểm tra</th>
+                  <th className="text-right">Bỏ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {excelPreviewUsers.map((item) => (
+                  <tr key={item.rowNumber}>
+                    <td className="text-muted">#{item.rowNumber}</td>
+                    <td className="font-semibold">
+                      {item.name || <span className="text-danger">(Trống)</span>}
+                    </td>
+                    <td>{item.email || <span className="text-danger">(Trống)</span>}</td>
+                    <td className="whitespace-nowrap text-muted">
+                      {item.isDefaultPassword ? '123456 (mặc định)' : '••••••'}
+                    </td>
+                    <td>{item.role}</td>
+                    <td className={`font-medium ${item.isValid ? 'text-accent' : 'text-danger'}`}>
+                      {item.isValid ? 'Hợp lệ (Sẵn sàng tạo)' : item.errorReason}
+                    </td>
+                    <td className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleRemovePreviewUser(item.rowNumber)}
+                        title="Loại khỏi danh sách nhập"
+                        aria-label={`Loại dòng ${item.rowNumber} khỏi danh sách nhập`}
+                      >
+                        <X size={16} />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+
+      {/* Tạo 1 tài khoản thủ công */}
+      <Panel className="p-5">
+        <form
+          onSubmit={handleCreateSubUser}
+          className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto]"
         >
-          + Tạo Tài khoản
-        </button>
-      </form>
+          <Field label="Họ và tên">
+            <input
+              type="text"
+              required
+              value={newUserName}
+              onChange={(e) => setNewUserName(e.target.value)}
+              placeholder="Nguyễn Văn C"
+              className="field"
+            />
+          </Field>
+          <Field label="Email đăng nhập">
+            <input
+              type="email"
+              required
+              value={newUserEmail}
+              onChange={(e) => setNewUserEmail(e.target.value)}
+              placeholder="member@family.vn"
+              className="field"
+            />
+          </Field>
+          <Field label="Mật khẩu">
+            <input
+              type="password"
+              required
+              autoComplete="new-password"
+              value={newUserPassword}
+              onChange={(e) => setNewUserPassword(e.target.value)}
+              placeholder="••••••"
+              className="field"
+            />
+          </Field>
+          <Field label="Vai trò">
+            <select
+              value={newUserRole}
+              onChange={(e) => setNewUserRole(e.target.value)}
+              className="field"
+            >
+              <option value="Member">Member (Thành viên)</option>
+              <option value="Admin">Admin (Quản trị phụ)</option>
+              <option value="Guest">Guest (Khách)</option>
+            </select>
+          </Field>
+          <Button type="submit" variant="primary">
+            <Plus size={16} /> Tạo Tài khoản
+          </Button>
+        </form>
+      </Panel>
 
-      {/* Inline Edit User Form */}
+      {/* Sửa thành viên */}
       {editingUser && (
         <form
           onSubmit={handleUpdateUser}
-          className={`p-4 rounded-2xl border border-cyan-500/40 flex flex-wrap items-center gap-3 ${cardBg}`}
+          className="flex flex-wrap items-end gap-3 glass border-accent! p-5"
         >
-          <span className="text-xs font-bold text-cyan-400">
-            ✏️ Sửa thành viên ({editingUser.email}):
-          </span>
-          <input
-            type="text"
-            required
-            value={editingUser.name}
-            onChange={(e) => setEditingUser({ ...editingUser, name: e.target.value })}
-            className={`px-3 py-1.5 rounded-xl border text-xs ${inputBg}`}
-          />
-          <select
-            value={editingUser.role}
-            onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
-            className={`px-3 py-1.5 rounded-xl border text-xs ${inputBg}`}
-          >
-            <option value="Member">Member</option>
-            <option value="Admin">Admin</option>
-            <option value="Guest">Guest</option>
-          </select>
-          <button
-            type="submit"
-            className="px-3 py-1.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs"
-          >
+          <h2 className="w-full font-semibold">Sửa thành viên ({editingUser.email})</h2>
+          <Field label="Họ và tên" className="grow basis-48">
+            <input
+              type="text"
+              required
+              value={editingUser.name}
+              onChange={(e) => setEditingUser({ ...editingUser, name: e.target.value })}
+              className="field"
+            />
+          </Field>
+          <Field label="Vai trò" className="grow basis-32">
+            <select
+              value={editingUser.role}
+              onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
+              className="field"
+            >
+              <option value="Member">Member</option>
+              <option value="Admin">Admin</option>
+              <option value="Guest">Guest</option>
+            </select>
+          </Field>
+          <Button type="submit" variant="primary">
             Lưu
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditingUser(null)}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs"
-          >
-            Hủy
-          </button>
+          </Button>
+          <Button onClick={() => setEditingUser(null)}>Hủy</Button>
         </form>
       )}
 
-      {/* Bảng danh sách thành viên hiện tại */}
-      <div className={`rounded-2xl border overflow-hidden ${cardBg}`}>
-        <table className="w-full text-left text-[13px]">
-          <thead
-            className={`uppercase text-xs font-bold ${
-              isDark
-                ? 'bg-slate-900/80 text-slate-300'
-                : 'bg-slate-100 text-slate-800 border-b border-slate-300'
-            }`}
-          >
+      {/* Danh sách thành viên hiện tại */}
+      <Panel className="overflow-x-auto">
+        <table className="data-table">
+          <thead>
             <tr>
-              <th className="p-3.5">Tên thành viên</th>
-              <th className="p-3.5">Email</th>
-              <th className="p-3.5">Vai trò</th>
-              <th className="p-3.5 text-right">Thao tác</th>
+              <th className="sm:pl-5">Tên thành viên</th>
+              <th className="max-sm:hidden">Email</th>
+              <th>Vai trò</th>
+              <th className="text-right sm:pr-5">Thao tác</th>
             </tr>
           </thead>
-          <tbody className={isDark ? 'divide-y divide-slate-800/70' : 'divide-y divide-slate-200'}>
+          <tbody>
             {(usersList.length > 0 ? usersList : [currentUser]).map((u) => {
               const isCurrentSelf =
                 u.email.trim().toLowerCase() === currentUser.email.trim().toLowerCase();
@@ -566,47 +495,38 @@ export function AccountsTab({
 
               return (
                 <tr key={u.id}>
-                  <td className="p-3 font-bold">
-                    {u.name}
-                    {isCurrentSelf && (
-                      <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-semibold">
-                        Bạn
-                      </span>
-                    )}
+                  <td className="sm:pl-5">
+                    <span className="mr-2 font-semibold">{u.name}</span>
+                    {isCurrentSelf && <Badge tone="accent">Bạn</Badge>}
+                    <span className="block text-[13px] break-all text-muted sm:hidden">{u.email}</span>
                   </td>
-                  <td className={`p-3.5 font-mono font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                    {u.email}
-                  </td>
-                  <td className="p-3.5">
-                    <span
-                      className={`px-2.5 py-0.5 rounded font-bold text-xs ${
-                        isDark
-                          ? 'bg-cyan-500/15 text-cyan-300'
-                          : 'bg-sky-100 text-sky-900 border border-sky-300'
-                      }`}
-                    >
-                      {u.role}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right">
+                  <td className="text-muted max-sm:hidden">{u.email}</td>
+                  <td>{u.role}</td>
+                  <td className="text-right sm:pr-5">
                     {isCurrentSelf || isRootOwner ? (
-                      <span className="text-[11px] text-slate-500 italic">
+                      <span className="text-[13px] text-muted">
                         {isCurrentSelf ? 'Đang đăng nhập' : 'Chủ nhà gốc'}
                       </span>
                     ) : (
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
+                      <div className="inline-flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           onClick={() => setEditingUser(u)}
-                          className="px-2.5 py-1 rounded bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 transition"
+                          title="Sửa"
+                          aria-label={`Sửa ${u.name}`}
                         >
-                          Sửa
-                        </button>
-                        <button
+                          <Pencil size={16} />
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="icon"
                           onClick={() => handleDeleteUser(u)}
-                          className="px-2.5 py-1 rounded bg-red-500/15 text-red-400 hover:bg-red-500/25 transition"
+                          title="Xóa"
+                          aria-label={`Xóa ${u.name}`}
                         >
-                          Xóa
-                        </button>
+                          <Trash2 size={16} />
+                        </Button>
                       </div>
                     )}
                   </td>
@@ -615,7 +535,7 @@ export function AccountsTab({
             })}
           </tbody>
         </table>
-      </div>
-    </div>
+      </Panel>
+    </>
   );
 }
