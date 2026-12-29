@@ -33,6 +33,10 @@ Dự án gồm 4 thành phần chính:
   - Hiển thị dữ liệu cảm biến trực tiếp: **Nhiệt độ (°C)**, **Độ ẩm (%)**, **Cường độ ánh sáng (Lux)** và **Chuyển động (PIR)**.
 - **Kịch bản Tự động hóa (IF–THEN)**:
   - Thiết lập luật tự động theo ngưỡng cảm biến (`temperature`, `humidity`, `lux`, `motion`) với các toán tử `>`, `>=`, `<`, `<=`, `==` và các mẫu kích hoạt nhanh cho Wokwi.
+  - Luật theo giờ, chạy hằng ngày theo giờ Việt Nam: `Thời gian đạt 23:00`.
+  - Luật cảm biến chạy một lần mỗi khi điều kiện chuyển từ sai sang đúng, nên không giành quyền với người vừa tắt thiết bị bằng tay.
+- **Khách có thời hạn (`Guest`)**: mặc định chỉ được xem; chủ nhà cấp quyền điều khiển trong một số giờ và thu hồi bất cứ lúc nào.
+- **Chế độ tivi (Web)**: nút hình tivi trên thanh trên cùng phóng to chữ và công tắc để nhìn từ xa.
 - **Thống kê Điện năng tiêu thụ**:
   - Background worker tự động ghi nhận mức tiêu thụ mỗi 15 giây cho các thiết bị đang bật và online vào bảng `dbo.energy_logs`.
   - Trực quan hóa theo **24 giờ (Ngày) / 7 ngày (Tuần) / 30 ngày (Tháng)**, tính chi phí ước tính (~2.500 đ/kWh) và phân bổ công suất tức thời theo từng thiết bị.
@@ -136,6 +140,11 @@ smarthome/
    MQTT_PORT=1883
 
    PORT=3000
+
+   # Chỉ nhận chip của mình khi dùng broker công cộng (cách nhau bằng dấu phẩy)
+   ALLOWED_CHIP_IDS=QTRUNG000001
+   # Bật khi mở ra internet: mã OTP chỉ in ở terminal backend
+   # APP_ENV=production
    ```
    *(Tùy chọn)* Nếu muốn chạy MQTT Broker local bằng Docker thay vì `broker.emqx.io`:
    ```bash
@@ -202,17 +211,27 @@ Firmware ESP32 được cấu hình sẵn cho `CHIP_ID = "QTRUNG000001"` kết n
    ```bash
    cd mobile
    ```
-2. Kiểm tra địa chỉ máy chủ mặc định trong [`mobile/lib/services/api_service.dart`](mobile/lib/services/api_service.dart):
-   - Hiện tại `_baseUrl` được cấu hình trỏ tới URL backend trong constructor `ApiService._internal()`.
-   - Khi chạy local:
-     - Trên **Linux/macOS/Windows/Web**: dùng `http://127.0.0.1:3000/api/v1`.
-     - Trên **Android Emulator**: dùng `http://10.0.2.2:3000/api/v1` (hoặc cấu hình tunnel ngrok/IP LAN).
-   - Bạn cũng có thể thay đổi trực tiếp URL máy chủ trong tab **Cài Đặt** của ứng dụng sau khi đăng nhập.
+2. Khi chạy thử, app tự gọi backend trên máy tính: `http://127.0.0.1:3000` (Linux, Chrome) hoặc `http://10.0.2.2:3000` (máy ảo Android). Với điện thoại thật dùng chung Wi-Fi, truyền địa chỉ IP của máy tính:
+   ```bash
+   flutter run --dart-define=API_URL=http://<IP_MAY_TINH>:3000/api/v1
+   ```
+   Bản phát hành (`flutter build apk`) dùng địa chỉ trong [`api_service.dart`](mobile/lib/services/api_service.dart). Có thể đổi địa chỉ trong tab **Cài đặt** sau khi đăng nhập.
 3. Tải dependencies và chạy ứng dụng:
    ```bash
    flutter pub get
    flutter run
    ```
+
+---
+
+### Chạy kiểm thử
+
+```bash
+cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket
+cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách
+```
+
+[`backend/tests/e2e.py`](backend/tests/e2e.py) thử toàn bộ luồng (đăng nhập, quyền, MQTT, tự động hóa). Script tạo dữ liệu thử, nên chỉ chạy với database và broker riêng để kiểm thử, qua hai biến `API_URL` và `MQTT_ADDR`.
 
 ---
 
@@ -241,6 +260,7 @@ Firmware ESP32 được cấu hình sẵn cho `CHIP_ID = "QTRUNG000001"` kết n
 | | `POST /api/v1/ai/suggestions/{id}/apply` | Áp dụng gợi ý (tạo automation hoặc bật/tắt ngay) |
 | | `POST /api/v1/ai/suggestions/{id}/dismiss` | Bỏ qua gợi ý |
 | **Người dùng** | `GET/POST /api/v1/users`, `PUT/DELETE /api/v1/users/{id}` | Quản lý tài khoản phụ (`Admin`, `Member`, `Guest`) |
+| **Khách** | `GET/POST /api/v1/guests`, `POST /api/v1/guests/{id}/revoke` | Cấp và thu hồi quyền điều khiển có thời hạn |
 
 ---
 

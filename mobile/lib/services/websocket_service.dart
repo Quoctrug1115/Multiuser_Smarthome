@@ -54,15 +54,23 @@ class WebSocketService extends ChangeNotifier {
 
     try {
       _channel?.sink.close();
-      _channel = WebSocketChannel.connect(Uri.parse(targetUrl));
+      final channel = WebSocketChannel.connect(Uri.parse(targetUrl));
+      _channel = channel;
+      // Lỗi kết nối đã được stream bên dưới xử lý, không để thành lỗi chưa bắt
+      channel.ready.ignore();
       _isConnected = true;
       _statusController.add(true);
       notifyListeners();
 
-      _channel!.stream.listen(
+      // Kênh cũ đóng lại thì không được ngắt kênh mới
+      void onClosed() {
+        if (identical(channel, _channel)) _handleDisconnect();
+      }
+
+      channel.stream.listen(
         (message) => _handleIncomingMessage(message),
-        onDone: _handleDisconnect,
-        onError: (_) => _handleDisconnect(),
+        onDone: onClosed,
+        onError: (_) => onClosed(),
       );
     } catch (_) {
       _handleDisconnect();

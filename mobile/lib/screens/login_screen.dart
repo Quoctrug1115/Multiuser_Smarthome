@@ -52,6 +52,8 @@ class _LoginScreenState extends State<LoginScreen> {
         await api.login(email, password);
         WebSocketService().connect(api.wsUrl);
         if (!mounted) return;
+        // Thông báo của phiên cũ không được theo sang trang chính
+        ScaffoldMessenger.of(context).clearSnackBars();
         Navigator.pushReplacementNamed(context, '/main');
       } else {
         await api.register(_nameController.text.trim(), email, password);

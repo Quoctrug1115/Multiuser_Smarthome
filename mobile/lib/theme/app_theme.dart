@@ -60,6 +60,19 @@ ThemeData buildAppTheme(bool isDark) {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: surface,
+      hourMinuteColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? primary
+            : AppColors.getSurfaceLight(isDark),
+      ),
+      hourMinuteTextColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? onPrimary : text,
+      ),
+      dialBackgroundColor: AppColors.getSurfaceLight(isDark),
+      entryModeIconColor: text,
+    ),
     snackBarTheme: const SnackBarThemeData(
       contentTextStyle: TextStyle(
         fontFamily: 'BeVietnamPro',

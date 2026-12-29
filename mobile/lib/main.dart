@@ -10,7 +10,11 @@ import 'screens/login_screen.dart';
 import 'screens/main_tab_screen.dart';
 import 'screens/user_management_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Còn phiên đã lưu thì vào thẳng trang chính
+  final hasSession = await ApiService().restoreSession();
+
   runApp(
     MultiProvider(
       providers: [
@@ -18,13 +22,15 @@ void main() {
         ChangeNotifierProvider(create: (_) => WebSocketService()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
-      child: const SmartHomeApp(),
+      child: SmartHomeApp(startOnMain: hasSession),
     ),
   );
 }
 
 class SmartHomeApp extends StatefulWidget {
-  const SmartHomeApp({super.key});
+  final bool startOnMain;
+
+  const SmartHomeApp({super.key, this.startOnMain = false});
 
   @override
   State<SmartHomeApp> createState() => _SmartHomeAppState();
@@ -32,14 +38,43 @@ class SmartHomeApp extends StatefulWidget {
 
 class _SmartHomeAppState extends State<SmartHomeApp>
     with WidgetsBindingObserver {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final api = ApiService();
+    api.onSessionExpired = _returnToLogin;
+    // Kiểm tra phiên đã lưu ở nền; mất mạng thì vẫn giữ phiên
+    if (widget.startOnMain) api.fetchCurrentUser().catchError((_) {});
+  }
+
+  void _returnToLogin() {
+    WebSocketService().disconnect();
+    _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+      '/login',
+      (route) => false,
+    );
+    // Nhiều yêu cầu cùng bị từ chối sẽ xếp hàng nhiều thông báo, chỉ giữ một
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _messengerKey.currentState
+        ?..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+            ),
+            backgroundColor: AppColors.accent,
+          ),
+        );
+    });
   }
 
   @override
   void dispose() {
+    ApiService().onSessionExpired = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -70,18 +105,30 @@ class _SmartHomeAppState extends State<SmartHomeApp>
       child: BackdropGroup(child: child),
     );
 
+    final routes = <String, WidgetBuilder>{
+      '/login': (context) => page(const LoginScreen()),
+      '/main': (context) => page(const MainTabScreen()),
+      '/users': (context) => page(const UserManagementScreen()),
+    };
+    final firstRoute = widget.startOnMain ? '/main' : '/login';
+
     return MaterialApp(
+      navigatorKey: _navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
       title: 'SmartHome',
       debugShowCheckedModeBanner: false,
       themeMode: themeProvider.themeMode,
       theme: buildAppTheme(false),
       darkTheme: buildAppTheme(true),
-      initialRoute: '/login',
-      routes: {
-        '/login': (context) => page(const LoginScreen()),
-        '/main': (context) => page(const MainTabScreen()),
-        '/users': (context) => page(const UserManagementScreen()),
-      },
+      initialRoute: firstRoute,
+      routes: routes,
+      // Trên web, địa chỉ cũ (#/login) không được đè lên lựa chọn ở trên
+      onGenerateInitialRoutes: (_) => [
+        MaterialPageRoute(
+          settings: RouteSettings(name: firstRoute),
+          builder: routes[firstRoute]!,
+        ),
+      ],
     );
   }
 }

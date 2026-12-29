@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/smarthome_models.dart';
 
@@ -44,6 +45,63 @@ class ApiService extends ChangeNotifier {
       _currentUser != null ? UserProfile.fromJson(_currentUser!) : null;
 
   bool get isAuthenticated => _token != null && _token!.isNotEmpty;
+
+  /// Gọi khi máy chủ từ chối phiên đang dùng, để đưa người dùng về đăng nhập.
+  VoidCallback? onSessionExpired;
+
+  // ==================== LƯU PHIÊN ĐĂNG NHẬP ====================
+
+  static const _tokenKey = 'session_token';
+  static const _userKey = 'session_user';
+  static const _serverKey = 'session_server';
+
+  /// Khôi phục phiên đã lưu khi mở app. Trả về true nếu có phiên để dùng.
+  /// Không chờ mạng: phiên hết hạn sẽ được phát hiện ở yêu cầu đầu tiên.
+  Future<bool> restoreSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_tokenKey) ?? '';
+      if (token.isEmpty) return false;
+      final user = jsonDecode(prefs.getString(_userKey) ?? '{}');
+      final server = prefs.getString(_serverKey) ?? '';
+      _token = token;
+      _currentUser = user is Map ? JsonMap.from(user) : {};
+      // Địa chỉ truyền bằng --dart-define vẫn được ưu tiên
+      if (server.isNotEmpty && _envBaseUrl.isEmpty) _baseUrl = server;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('Không đọc được phiên đăng nhập đã lưu: $e');
+      return false;
+    }
+  }
+
+  /// Ghi phiên hiện tại xuống máy; đã đăng xuất thì xóa.
+  Future<void> _persistSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = _token;
+      if (token == null) {
+        await Future.wait([
+          prefs.remove(_tokenKey),
+          prefs.remove(_userKey),
+          prefs.remove(_serverKey),
+        ]);
+        return;
+      }
+      await Future.wait([
+        prefs.setString(_tokenKey, token),
+        prefs.setString(_userKey, jsonEncode(_currentUser ?? {})),
+        // Chỉ nhớ địa chỉ máy chủ khi người dùng đã tự đổi
+        if (_baseUrl != _defaultBaseUrl())
+          prefs.setString(_serverKey, _baseUrl)
+        else
+          prefs.remove(_serverKey),
+      ]);
+    } catch (e) {
+      debugPrint('Không lưu được phiên đăng nhập: $e');
+    }
+  }
 
   /// Tự động suy ra WebSocket URL tương ứng từ REST API Base URL
   String get wsUrl {
@@ -94,6 +152,7 @@ class ApiService extends ChangeNotifier {
     }
     _baseUrl = clean;
     notifyListeners();
+    if (isAuthenticated) _persistSession();
   }
 
   Map<String, String> get _headers => {
@@ -114,8 +173,14 @@ class ApiService extends ChangeNotifier {
   }
 
   dynamic _parseResponse(http.Response res) {
-    if (res.statusCode == 401) {
-      logout();
+    // Chỉ yêu cầu có gửi token mới là "hết phiên"; 401 khi đăng nhập là sai
+    // mật khẩu và được báo bằng nội dung của máy chủ ở bên dưới.
+    final sentAuth = res.request?.headers['Authorization'];
+    if (res.statusCode == 401 && sentAuth != null) {
+      if (sentAuth == 'Bearer $_token') {
+        logout();
+        onSessionExpired?.call();
+      }
       throw Exception('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     }
 
@@ -186,6 +251,7 @@ class ApiService extends ChangeNotifier {
         };
       }
       notifyListeners();
+      await _persistSession();
       // Đồng bộ lại thông tin mới nhất từ /auth/me
       await fetchCurrentUser().catchError((_) {});
     }
@@ -208,17 +274,21 @@ class ApiService extends ChangeNotifier {
 
   Future<void> fetchCurrentUser() async {
     if (!isAuthenticated) return;
+    final sentToken = _token;
     final res = await http.get(
       Uri.parse('$_baseUrl/auth/me'),
       headers: _headers,
     );
     final data = _parseResponse(res);
+    // Đã đăng xuất hoặc đổi tài khoản trong lúc chờ thì bỏ kết quả này
+    if (_token != sentToken) return;
     if (data is Map) {
       final userMap = data['user'] is Map
           ? JsonMap.from(data['user'])
           : JsonMap.from(data);
       _currentUser = {...?_currentUser, ...userMap};
       notifyListeners();
+      await _persistSession();
     }
   }
 
@@ -260,6 +330,7 @@ class ApiService extends ChangeNotifier {
     _token = null;
     _currentUser = null;
     notifyListeners();
+    _persistSession();
   }
 
   // ==================== 2. HOUSES & ROOMS (MULTI-TENANT) ====================

@@ -15,6 +15,8 @@ class AutomationScreen extends StatefulWidget {
 }
 
 class _AutomationScreenState extends State<AutomationScreen> {
+  static const _timeMetric = 'Theo giờ';
+
   final ApiService _api = ApiService();
   JsonList _rules = [];
   List<Device> _devices = [];
@@ -75,12 +77,19 @@ class _AutomationScreenState extends State<AutomationScreen> {
         ? _devices.first.name
         : 'Quạt Phòng Khách';
     String targetAction = 'ON';
+    TimeOfDay triggerTime = const TimeOfDay(hour: 23, minute: 0);
+    String? saveError;
+    bool saving = false;
+
+    String two(int n) => n.toString().padLeft(2, '0');
+    String timeText() => '${two(triggerTime.hour)}:${two(triggerTime.minute)}';
 
     final cyan = AppColors.getPrimary(isDark);
 
     void syncTextsFromBuilder() {
-      condCtrl.text =
-          '$sensorMetric $operatorSymbol ${thresholdCtrl.text.trim()}';
+      condCtrl.text = sensorMetric == _timeMetric
+          ? 'Thời gian đạt ${timeText()}'
+          : '$sensorMetric $operatorSymbol ${thresholdCtrl.text.trim()}';
       actionCtrl.text =
           '${targetAction == "ON" ? "Bật" : "Tắt"} $targetDeviceName ($targetAction)';
     }
@@ -172,13 +181,14 @@ class _AutomationScreenState extends State<AutomationScreen> {
                         flex: 3,
                         child: DropdownButtonFormField<String>(
                           value: sensorMetric,
+                          isExpanded: true,
                           dropdownColor: AppColors.getSurface(isDark),
                           style: TextStyle(
                             color: AppColors.getTextPrimary(isDark),
                             fontSize: 13,
                           ),
                           decoration: const InputDecoration(
-                            labelText: 'Cảm biến',
+                            labelText: 'Điều kiện',
                             isDense: true,
                           ),
                           items: const [
@@ -198,6 +208,13 @@ class _AutomationScreenState extends State<AutomationScreen> {
                               value: 'Chuyển động',
                               child: Text('Chuyển động'),
                             ),
+                            DropdownMenuItem(
+                              value: _timeMetric,
+                              child: Text(
+                                _timeMetric,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                           onChanged: (val) {
                             if (val != null) {
@@ -210,51 +227,80 @@ class _AutomationScreenState extends State<AutomationScreen> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Expanded(
-                        flex: 2,
-                        child: DropdownButtonFormField<String>(
-                          value: operatorSymbol,
-                          dropdownColor: AppColors.getSurface(isDark),
-                          style: TextStyle(
-                            color: AppColors.getTextPrimary(isDark),
-                            fontSize: 13,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'So sánh',
-                            isDense: true,
-                          ),
-                          items: const [
-                            DropdownMenuItem(value: '>', child: Text('>')),
-                            DropdownMenuItem(value: '<', child: Text('<')),
-                            DropdownMenuItem(value: '==', child: Text('==')),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) {
+                      if (sensorMetric == _timeMetric)
+                        Expanded(
+                          flex: 3,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.schedule, size: 18),
+                            label: Text(timeText()),
+                            onPressed: () async {
+                              final picked = await showTimePicker(
+                                context: context,
+                                initialTime: triggerTime,
+                                helpText: 'Chạy hằng ngày lúc',
+                                cancelText: 'Hủy',
+                                confirmText: 'Chọn',
+                                builder: (context, child) => MediaQuery(
+                                  data: MediaQuery.of(context)
+                                      .copyWith(alwaysUse24HourFormat: true),
+                                  child: child!,
+                                ),
+                              );
+                              if (picked == null || !context.mounted) return;
                               setDialogState(() {
-                                operatorSymbol = val;
+                                triggerTime = picked;
                                 syncTextsFromBuilder();
                               });
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        flex: 2,
-                        child: TextField(
-                          controller: thresholdCtrl,
-                          keyboardType: TextInputType.number,
-                          style: TextStyle(
-                            color: AppColors.getTextPrimary(isDark),
-                            fontSize: 13,
+                            },
                           ),
-                          decoration: const InputDecoration(
-                            labelText: 'Ngưỡng',
-                            isDense: true,
+                        )
+                      else ...[
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<String>(
+                            value: operatorSymbol,
+                            dropdownColor: AppColors.getSurface(isDark),
+                            style: TextStyle(
+                              color: AppColors.getTextPrimary(isDark),
+                              fontSize: 13,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'So sánh',
+                              isDense: true,
+                            ),
+                            items: const [
+                              DropdownMenuItem(value: '>', child: Text('>')),
+                              DropdownMenuItem(value: '<', child: Text('<')),
+                              DropdownMenuItem(value: '==', child: Text('==')),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                setDialogState(() {
+                                  operatorSymbol = val;
+                                  syncTextsFromBuilder();
+                                });
+                              }
+                            },
                           ),
-                          onChanged: (_) => syncTextsFromBuilder(),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: thresholdCtrl,
+                            keyboardType: TextInputType.number,
+                            style: TextStyle(
+                              color: AppColors.getTextPrimary(isDark),
+                              fontSize: 13,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Ngưỡng',
+                              isDense: true,
+                            ),
+                            onChanged: (_) => syncTextsFromBuilder(),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                   if (_devices.isNotEmpty) ...[
@@ -345,6 +391,17 @@ class _AutomationScreenState extends State<AutomationScreen> {
                       labelText: 'Hành động thực thi (THEN)',
                     ),
                   ),
+                  if (saveError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      saveError!,
+                      style: TextStyle(
+                        color: AppColors.getDanger(isDark),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -358,27 +415,43 @@ class _AutomationScreenState extends State<AutomationScreen> {
                   backgroundColor: cyan,
                   foregroundColor: AppColors.getOnPrimary(isDark),
                 ),
-                onPressed: () async {
-                  if (nameCtrl.text.trim().isEmpty ||
-                      condCtrl.text.trim().isEmpty) {
-                    return;
-                  }
-                  Navigator.pop(ctx);
-                  try {
-                    await _api.createAutomation(
-                      nameCtrl.text.trim(),
-                      condCtrl.text.trim(),
-                      actionCtrl.text.trim(),
-                    );
-                    _showSnack('Đã lưu kịch bản vào Database');
-                    await _loadData();
-                  } catch (e) {
-                    _showSnack(
-                      e.toString().replaceFirst('Exception: ', ''),
-                      isError: true,
-                    );
-                  }
-                },
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (nameCtrl.text.trim().isEmpty ||
+                            condCtrl.text.trim().isEmpty) {
+                          setDialogState(
+                            () => saveError =
+                                'Vui lòng nhập tên kịch bản và điều kiện.',
+                          );
+                          return;
+                        }
+                        setDialogState(() {
+                          saveError = null;
+                          saving = true;
+                        });
+                        try {
+                          await _api.createAutomation(
+                            nameCtrl.text.trim(),
+                            condCtrl.text.trim(),
+                            actionCtrl.text.trim(),
+                          );
+                        } catch (e) {
+                          // Giữ hộp thoại mở để người dùng sửa lại
+                          if (!ctx.mounted) return;
+                          setDialogState(() {
+                            saving = false;
+                            saveError = e.toString().replaceFirst(
+                              'Exception: ',
+                              '',
+                            );
+                          });
+                          return;
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        _showSnack('Đã lưu kịch bản vào Database');
+                        await _loadData();
+                      },
                 child: const Text(
                   'Lưu kịch bản',
                   style: TextStyle(fontWeight: FontWeight.w600),

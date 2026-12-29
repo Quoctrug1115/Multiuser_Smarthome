@@ -80,6 +80,9 @@ class HomeDeviceCard extends StatelessWidget {
     final isOn = isDeviceOn(device);
     final isOnline = device['is_online'] != false;
     final lit = isOn && isOnline && !isSensor;
+    // Quyền theo từng thiết bị do backend trả về (khách có thời hạn)
+    final deviceRight = device['can_control'];
+    final allowed = deviceRight is bool ? deviceRight : canControl;
 
     final text = AppColors.getTextPrimary(isDark);
     final muted = AppColors.getTextSecondary(isDark);
@@ -125,7 +128,7 @@ class HomeDeviceCard extends StatelessWidget {
                       label: name,
                       child: Switch(
                         value: isOn,
-                        onChanged: (canControl && isOnline)
+                        onChanged: (allowed && isOnline)
                             ? (val) => onToggle(val)
                             : null,
                       ),
@@ -208,6 +211,11 @@ class HomeDeviceCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: small,
                   ),
+                  if (!allowed && !isSensor)
+                    Text(
+                      'Bạn chỉ có quyền xem',
+                      style: small.copyWith(fontWeight: FontWeight.w600),
+                    ),
                   if (!isOnline)
                     Text(
                       'Mất kết nối',
