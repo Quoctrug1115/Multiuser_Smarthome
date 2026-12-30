@@ -37,6 +37,10 @@ Dự án gồm 4 thành phần chính:
   - Luật nhiều điều kiện (tối đa 4), nối bằng chữ "và", phải đúng cùng lúc mới chạy: `Chuyển động == 1 và Ánh sáng < 300 và từ 18:00 đến 23:00`. Các số liệu phải đến từ cùng một ESP32. Luật có cả giờ chạy lẫn cảm biến thì tới giờ mới xét số liệu của 2 phút gần nhất.
   - Luật cảm biến chạy một lần mỗi khi điều kiện chuyển từ sai sang đúng, nên không giành quyền với người vừa tắt thiết bị bằng tay.
 - **Kịch bản một chạm**: một nút bật/tắt nhiều thiết bị, có sẵn mẫu "Đi ngủ", "Ra khỏi nhà", "Về nhà". Chủ nhà và Admin tạo, mọi thành viên trừ Khách chạy được. Thiết bị mất kết nối được báo lại.
+- **Chế độ vắng nhà**: mọi thành viên trừ Khách bật/tắt được ở Tổng quan; Chủ nhà và Admin sửa cài đặt. Tắt sẵn.
+  - Bắt đầu canh sau 5 phút. Cảm biến thấy chuyển động thì báo cả nhà, mỗi cảm biến tối đa 15 phút một lần. Mất kết nối quá 10 phút thì báo là đang không canh được chỗ đó.
+  - Các đèn đã chọn tự bật/tắt như có người ở (mặc định 18:00–22:30, mỗi ngày lệch một chút). Có thể chạy kèm một kịch bản một chạm, ví dụ "Ra khỏi nhà".
+  - Đây là lớp báo thêm, **không thay cho hệ thống chống trộm**. Theo dõi người thân bằng cảm biến vẫn chạy khi vắng nhà.
 - **Lịch sử hoạt động**: ai, luật nào, kịch bản nào hay công tắc nào đã bật/tắt thiết bị và lúc nào, lọc được theo thiết bị và cách bật. Khách không xem được.
 - **Khách có thời hạn (`Guest`)**: mặc định chỉ được xem; chủ nhà cấp quyền điều khiển trong một số giờ và thu hồi bất cứ lúc nào.
 - **Sổ sức khỏe gia đình**: huyết áp, nhịp tim, SpO2, nhiệt độ, đường huyết, cân nặng, kèm biểu đồ 7/30/90 ngày và cảnh báo khi vượt ngưỡng.
@@ -44,6 +48,8 @@ Dự án gồm 4 thành phần chính:
   - Hồ sơ của người không có tài khoản (ông bà, trẻ nhỏ) do Chủ nhà và Admin quản lý.
   - Chỉ để theo dõi, không chẩn đoán và không thay thế bác sĩ. Ngưỡng mặc định dành cho người từ 18 tuổi và sửa được cho từng người. Ngưỡng SpO2, nhịp tim và nhiệt độ là **giá trị tạm, cần người có chuyên môn y tế xác nhận**.
 - **Nhắc uống thuốc**: lịch theo giờ và ngày trong tuần, ghi ai đã xác nhận, có thể bật đèn để nhắc. Quá 30 phút chưa xác nhận thì báo người được chia sẻ. Điện thoại Android vẫn nhắc khi tắt app; thông báo không ghi tên người hay tên thuốc.
+  - **Báo sắp hết thuốc**: nhập số viên đang có, mỗi lần bấm "Đã uống" thì trừ đi. Còn đủ dưới 5 ngày thì nhắc mua. Số này chỉ đúng khi xác nhận đủ các lần uống.
+- **Nhắc lịch tái khám**: thêm tay hoặc đọc từ giấy khám ("tái khám ngày 10/01/2027", "tái khám sau 2 tuần"). Báo người được xem hồ sơ từ 8:00 sáng hôm trước; điện thoại Android nhắc lúc 19:00 tối hôm trước kể cả khi tắt app hoặc mất mạng.
 - **Theo dõi bằng cảm biến trong nhà**: tự bật cho từng người, báo khi lâu không thấy chuyển động, phòng quá nóng hoặc quá ẩm liên tục 10 phút, và báo riêng khi cảm biến mất kết nối. Cảm biến chỉ biết có người, không biết là ai.
 - **Báo cáo mang đi khám**: gom số đo, biểu đồ, các lần vượt ngưỡng và tình hình uống thuốc trong 30 ngày, 90 ngày hoặc 6 tháng. Web in ra giấy hoặc lưu PDF, mobile tạo file PDF để gửi hoặc in. Không tính số đo giả lập.
 - **Xu hướng sức khỏe**: so trung bình 7 ngày qua với mức thường ngày của **chính người đó** (4 tuần trước). Cần ít nhất 3 ngày đo trong tuần này và 5 ngày trước đó; không trộn hai cách đo, bỏ số giả lập và số chép từ giấy khám. Không chẩn đoán, không gây cảnh báo. Mức lệch tối thiểu (huyết áp và nhịp tim 5 đơn vị, SpO2 1,5%, nhiệt độ 0,3°C, cân nặng 1 kg, đường huyết 0,5 mmol/L) là **giá trị tạm, cần người có chuyên môn y tế xác nhận**.
@@ -55,7 +61,9 @@ Dự án gồm 4 thành phần chính:
 - **Chế độ tivi (Web)**: nút hình tivi trên thanh trên cùng phóng to chữ và công tắc để nhìn từ xa.
 - **Thống kê Điện năng tiêu thụ**:
   - Background worker tự động ghi nhận mức tiêu thụ mỗi 15 giây cho các thiết bị đang bật và online vào bảng `dbo.energy_logs`.
-  - Trực quan hóa theo **24 giờ (Ngày) / 7 ngày (Tuần) / 30 ngày (Tháng)**, tính chi phí ước tính (~2.500 đ/kWh) và phân bổ công suất tức thời theo từng thiết bị.
+  - Trực quan hóa theo **24 giờ (Ngày) / 7 ngày (Tuần) / 30 ngày (Tháng)**, tính chi phí ước tính và phân bổ công suất tức thời theo từng thiết bị.
+  - Công suất từng thiết bị nhập được khi thêm hoặc sửa. Để trống thì dùng mức thường gặp của loại thiết bị.
+  - **Hạn mức tiền điện**: đặt mức mỗi tháng và giá điện trung bình (mặc định 2.500 đ/kWh), xem dự báo cuối tháng, báo cả nhà khi dùng tới 80% và khi vượt. Chỉ tính thiết bị trong app, không phải cả hóa đơn, và không tính giá bậc thang. Giá trung bình lấy bằng tổng tiền trên hóa đơn chia cho số kWh.
 - **Trung tâm Trí tuệ Nhân tạo (AI)**:
   - **Phát hiện bất thường (Z-Score)**: Kiểm tra biến động dữ liệu cảm biến (`Z-Score > 3.0`), hỗ trợ nút kiểm thử/mô phỏng bất thường trên dữ liệu cảm biến thật.
   - **Gợi ý thông minh**: Khai phá thói quen bật/tắt theo khung giờ (`HABIT`), đề xuất tiện nghi theo cảm biến (`COMFORT`) và đề xuất tắt thiết bị để tiết kiệm điện (`ENERGY`).
@@ -79,10 +87,10 @@ smarthome/
 │       ├── mqtt/               # worker (kết nối, phân loại gói tin), state_sync, availability, telemetry, discovery, sos, measure (đo sức khỏe)
 │       ├── ws/socket.rs        # WebSocket realtime
 │       ├── ai/                 # Phát hiện bất thường Z-Score & khai phá thói quen
-│       ├── controllers/        # Auth, House, Room, Device, Automation, Scene (kịch bản một chạm), Activity (lịch sử bật/tắt), Energy, AI, User, Guest, health/ (sổ sức khỏe)
+│       ├── controllers/        # Auth, House, Room, Device, Automation, Scene (kịch bản một chạm), Activity (lịch sử bật/tắt), Away (vắng nhà), Energy, EnergyBudget (hạn mức), AI, User, Guest, health/ (sổ sức khỏe)
 │       ├── db/                 # Kết nối (pool), bổ sung bảng/cột (schema) & smarthome.sql
 │       ├── models/             # Structs & DTOs
-│       └── services/           # JWT, phiên đăng nhập, chặn dò mật khẩu, RBAC, nhật ký thiết bị, đo điện năng, health_* (quyền xem, ngưỡng, cảnh báo sức khỏe), hẹn giờ nhắc thuốc, theo dõi cảm biến trong nhà, SOS, thông báo đẩy, phiên đo bằng ESP32
+│       └── services/           # JWT, phiên đăng nhập, chặn dò mật khẩu, RBAC, nhật ký thiết bị, đo điện năng, health_* (quyền xem, ngưỡng, cảnh báo sức khỏe), hẹn giờ nhắc thuốc và tái khám, theo dõi cảm biến trong nhà, vắng nhà, hạn mức tiền điện, SOS, thông báo đẩy, phiên đo bằng ESP32
 ├── esp32_firmware/              # Firmware ESP32 (PlatformIO + Wokwi)
 │   ├── platformio.ini
 │   ├── diagram.json             # Sơ đồ phần cứng Wokwi (ESP32, LED, Button, DHT22, LDR, PIR)
@@ -317,9 +325,9 @@ cd backend && bash backup/backup.sh
 ### Chạy kiểm thử
 
 ```bash
-cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng và xu hướng sức khỏe, lịch uống thuốc, theo dõi cảm biến trong nhà, SOS, phiên đo bằng ESP32
-cd web && npm test             # câu điều kiện của luật, kịch bản một chạm, đọc file Excel, định dạng số đo
-cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, quét giấy khám, kịch bản một chạm, lịch nhắc thuốc trên điện thoại, màn SOS, màn đo bằng cảm biến
+cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng và xu hướng sức khỏe, lịch uống thuốc, theo dõi cảm biến trong nhà, vắng nhà, hạn mức tiền điện, SOS, phiên đo bằng ESP32
+cd web && npm test             # câu điều kiện của luật, kịch bản một chạm, đọc file Excel, định dạng số đo, tiền điện, vắng nhà
+cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, quét giấy khám, kịch bản một chạm, lịch nhắc thuốc trên điện thoại, tiền điện, vắng nhà, màn SOS, màn đo bằng cảm biến
 cd esp32_firmware && pio test -e native   # tính nhịp tim và SpO2 từ tín hiệu mẫu, không cần chip
 ```
 
@@ -339,7 +347,7 @@ bash backend/tests/run_e2e.sh
 
 | Nhóm | Method & Endpoint | Mô tả |
 | :--- | :--- | :--- |
-| **WebSocket** | `GET /ws?token=<JWT>` | Nhận sự kiện realtime `SENSOR_UPDATE`, `DEVICE_UPDATE`, `AI_ALERT`, `AI_SUGGESTION`, `HEALTH_ALERT`, `HEALTH_CHANGED`, `MEDICATION_DUE` (ba loại này chỉ gửi cho người được xem hồ sơ), `SOS_CHANGED` (thành viên trong nhà, trừ Khách) và gửi `TOGGLE_DEVICE` |
+| **WebSocket** | `GET /ws?token=<JWT>` | Nhận sự kiện realtime `SENSOR_UPDATE`, `DEVICE_UPDATE`, `AI_ALERT`, `AI_SUGGESTION`, `HEALTH_ALERT`, `HEALTH_CHANGED`, `MEDICATION_DUE` (ba loại này chỉ gửi cho người được xem hồ sơ), `SOS_CHANGED`, `AWAY_CHANGED` (thành viên trong nhà, trừ Khách) và gửi `TOGGLE_DEVICE` |
 | **Auth** | `POST /api/v1/auth/register` | Đăng ký tài khoản Chủ nhà (`Owner`) |
 | | `POST /api/v1/auth/login` | Đăng nhập và nhận JWT token |
 | | `POST /api/v1/auth/logout` | Đăng xuất, hủy phiên ở máy chủ |
@@ -356,6 +364,9 @@ bash backend/tests/run_e2e.sh
 | | `GET/POST /api/v1/scenes`, `PUT/DELETE /api/v1/scenes/{id}` | Kịch bản một chạm: `{"name", "actions": [{"device_id", "is_on"}]}` |
 | | `POST /api/v1/scenes/{id}/run` | Chạy kịch bản, trả về số thiết bị đã gửi lệnh và tên thiết bị mất kết nối |
 | **Điện năng** | `GET /api/v1/energy/analytics?period=day\|week\|month` | Thống kê sản lượng (kWh), chi phí và công suất đỉnh |
+| | `GET/PUT /api/v1/energy/budget` | Tiền điện tháng này, dự báo, đơn giá và hạn mức. Khách không xem được; chỉ Chủ nhà và Admin sửa |
+| **Vắng nhà** | `GET/PUT /api/v1/away` | Trạng thái và cảm biến đang canh; bật/tắt bằng `{"is_on"}` |
+| | `PUT /api/v1/away/settings` | `{"lights", "lights_from", "lights_to", "scene_id"}`, chỉ Chủ nhà và Admin |
 | **AI** | `GET /api/v1/ai/alerts` | Danh sách cảnh báo bất thường Z-Score |
 | | `POST /api/v1/ai/simulate-anomaly` | Kiểm thử phát hiện bất thường trên cảm biến thật |
 | | `GET /api/v1/ai/suggestions` | Danh sách gợi ý thông minh đang chờ duyệt |
@@ -371,6 +382,8 @@ bash backend/tests/run_e2e.sh
 | | `GET/POST /api/v1/health/profiles/{id}/documents`, `GET /api/v1/health/documents/{id}/image`, `DELETE /api/v1/health/documents/{id}` | Giấy khám: danh sách, lưu ảnh kèm chỉ số, xem ảnh, xóa |
 | | `GET /api/v1/health/profiles/{id}/export` | Tải toàn bộ dữ liệu của một hồ sơ |
 | | `GET/POST /api/v1/health/profiles/{id}/medications`, `PUT/DELETE /api/v1/health/medications/{id}` | Thuốc và lịch uống |
+| | `POST /api/v1/health/medications/{id}/stock` | Nhập số viên đang có hoặc cộng thêm khi mới mua |
+| | `GET/POST /api/v1/health/profiles/{id}/appointments`, `PUT/DELETE /api/v1/health/appointments/{id}` | Lịch tái khám |
 | | `GET /api/v1/health/profiles/{id}/doses`, `POST /api/v1/health/medications/{id}/doses` | Các lần uống hôm nay; xác nhận, bỏ qua hoặc hoàn tác |
 | | `GET/PUT /api/v1/health/profiles/{id}/care` | Theo dõi bằng cảm biến trong nhà: cài đặt và số liệu mới nhất |
 | | `POST /api/v1/health/profiles/{id}/measure` | Bắt đầu đo bằng ESP32 (`{"chip_id"}`), trả về mã phiên |
