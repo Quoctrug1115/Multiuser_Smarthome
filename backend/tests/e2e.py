@@ -12,12 +12,16 @@ MQTT_USER/MQTT_PASS là tài khoản backend của broker thử; ESP32 giả dù
 Muốn kiểm tra cả thông báo đẩy thì thêm FCM_PORT=<cổng trống>: script đóng vai máy chủ Firebase ở
 cổng đó. Backend thử phải chạy với FCM_ENDPOINT=http://127.0.0.1:<cổng> và FCM_SERVICE_ACCOUNT là một
 file khóa tự tạo có token_uri=http://127.0.0.1:<cổng>/token. Không dùng khóa Firebase thật.
+
+Có thêm SQL_CONTAINER (container SQL Server thử) và MSSQL_SA_PASSWORD thì kiểm tra được cả những việc
+phải chờ nhiều ngày, bằng cách lùi ngày trong database thử.
 """
 import base64
 import json
 import os
 import socket
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -69,6 +73,15 @@ def call(method, path, body=None, token=None, headers=None):
         return status, json.loads(raw)
     except ValueError:
         return status, raw.decode(errors="replace")
+
+
+SQL_CONTAINER = os.environ.get("SQL_CONTAINER")
+
+
+def sql(text):
+    """Chạy câu lệnh trên database thử, để không phải chờ nhiều ngày."""
+    subprocess.run(["docker", "exec", "-i", "-e", "SQLCMDPASSWORD=" + os.environ["MSSQL_SA_PASSWORD"], SQL_CONTAINER, "/opt/mssql-tools18/bin/sqlcmd",
+                    "-C", "-b", "-I", "-f", "65001", "-S", "localhost", "-U", "sa", "-d", "smarthome_e2e", "-Q", text], check=True, stdout=subprocess.DEVNULL)
 
 
 class Esp32:
@@ -551,8 +564,48 @@ status, _ = call("DELETE", f"/health/documents/{doc['id']}", token=u)
 check("xóa giấy khám xóa cả ảnh và số đo của nó", status == 204 and raw_image(doc["id"], u)[0] == 404 and len(call("GET", f"{H}/{pid}/readings?days=30", token=u)[1]) == readings_before)
 check("để lại một tờ để thử xóa cả hồ sơ", call("POST", D, paper, u)[0] == 201)
 
-print("\n-- Sức khỏe: nhắc uống thuốc")
+print("\n-- Sức khỏe: lịch tái khám")
 VN = timezone(timedelta(hours=7))
+P = f"{H}/{pid}/appointments"
+day = lambda n: (datetime.now(VN) + timedelta(days=n)).strftime("%Y-%m-%d")
+visit = {"due_on": day(10), "due_time": "08:30", "place": "Bệnh viện Quận 1", "note": "Nhịn ăn sáng"}
+status, ap = call("POST", P, visit, w)
+check("người nhập giúp thêm được lịch", status == 201, ap)
+aid = ap["id"]
+visits = lambda token=u: call("GET", P, token=token)[1]
+check("lịch hẹn đủ thông tin", visits() == [{**visit, "id": aid, "done": False}], visits())
+leaks = [who for who, t in {"Chủ nhà": a, "Khách": v, "hộ khác": b}.items() if [call("GET", P, token=t)[0], call("POST", P, visit, t)[0], call("PUT", f"/health/appointments/{aid}", visit, t)[0], call("DELETE", f"/health/appointments/{aid}", token=t)[0]] != [404] * 4]
+check("người không được chia sẻ không thấy, không sửa được lịch", not leaks, leaks)
+share([{"user_id": w_id, "can_edit": False}])
+check("người chỉ xem thấy nhưng không sửa được lịch", len(visits(w)) == 1 and [call("POST", P, visit, w)[0], call("PUT", f"/health/appointments/{aid}", visit, w)[0], call("DELETE", f"/health/appointments/{aid}", token=w)[0]] == [403] * 3)
+bad = [call("POST", P, {**visit, **x}, u)[0] for x in ({"due_on": day(-1)}, {"due_on": day(4000)}, {"due_time": "25:00"}, {"place": "x" * 201})]
+check("lịch hẹn sai bị từ chối", bad == [400] * 4, bad)
+check("dời lịch và xác nhận đã khám", call("PUT", f"/health/appointments/{aid}", {**visit, "due_on": day(12), "due_time": None, "done": True}, u)[0] == 204 and (visits()[0]["due_on"], visits()[0]["due_time"], visits()[0]["done"]) == (day(12), None, True), visits())
+check("không dời về ngày đã qua", call("PUT", f"/health/appointments/{aid}", {**visit, "due_on": day(-2)}, u)[0] == 400)
+check("bản xuất có lịch hẹn", call("GET", f"{H}/{pid}/export", token=u)[1]["appointments"][0]["place"] == "Bệnh viện Quận 1")
+check("xóa lịch", call("DELETE", f"/health/appointments/{aid}", token=u)[0] == 204 and visits() == [])
+docs_before = len(call("GET", D, token=u)[1])
+check("ngày tái khám sai thì không lưu giấy", call("POST", D, {**paper, "follow_up_on": day(-1)}, u)[0] == 400 and len(call("GET", D, token=u)[1]) == docs_before and visits() == [])
+status, doc = call("POST", D, {**paper, "follow_up_on": day(14)}, u)
+check("lưu giấy khám tạo luôn lịch tái khám", status == 201 and [(x["due_on"], x["place"]) for x in visits()] == [(day(14), "Bệnh viện Quận 1")], visits())
+call("DELETE", f"/health/documents/{doc['id']}", token=u)
+check("xóa giấy khám vẫn giữ lịch hẹn", len(visits()) == 1)
+visit_alerts = lambda who: [e["data"] for e in sockets[who].events if e["type"] == "HEALTH_ALERT" and e["data"]["kind"] == "appointment"]
+call("POST", P, {**visit, "due_on": day(1)}, u)
+if SQL_CONTAINER:
+    # Trước 8 giờ sáng chỉ nhắc lịch của hôm nay, từ 8 giờ thì nhắc lịch ngày mai
+    near = 1 if datetime.now(VN).hour >= 8 else 0
+    sql(f"UPDATE dbo.health_appointments SET due_on = '{day(near)}', due_time = '23:59', reminded = 0 WHERE due_on = '{day(14)}';"
+        f"INSERT INTO dbo.health_appointments (id, profile_id, due_on, due_time, place) VALUES (NEWID(), '{pid}', '{day(0)}', '00:00', N'Đã qua giờ')")
+    check("nhắc trước lịch tái khám", wait_for(lambda: visit_alerts("me") and visit_alerts("con"), 30))
+    time.sleep(21)
+    check("chỉ nhắc một lần, bỏ lịch đã qua và lịch vừa tự nhập cho ngày mai", len(visit_alerts("me")) == 1 and visit_alerts("me")[0]["message"].startswith("Ngày mai" if near else "Hôm nay"), visit_alerts("me"))
+    check("người khác không nhận nhắc lịch tái khám", not any(visit_alerts(who) for who in ("Chủ nhà", "Khách", "hộ khác")))
+for x in visits():
+    call("DELETE", f"/health/appointments/{x['id']}", token=u)
+share([{"user_id": w_id, "can_edit": True}])
+
+print("\n-- Sức khỏe: nhắc uống thuốc")
 M = f"{H}/{pid}/medications"
 now_vn = datetime.now(VN)
 soon = now_vn + timedelta(minutes=1 if now_vn.second < 50 else 2)

@@ -1,3 +1,4 @@
+pub mod appointment;
 pub mod auth_service;
 pub mod backup;
 pub mod care_watch;

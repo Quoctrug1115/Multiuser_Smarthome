@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
-import type { HealthDocument, HealthProfile } from '../../../types/health';
+import { CalendarPlus, ChevronRight } from 'lucide-react';
+import type { Appointment, HealthDocument, HealthProfile } from '../../../types/health';
 import { apiBlob } from '../../../utils/api';
 import { errorText, formatDay, formatNumber, healthApi, kindInfo } from '../../../utils/health';
 import { Button, Dialog, Panel, SectionHeader } from '../../ui';
+import { AppointmentDialog } from './AppointmentDialog';
+import { AppointmentList } from './AppointmentList';
 
 const COLLAPSED = 3;
 
@@ -20,11 +22,14 @@ interface DocumentsPanelProps {
   profile: HealthProfile;
   version: number;
   onChanged: () => void;
+  onReport: () => void;
 }
 
-/** Giấy khám đã quét bằng app. Đặt `key` theo hồ sơ để không lẫn giấy của người khác. */
-export function DocumentsPanel({ profile, version, onChanged }: DocumentsPanelProps) {
+/** Lịch tái khám và giấy khám đã quét bằng app. Đặt `key` theo hồ sơ để không lẫn giấy của người khác. */
+export function DocumentsPanel({ profile, version, onChanged, onReport }: DocumentsPanelProps) {
   const [documents, setDocuments] = useState<HealthDocument[] | null>(null);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [editing, setEditing] = useState<Appointment | 'new' | null>(null);
   const [error, setError] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [open, setOpen] = useState<HealthDocument | null>(null);
@@ -32,10 +37,14 @@ export function DocumentsPanel({ profile, version, onChanged }: DocumentsPanelPr
 
   useEffect(() => {
     let stale = false;
-    healthApi<HealthDocument[]>(`/profiles/${profile.id}/documents`)
-      .then((list) => {
+    Promise.all([
+      healthApi<HealthDocument[]>(`/profiles/${profile.id}/documents`),
+      healthApi<Appointment[]>(`/profiles/${profile.id}/appointments`),
+    ])
+      .then(([docs, visits]) => {
         if (stale) return;
-        setDocuments(list);
+        setDocuments(docs);
+        setAppointments(visits);
         setError('');
       })
       .catch((e) => !stale && setError(errorText(e)));
@@ -44,14 +53,38 @@ export function DocumentsPanel({ profile, version, onChanged }: DocumentsPanelPr
     };
   }, [profile.id, version]);
 
-  // Người chỉ xem mà chưa có tờ nào thì không cần thấy mục trống
-  if (!canEdit && !error && !documents?.length) return null;
+  const setDone = async (a: Appointment, done: boolean) => {
+    try {
+      await healthApi(`/appointments/${a.id}`, 'PUT', { ...a, done });
+    } catch (e) {
+      alert(errorText(e));
+    }
+    onChanged();
+  };
+
+  // Người chỉ xem mà chưa có gì thì không cần thấy mục trống
+  if (!canEdit && !error && !documents?.length && !appointments.length) return null;
   return (
     <Panel className="p-5">
-      <SectionHeader title="Giấy khám" />
+      <SectionHeader title="Giấy khám và lịch hẹn">
+        {canEdit && (
+          <Button onClick={() => setEditing('new')}>
+            <CalendarPlus size={16} /> Thêm lịch hẹn
+          </Button>
+        )}
+      </SectionHeader>
       {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
       {!error && documents === null && <p className="mt-3 text-sm text-muted">Đang tải giấy khám...</p>}
-      {documents?.length === 0 && (
+      {appointments.length > 0 && (
+        <AppointmentList
+          appointments={appointments}
+          canEdit={canEdit}
+          onEdit={setEditing}
+          onDone={setDone}
+          onReport={onReport}
+        />
+      )}
+      {documents?.length === 0 && canEdit && (
         <p className="mt-3 text-sm text-muted">
           Đi khám về, mở app trên điện thoại và chọn "Quét giấy khám" để lưu ảnh và đưa các chỉ số vào sổ.
         </p>
@@ -81,6 +114,17 @@ export function DocumentsPanel({ profile, version, onChanged }: DocumentsPanelPr
         <Button size="sm" variant="ghost" onClick={() => setShowAll(!showAll)}>
           {showAll ? 'Thu gọn' : `Xem đủ ${documents.length} lần khám`}
         </Button>
+      )}
+      {editing && (
+        <AppointmentDialog
+          profile={profile}
+          appointment={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            onChanged();
+          }}
+        />
       )}
       {open && (
         <DocumentDialog

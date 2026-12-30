@@ -58,6 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ai::service::start_ai_worker(state.clone()).await;
     automation::start_scheduler(state.clone());
     services::medication::start_scheduler(state.clone());
+    services::appointment::start_scheduler(state.clone());
     services::care_watch::start(state.clone());
     services::backup::start();
 

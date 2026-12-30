@@ -7,8 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mobile/services/api_service.dart';
 import 'package:mobile/theme/app_theme.dart';
 import 'package:mobile/utils/exam_paper.dart';
+import 'package:mobile/utils/health_format.dart';
+import 'package:mobile/widgets/health/appointment_row.dart';
 import 'package:mobile/widgets/health/documents_section.dart';
 import 'package:mobile/widgets/health/exam_paper_sheet.dart';
 import 'package:mobile/widgets/health/health_sheet.dart';
@@ -29,6 +32,7 @@ void main() {
     Widget Function(BuildContext) screen,
     Future<void> Function() body, {
     Object documents = const [],
+    Object appointments = const [],
     int width = 390,
   }) async {
     tester.view.physicalSize = Size(width.toDouble(), 1800);
@@ -54,9 +58,11 @@ void main() {
           sent.add((req.method, req.url.path.split('/health').last, body));
           return json({'id': 'd1'}, 201);
         }
-        return req.url.path.endsWith('/image')
-            ? http.Response.bytes(_png, 200)
-            : json(documents, 200);
+        return switch (req.url.path.split('/').last) {
+          'image' => http.Response.bytes(_png, 200),
+          'appointments' => json(appointments, 200),
+          _ => json(documents, 200),
+        };
       }),
     );
   }
@@ -166,10 +172,71 @@ void main() {
             {'kind': 'blood_pressure', 'value': 145.0, 'value2': 92.0},
             {'kind': 'weight', 'value': 58.5, 'value2': null},
           ],
+          'follow_up_on': null,
         });
         expect(find.text('Lưu giấy khám'), findsNothing);
       },
     );
+  });
+
+  testWidgets('điền sẵn ngày tái khám, bỏ được nếu máy đọc nhầm', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final due = DateTime(now.year, now.month, now.day + 14);
+    await open(
+      tester,
+      (c) => scanButton(
+        c,
+        read: (_) async => [
+          PaperLine('Ngày khám: ${formatHealthDate(now)}', 0, 0, 300, 20),
+          const PaperLine('Tái khám sau 2 tuần', 0, 30, 200, 50),
+        ],
+      ),
+      width: 320,
+      () async {
+        for (final keep in [true, false]) {
+          await scan(tester);
+          final label = find.text('Ngày tái khám: ${formatHealthDate(due)}');
+          expect(label, findsOne);
+          if (!keep) {
+            await tester.ensureVisible(label);
+            await tester.tap(find.byTooltip('Bỏ ngày tái khám'));
+            await tester.pumpAndSettle();
+            expect(find.text('Chọn ngày tái khám (nếu có)'), findsOne);
+          }
+          await tester.ensureVisible(find.text('Lưu giấy khám'));
+          await tester.tap(find.text('Lưu giấy khám'));
+          await tester.pumpAndSettle();
+          expect(sent.last.$3['follow_up_on'], keep ? isoDay(due) : null);
+        }
+      },
+    );
+  });
+
+  JsonMap visit(String id, int days, {bool done = false}) {
+    final now = DateTime.now();
+    return {
+      'id': id,
+      'due_on': isoDay(DateTime(now.year, now.month, now.day + days)),
+      'due_time': days == 1 ? '08:30' : null,
+      'place': 'Bệnh viện Quận 1',
+      'note': null,
+      'done': done,
+    };
+  }
+
+  test('trạng thái lịch hẹn theo ngày', () {
+    final now = DateTime.now();
+    String status(int days, {bool done = false}) =>
+        appointmentStatus(visit('v', days, done: done), now).$1;
+    expect(
+      [
+        for (final d in [-1, 0, 1, 10]) status(d),
+      ],
+      ['Đã đi khám chưa?', 'Hôm nay', 'Ngày mai', 'Còn 10 ngày'],
+    );
+    expect(status(-1, done: true), 'Đã khám');
   });
 
   testWidgets('không đọc được chữ thì vẫn nhập tay được, thiếu ngày thì báo', (
@@ -244,5 +311,64 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Xóa'), findsNothing);
     });
+  });
+
+  testWidgets('lịch tái khám: thêm, sửa và xác nhận đã khám', (tester) async {
+    await open(
+      tester,
+      (_) => section('edit'),
+      appointments: [visit('v1', -1), visit('v2', 1)],
+      width: 320,
+      () async {
+        expect(find.text('Đã đi khám chưa?'), findsOne);
+        expect(find.textContaining(', 08:30'), findsOne);
+        await tester.tap(find.text('Đã đi khám').first);
+        await tester.pumpAndSettle();
+        expect(sent.single.$2, '/appointments/v1');
+        expect(sent.single.$3['done'], true);
+        expect(sent.single.$3['place'], 'Bệnh viện Quận 1');
+
+        await tester.tap(find.text('Sửa').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Bỏ giờ hẹn'));
+        await tester.enterText(field('Nơi khám'), 'Phòng khám An Bình');
+        await tester.tap(find.text('Lưu lịch hẹn'));
+        await tester.pumpAndSettle();
+        expect(sent.last.$2, '/appointments/v2');
+        expect(sent.last.$3['due_time'], null);
+        expect(sent.last.$3['place'], 'Phòng khám An Bình');
+
+        await tester.tap(find.text('Thêm lịch hẹn'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lưu lịch hẹn'));
+        await tester.pumpAndSettle();
+        expect(find.text('Vui lòng chọn ngày tái khám'), findsOne);
+        await tester.tap(find.text('Chọn ngày tái khám'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lưu lịch hẹn'));
+        await tester.pumpAndSettle();
+        expect(sent.last.$2, '/profiles/p1/appointments');
+        expect(sent.last.$3['due_on'], isoDay(DateTime.now()));
+      },
+    );
+  });
+
+  testWidgets('người chỉ xem thấy lịch hẹn nhưng không sửa được', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      (_) => section('view'),
+      appointments: [visit('v', 3)],
+      () async {
+        expect(find.text('Còn 3 ngày'), findsOne);
+        expect(find.text('Tạo báo cáo'), findsOne);
+        for (final text in ['Đã đi khám', 'Sửa', 'Thêm lịch hẹn']) {
+          expect(find.text(text), findsNothing);
+        }
+      },
+    );
   });
 }

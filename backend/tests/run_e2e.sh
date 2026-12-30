@@ -77,7 +77,7 @@ for i in $(seq 60); do
   [ "$i" = 60 ] && { echo "Backend không khởi động được"; cat "$WORK/backend.log"; exit 1; }
   sleep 0.5
 done
-if ! FCM_PORT="$FCM_PORT" API_URL="http://127.0.0.1:$API_PORT" \
+if ! SQL_CONTAINER="$SQL" FCM_PORT="$FCM_PORT" API_URL="http://127.0.0.1:$API_PORT" \
   MQTT_ADDR="127.0.0.1:$(port_of "$BROKER" 1883)" MQTT_USER=backend MQTT_PASS="$MQTT_PASS" \
   python3 "$BACKEND/tests/e2e.py"; then
   echo "== Log backend"

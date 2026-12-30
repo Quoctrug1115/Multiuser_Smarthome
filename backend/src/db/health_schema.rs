@@ -4,7 +4,7 @@ use crate::SqlPool;
 
 /// Liên kết tới dbo.users không tự xóa theo: xóa tài khoản phải xóa sổ sức khỏe trước
 /// (xem user_controller::delete_user), nếu không SQL Server sẽ từ chối.
-const TABLES: [(&str, &str); 9] = [
+const TABLES: [(&str, &str); 10] = [
     (
         "health_profiles",
         r#"
@@ -134,6 +134,25 @@ const TABLES: [(&str, &str); 9] = [
             created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
         );
         CREATE INDEX idx_health_documents_profile ON dbo.health_documents(profile_id, examined_on DESC);
+        "#,
+    ),
+    // reminded: đã nhắc trước ngày hẹn. due_time trống khi giấy hẹn chỉ ghi ngày.
+    (
+        "health_appointments",
+        r#"
+        CREATE TABLE dbo.health_appointments (
+            id UNIQUEIDENTIFIER PRIMARY KEY,
+            profile_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.health_profiles(id) ON DELETE CASCADE,
+            due_on DATE NOT NULL,
+            due_time TIME(0) NULL,
+            place NVARCHAR(200) NULL,
+            note NVARCHAR(300) NULL,
+            done BIT NOT NULL DEFAULT 0,
+            reminded BIT NOT NULL DEFAULT 0,
+            created_by UNIQUEIDENTIFIER NULL,
+            created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+        );
+        CREATE INDEX idx_health_appointments_profile ON dbo.health_appointments(profile_id, due_on);
         "#,
     ),
     // active_from, active_to: phút tính từ 0 giờ. *_reported: đã báo và chưa trở lại bình thường.

@@ -114,6 +114,7 @@ class _Server {
           'marked_by': null,
         },
       ]),
+      '/profiles/p1/documents' || '/profiles/p1/appointments' => send([]),
       '/profiles/p1/care' => send({
         'settings': careSettings,
         'latest': {

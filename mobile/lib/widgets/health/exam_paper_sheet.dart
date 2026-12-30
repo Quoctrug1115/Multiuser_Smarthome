@@ -48,6 +48,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
   final _place = TextEditingController();
   final _conclusion = TextEditingController();
   DateTime? _day;
+  DateTime? _followUp;
   Uint8List? _photo;
   bool _reading = false;
   String? _message;
@@ -110,13 +111,15 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
     _place.text = paper.place ?? '';
     _conclusion.text = paper.conclusion ?? '';
     _day = paper.examinedOn;
+    _followUp = paper.followUpOn;
     final count = paper.values.length;
     _say(
       count == 0
           ? 'Không tìm thấy chỉ số nào trên ảnh. Hãy nhập theo giấy.'
           : 'Đọc được $count chỉ số. Máy có thể đọc nhầm, hãy so từng số với '
                 'giấy trước khi lưu.'
-                '${paper.glucoseConverted ? ' Đường huyết đã đổi từ mg/dL sang mmol/L.' : ''}',
+                '${paper.glucoseConverted ? ' Đường huyết đã đổi từ mg/dL sang mmol/L.' : ''}'
+                '${paper.followUpOn != null ? ' Kiểm tra cả ngày tái khám.' : ''}',
       isWarning: count == 0,
     );
   }
@@ -141,8 +144,14 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
     if (day != null && mounted) setState(() => _day = day);
   }
 
+  Future<void> _pickFollowUp() async {
+    final day = await pickFutureDay(context, _followUp, 'Ngày tái khám');
+    if (day != null && mounted) setState(() => _followUp = day);
+  }
+
   Future<void> _save() async {
     final day = _day;
+    final followUp = _followUp;
     if (day == null) throw const FormatException('Vui lòng chọn ngày khám');
     final low = parseHealthNumber(_low.text);
     final readings = <JsonMap>[];
@@ -158,13 +167,13 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
         'value2': k.isPressure ? low : null,
       });
     }
-    String two(int n) => '$n'.padLeft(2, '0');
     await ApiService().addHealthDocument(widget.profile['id'].toString(), {
-      'examined_on': '${day.year}-${two(day.month)}-${two(day.day)}',
+      'examined_on': isoDay(day),
       'place': _place.text,
       'conclusion': _conclusion.text,
       'image': base64Encode(_photo!),
       'readings': readings,
+      'follow_up_on': followUp == null ? null : isoDay(followUp),
     });
   }
 
@@ -237,6 +246,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
 
   List<Widget> _form() {
     final day = _day;
+    final followUp = _followUp;
     return [
       const SizedBox(height: 16),
       OutlinedButton.icon(
@@ -270,6 +280,27 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
         controller: _conclusion,
         maxLines: 4,
         maxLength: 2000,
+      ),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _pickFollowUp,
+              icon: const Icon(Icons.event_repeat, size: 18),
+              label: Text(
+                followUp == null
+                    ? 'Chọn ngày tái khám (nếu có)'
+                    : 'Ngày tái khám: ${formatHealthDate(followUp)}',
+              ),
+            ),
+          ),
+          if (followUp != null)
+            IconButton(
+              tooltip: 'Bỏ ngày tái khám',
+              onPressed: () => setState(() => _followUp = null),
+              icon: const Icon(Icons.close),
+            ),
+        ],
       ),
     ];
   }

@@ -1,6 +1,7 @@
 //! API theo dõi sức khỏe: /api/v1/health/...
 
 pub mod alerts;
+pub mod appointments;
 pub mod care;
 pub mod documents;
 pub mod measure;
@@ -51,6 +52,8 @@ pub fn routes() -> Router<Arc<AppState>> {
         )
         .route("/documents/{id}", delete(documents::remove))
         .route("/documents/{id}/image", get(documents::image))
+        .route("/profiles/{id}/appointments", get(appointments::list).post(appointments::create))
+        .route("/appointments/{id}", put(appointments::update).delete(appointments::remove))
         .route("/profiles/{id}/care", get(care::get).put(care::save))
         .route("/profiles/{id}/measure", post(measure::start))
         .route("/measure/{id}", get(measure::get).delete(measure::cancel))

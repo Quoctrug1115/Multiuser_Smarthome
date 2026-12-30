@@ -53,6 +53,24 @@ void main() {
     expect((monday.year, monday.month, monday.day), (2027, 1, 4));
   });
 
+  test('nhắc tái khám lúc 19 giờ tối hôm trước, theo giờ Việt Nam', () {
+    JsonMap visit(String day, {bool done = false}) => {
+      'due_on': day,
+      'done': done,
+    };
+    final days = visitDays([
+      visit('2027-02-01'),
+      visit('2027-01-01'),
+      visit('2027-02-01'),
+      visit('2027-01-05', done: true),
+    ]);
+    expect(days, [DateTime(2027), DateTime(2027, 2)]);
+    expect(
+      visitReminder(days.first, vietnam).toUtc(),
+      DateTime.utc(2026, 12, 31, 12),
+    );
+  });
+
   test('chỉ đặt lịch cho hồ sơ được bật, đăng xuất thì xóa', () async {
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -86,11 +104,14 @@ void main() {
         await ApiService().restoreSession();
 
         await reminders.sync();
-        expect(scheduled(), 2);
+        // Hai giờ thuốc và một lịch khám; lịch đã qua thì không đặt
+        expect(scheduled(), 3);
+        expect(calls.toString(), contains('Ngày mai có lịch tái khám'));
         expect(calls.toString(), isNot(contains('Amlodipine')));
+        expect(calls.toString(), isNot(contains('Bệnh viện')));
 
         await reminders.sync();
-        expect(scheduled(), 2, reason: 'lịch không đổi thì không đặt lại');
+        expect(scheduled(), 3, reason: 'lịch không đổi thì không đặt lại');
 
         offline = true;
         await reminders.sync();
@@ -99,7 +120,7 @@ void main() {
 
         calls.clear();
         await reminders.setOn(profile('p2', false), true);
-        expect((cancelled(), scheduled()), (1, 3));
+        expect((cancelled(), scheduled()), (1, 4));
 
         calls.clear();
         final late = reminders.sync();
@@ -119,6 +140,11 @@ void main() {
           '/profiles/p1/medications' => [
             _med(['07:00', '19:00'], 127),
           ],
+          '/profiles/p1/appointments' => [
+            {'due_on': '2099-01-10', 'done': false, 'place': 'Bệnh viện A'},
+            {'due_on': '2020-01-10', 'done': false, 'place': 'Bệnh viện B'},
+          ],
+          '/profiles/p2/appointments' => const [],
           _ => [
             _med(['12:00'], 127),
           ],

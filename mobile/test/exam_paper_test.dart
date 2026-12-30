@@ -57,6 +57,60 @@ void main() {
     expect(p.examinedOn, DateTime(2026, 12, 21));
     expect(p.place, 'BỆNH VIỆN QUẬN 1');
     expect(p.conclusion, 'Tăng huyết áp độ 1. Đủ sức khỏe loại III.');
+    expect(p.followUpOn, DateTime(2027, 1, 21));
+  });
+
+  test('các cách ghi ngày tái khám', () {
+    const signed = [(0.0, 'Ngày 31 tháng 12 năm 2026')];
+    final cases = <String, DateTime?>{
+      'Tái khám ngày 10/01/2027': DateTime(2027, 1, 10),
+      'Hẹn tái khám: ngày 10 tháng 01 năm 2027': DateTime(2027, 1, 10),
+      'Khám lại 10-1-2027, mang theo giấy này': DateTime(2027, 1, 10),
+      'Tái khám sau 2 tuần hoặc khi có bất thường': DateTime(2027, 1, 14),
+      'Tái khám sau 01 tháng': DateTime(2027, 1, 31),
+      'Tái khám sau 2 tháng': DateTime(2027, 2, 28),
+      'Hẹn khám lại 10 ngày sau': DateTime(2027, 1, 10),
+      // Không rõ hoặc không hợp lý thì để trống, không đoán
+      'Tái khám sau 2-3 tuần': null,
+      'Tái khám 2 - 3 tuần sau': null,
+      'Tái khám ngày 10/01': null,
+      'Tái khám ngày 31/02/2027': null,
+      'Tái khám ngày 10/01/2017': null,
+      'Tái khám ngày 10/01/2072': null,
+      'Tái khám ngay khi sốt cao': null,
+      'Lý do: tái khám. Uống thuốc trong 30 ngày': null,
+    };
+    for (final MapEntry(key: row, value: day) in cases.entries) {
+      final p = parseExamPaper(
+        _page([
+          [(0, row)],
+          signed,
+        ]),
+        today: DateTime(2026, 12, 31, 9),
+      );
+      expect(p.followUpOn, day, reason: row);
+      expect(p.examinedOn, DateTime(2026, 12, 31), reason: row);
+    }
+  });
+
+  test('ngày hẹn nằm ở hàng dưới, không nhầm với hạn thẻ', () {
+    List<PaperLine> page(String below) => _page([
+      [(0, 'Ngày khám: 21/12/2026')],
+      [(0, 'Hẹn tái khám:')],
+      [(0, below)],
+    ]);
+    expect(_parse(page('Ngày 05/01/2027')).followUpOn, DateTime(2027, 1, 5));
+    expect(_parse(page('Hạn sử dụng thẻ: 31/12/2027')).followUpOn, isNull);
+  });
+
+  test('giấy cũ có ngày hẹn đã qua thì để trống', () {
+    final p = _parse(
+      _page([
+        [(0, 'Ngày khám: 21/10/2026')],
+        [(0, 'Tái khám sau 1 tháng')],
+      ]),
+    );
+    expect((p.examinedOn, p.followUpOn), (DateTime(2026, 10, 21), null));
   });
 
   test('ảnh hơi nghiêng và mất dấu vẫn ra cùng kết quả', () {

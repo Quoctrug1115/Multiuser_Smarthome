@@ -151,7 +151,8 @@ class _DosesSectionState extends State<DosesSection> {
                   blocked && _remind
                       ? 'Điện thoại đang chặn thông báo. Hãy bật thông báo '
                             'cho app trong Cài đặt của máy.'
-                      : 'Vẫn nhắc khi tắt app. Thông báo không ghi tên thuốc.',
+                      : 'Nhắc uống thuốc và lịch tái khám, kể cả khi tắt app. '
+                            'Thông báo không ghi tên người hay tên thuốc.',
                   style: TextStyle(
                     fontSize: 12,
                     color: blocked && _remind

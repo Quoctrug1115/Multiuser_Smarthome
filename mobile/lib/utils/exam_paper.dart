@@ -14,6 +14,9 @@ class PaperLine {
 /// Những gì tìm được trên giấy khám. Chỉ để điền sẵn: người dùng luôn phải kiểm tra lại.
 class ExamPaper {
   final DateTime? examinedOn;
+
+  /// Ngày hẹn tái khám, chỉ có khi giấy ghi rõ và ngày đó chưa qua.
+  final DateTime? followUpOn;
   final String? place;
   final String? conclusion;
 
@@ -25,6 +28,7 @@ class ExamPaper {
 
   const ExamPaper({
     this.examinedOn,
+    this.followUpOn,
     this.place,
     this.conclusion,
     this.values = const {},
@@ -122,8 +126,10 @@ ExamPaper parseExamPaper(List<PaperLine> lines, {required DateTime today}) {
     }
   }
 
+  final examinedOn = _examDate(plainRows, today);
   return ExamPaper(
-    examinedOn: _examDate(plainRows, today),
+    examinedOn: examinedOn,
+    followUpOn: _followUp(plainRows, examinedOn, today),
     place: _place(cleaned),
     conclusion: _conclusion(rows, plainRows),
     values: values,
@@ -225,9 +231,19 @@ final _dates = [
   RegExp(r'ngay\s*(\d{1,2})\s*thang\s*(\d{1,2})\s*nam\s*(\d{4})'),
   RegExp(r'(?<!\d)(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4})(?!\d)'),
 ];
-final _otherDates = RegExp(
-  r'sinh|cccd|cmnd|can cuoc|ho chieu|cap ngay|han su dung|het han|tai kham|hen kham',
-);
+const _paperworkDates =
+    'sinh|cccd|cmnd|can cuoc|ho chieu|cap ngay|han su dung|het han';
+const _followUpLabels = 'tai kham|hen kham|kham lai';
+final _otherDates = RegExp('$_paperworkDates|$_followUpLabels');
+
+/// Ngày có thật thì trả về, 31/02 thì trả về null.
+DateTime? _dateOf(RegExpMatch m) {
+  final [day, month, year] = [
+    for (final g in [1, 2, 3]) int.parse(m[g]!),
+  ];
+  final date = DateTime(year, month, day);
+  return date.day == day && date.month == month ? date : null;
+}
 
 /// Ngày gần đây nhất trên giấy, bỏ ngày sinh, ngày cấp giấy tờ và ngày hẹn.
 DateTime? _examDate(List<String> rows, DateTime today) {
@@ -238,17 +254,70 @@ DateTime? _examDate(List<String> rows, DateTime today) {
         // Hai ngày khác nhau hay nằm cùng hàng, nên chỉ xét chữ ngay trước ngày này
         final before = row.substring(math.max(0, m.start - 20), m.start);
         if (_otherDates.hasMatch(before)) continue;
-        final [day, month, year] = [
-          for (final g in [1, 2, 3]) int.parse(m[g]!),
-        ];
-        final date = DateTime(year, month, day);
-        final isReal = date.day == day && date.month == month;
-        if (!isReal || year < 2000 || date.isAfter(today)) continue;
+        final date = _dateOf(m);
+        if (date == null || date.year < 2000 || date.isAfter(today)) continue;
         if (latest == null || date.isAfter(latest)) latest = date;
       }
     }
   }
   return latest;
+}
+
+final _followUpLabel = RegExp(_followUpLabels);
+final _followUpAfter = RegExp(r'sau\s*(\d{1,2})\s*(ngay|tuan|thang)');
+final _followUpIn = RegExp(r'(\d{1,2})\s*(ngay|tuan|thang)\s*(?:sau|nua)');
+
+/// Ngày hẹn ghi trên giấy: "tái khám ngày 10/01/2027" hoặc "tái khám sau 2 tuần".
+/// Khoảng như "2-3 tuần" hay ngày thiếu năm thì để trống cho người dùng tự chọn.
+DateTime? _followUp(List<String> rows, DateTime? examinedOn, DateTime today) {
+  final from = DateTime(today.year, today.month, today.day);
+  DateTime? valid(DateTime? day) =>
+      day == null ||
+          day.isBefore(from) ||
+          day.year > today.year + 5 ||
+          (examinedOn != null && !day.isAfter(examinedOn))
+      ? null
+      : day;
+
+  DateTime? read(String text) {
+    final dates = [for (final pattern in _dates) ...pattern.allMatches(text)]
+      ..sort((a, b) => a.start.compareTo(b.start));
+    for (final m in dates) {
+      final before = text.substring(math.max(0, m.start - 20), m.start);
+      if (RegExp(_paperworkDates).hasMatch(before)) continue;
+      final day = valid(_dateOf(m));
+      if (day != null) return day;
+    }
+    final m = _followUpAfter.firstMatch(text) ?? _followUpIn.firstMatch(text);
+    // "2-3 tuần sau": con số tìm được chỉ là một đầu của khoảng
+    if (m == null ||
+        RegExp(r'\d\s*-\s*$').hasMatch(text.substring(0, m.start))) {
+      return null;
+    }
+    if (examinedOn == null) return null;
+    final count = int.parse(m[1]!);
+    final DateTime(:year, :month, :day) = examinedOn;
+    return valid(switch (m[2]) {
+      'ngay' => DateTime(year, month, day + count),
+      'tuan' => DateTime(year, month, day + count * 7),
+      // Ngày 31 mà tháng sau chỉ có 30 ngày thì lấy ngày cuối tháng
+      _ => DateTime(
+        year,
+        month + count,
+        math.min(day, DateTime(year, month + count + 1, 0).day),
+      ),
+    });
+  }
+
+  for (final (i, row) in rows.indexed) {
+    final label = _followUpLabel.firstMatch(row);
+    if (label == null) continue;
+    final after = row.substring(label.end);
+    final hasDigits = RegExp(r'\d').hasMatch(after);
+    final found = read(hasDigits || i + 1 >= rows.length ? after : rows[i + 1]);
+    if (found != null) return found;
+  }
+  return null;
 }
 
 /// Tìm theo từng đoạn chứ không theo hàng: bên phải tên bệnh viện thường là quốc hiệu.

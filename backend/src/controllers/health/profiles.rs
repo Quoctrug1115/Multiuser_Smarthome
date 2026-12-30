@@ -299,6 +299,8 @@ pub async fn export(
                  FROM dbo.medications m WHERE m.profile_id = p.id FOR JSON PATH) AS medications,
                 (SELECT examined_on, place, conclusion FROM dbo.health_documents
                  WHERE profile_id = p.id ORDER BY examined_on FOR JSON PATH) AS documents,
+                (SELECT due_on, due_time, place, note, done FROM dbo.health_appointments
+                 WHERE profile_id = p.id ORDER BY due_on FOR JSON PATH) AS appointments,
                 (SELECT chip_id, motion_enabled, motion_hours, active_from, active_to, climate_enabled,
                         max_temperature, max_humidity
                  FROM dbo.health_care WHERE profile_id = p.id FOR JSON PATH) AS care,

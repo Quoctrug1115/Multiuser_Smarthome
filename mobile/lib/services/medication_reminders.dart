@@ -58,8 +58,18 @@ tz.TZDateTime nextReminder(ReminderSlot slot, tz.TZDateTime now) {
   }
 }
 
-/// Đặt sẵn thông báo uống thuốc ngay trên điện thoại, nên vẫn nhắc khi tắt app
-/// hoặc mất mạng. Nội dung không bao giờ có tên người hay tên thuốc.
+/// Các ngày có lịch tái khám chưa khám, mỗi ngày một lần, gần nhất trước.
+List<DateTime> visitDays(Iterable<JsonMap> appointments) => {
+  for (final a in appointments)
+    if (a['done'] != true) DateTime.parse(a['due_on'].toString()),
+}.toList()..sort();
+
+/// 19 giờ tối hôm trước ngày khám, để kịp chuẩn bị giấy tờ hay nhịn ăn.
+tz.TZDateTime visitReminder(DateTime day, tz.Location zone) =>
+    tz.TZDateTime(zone, day.year, day.month, day.day - 1, 19);
+
+/// Đặt sẵn thông báo uống thuốc và tái khám ngay trên điện thoại, nên vẫn nhắc
+/// khi tắt app hoặc mất mạng. Nội dung không bao giờ có tên người hay tên thuốc.
 class MedicationReminders {
   MedicationReminders._();
   static final instance = MedicationReminders._();
@@ -70,7 +80,10 @@ class MedicationReminders {
   /// Các lần đặt lịch chạy lần lượt; đổi [_generation] là bỏ lần đang tải dở.
   Future<void> _queue = Future.value();
   int _generation = 0;
-  List<ReminderSlot>? _scheduled;
+  List<Object>? _scheduled;
+
+  /// Điện thoại giới hạn số lời nhắc đặt sẵn, nên chỉ đặt các lịch gần nhất.
+  static const _maxVisits = 30;
 
   ValueListenable<bool> get blocked => _notifications.blocked;
 
@@ -79,7 +92,7 @@ class MedicationReminders {
   String _key(JsonMap profile) =>
       'medication_reminder_${_api.currentUser?['id']}_${profile['id']}';
 
-  /// Mặc định chỉ nhắc thuốc của chính mình trên máy này.
+  /// Mặc định chỉ nhắc cho hồ sơ của chính mình trên máy này.
   Future<bool> isOn(JsonMap profile) async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_key(profile)) ?? profile['is_mine'] == true;
@@ -91,24 +104,26 @@ class MedicationReminders {
     await sync();
   }
 
-  /// Tải lịch thuốc rồi đặt lại thông báo. Mất mạng thì giữ lịch cũ.
+  /// Tải lịch thuốc và lịch khám rồi đặt lại thông báo. Mất mạng thì giữ lịch cũ.
   Future<void> sync() async {
     if (!isSupported || !_api.isAuthenticated) return;
     final generation = ++_generation;
     try {
       final medications = <JsonMap>[];
+      final appointments = <JsonMap>[];
       if (_api.canUseHealth) {
         for (final profile in await _api.getHealthProfiles()) {
           if (await isOn(profile)) {
-            medications.addAll(
-              await _api.getMedications(profile['id'].toString()),
-            );
+            final id = profile['id'].toString();
+            medications.addAll(await _api.getMedications(id));
+            appointments.addAll(await _api.getAppointments(id));
           }
         }
       }
       final slots = reminderSlots(medications);
+      final visits = visitDays(appointments).take(_maxVisits).toList();
       await _enqueue(() async {
-        if (generation == _generation) await _schedule(slots);
+        if (generation == _generation) await _schedule(slots, visits);
       });
     } catch (e) {
       debugPrint('Chưa đặt được lịch nhắc thuốc: $e');
@@ -120,7 +135,7 @@ class MedicationReminders {
     if (!isSupported) return;
     _generation++;
     try {
-      await _enqueue(() => _schedule(const []));
+      await _enqueue(() => _schedule(const [], const []));
     } catch (e) {
       debugPrint('Chưa xóa được lịch nhắc thuốc: $e');
     }
@@ -132,17 +147,25 @@ class MedicationReminders {
     return result;
   }
 
-  Future<void> _schedule(List<ReminderSlot> slots) async {
+  Future<void> _schedule(
+    List<ReminderSlot> slots,
+    List<DateTime> visits,
+  ) async {
     tz_data.initializeTimeZones();
     await _notifications.ready();
-    if (slots.isNotEmpty) await _notifications.askPermission();
+    final wanted = [...slots, ...visits];
+    if (wanted.isNotEmpty) await _notifications.askPermission();
     // Đặt lại đúng lúc tới giờ có thể làm mất lần nhắc đó, nên chỉ làm khi cần
-    if (listEquals(slots, _scheduled)) return;
+    if (listEquals(wanted, _scheduled)) return;
     _scheduled = null;
     await _notifications.plugin.cancelAllPendingNotifications();
     final exact =
         await _notifications.android?.canScheduleExactNotifications() ?? true;
-    final now = tz.TZDateTime.now(tz.getLocation('Asia/Ho_Chi_Minh'));
+    final zone = tz.getLocation('Asia/Ho_Chi_Minh');
+    final now = tz.TZDateTime.now(zone);
+    final mode = exact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
     for (final (id, slot) in slots.indexed) {
       await _notifications.plugin.zonedSchedule(
         id: id,
@@ -159,14 +182,33 @@ class MedicationReminders {
             category: AndroidNotificationCategory.reminder,
           ),
         ),
-        androidScheduleMode: exact
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: mode,
         matchDateTimeComponents: slot.weekday == null
             ? DateTimeComponents.time
             : DateTimeComponents.dayOfWeekAndTime,
       );
     }
-    _scheduled = slots;
+    for (final (i, day) in visits.indexed) {
+      final at = visitReminder(day, zone);
+      if (!at.isAfter(now)) continue;
+      await _notifications.plugin.zonedSchedule(
+        id: slots.length + i,
+        title: 'Ngày mai có lịch tái khám',
+        body: 'Mở app để xem giờ và nơi khám.',
+        scheduledDate: at,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'appointment',
+            'Nhắc lịch tái khám',
+            channelDescription: 'Báo vào tối hôm trước ngày tái khám',
+            importance: Importance.high,
+            priority: Priority.high,
+            category: AndroidNotificationCategory.reminder,
+          ),
+        ),
+        androidScheduleMode: mode,
+      );
+    }
+    _scheduled = wanted;
   }
 }

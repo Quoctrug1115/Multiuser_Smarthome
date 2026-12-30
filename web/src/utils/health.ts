@@ -1,6 +1,6 @@
 import { Activity, Droplet, Hand, HeartPulse, Scale, Thermometer, Wind } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { CareInfo, HealthKind, HealthReading } from '../types/health';
+import type { Appointment, CareInfo, HealthKind, HealthReading } from '../types/health';
 import { api } from './api';
 
 export interface KindInfo {
@@ -46,6 +46,18 @@ export const chipLabel = (chip: CareInfo['chips'][number]) =>
 
 /** "2026-12-21" -> "21/12/2026", không đổi múi giờ. */
 export const formatDay = (day: string) => day.split('-').reverse().join('/');
+
+/** Hôm nay dạng "YYYY-MM-DD", theo giờ của máy đang xem. */
+export const localToday = () => new Date().toLocaleDateString('sv');
+
+/** Còn bao lâu tới ngày hẹn; `near` là lúc cần chú ý. */
+export function appointmentStatus(a: Pick<Appointment, 'due_on' | 'done'>, today: string) {
+  if (a.done) return { text: 'Đã khám', near: false };
+  const days = Math.round((Date.parse(a.due_on) - Date.parse(today)) / 86_400_000);
+  if (days < 0) return { text: 'Đã đi khám chưa?', near: true };
+  if (days === 0) return { text: 'Hôm nay', near: true };
+  return days === 1 ? { text: 'Ngày mai', near: true } : { text: `Còn ${days} ngày`, near: false };
+}
 
 export const formatTime = (iso: string) =>
   new Date(iso).toLocaleString('vi-VN', {

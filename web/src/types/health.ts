@@ -136,6 +136,18 @@ export interface HealthDocument {
   readings: { kind: HealthKind; value: number; value2?: number }[];
 }
 
+/** Lịch tái khám. */
+export interface Appointment {
+  id: string;
+  /** "YYYY-MM-DD" */
+  due_on: string;
+  /** "HH:MM", null khi giấy hẹn chỉ ghi ngày. */
+  due_time: string | null;
+  place: string | null;
+  note: string | null;
+  done: boolean;
+}
+
 /** Báo cáo để in ra mang đi khám. Không có số giả lập. */
 export interface HealthReport {
   from: string;

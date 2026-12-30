@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,9 +7,12 @@ import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/health_format.dart';
 import '../glass.dart';
+import 'appointment_row.dart';
+import 'appointment_sheet.dart';
 import 'exam_paper_sheet.dart';
 import 'health_sheet.dart';
 import 'photo_view.dart';
+import 'report_sheet.dart';
 
 /// "Huyết áp 145/92 mmHg, Cân nặng 58,5 kg"
 String documentReadingsText(JsonMap document) => [
@@ -20,7 +24,7 @@ String documentReadingsText(JsonMap document) => [
 String _dayText(JsonMap document) =>
     formatHealthDate(DateTime.parse(document['examined_on'].toString()));
 
-/// Các lần đi khám đã lưu. Đặt [key] theo hồ sơ; [version] tăng lên thì tải lại.
+/// Lịch tái khám và các lần đi khám đã lưu. Đặt [key] theo hồ sơ; [version] tăng lên thì tải lại.
 class DocumentsSection extends StatefulWidget {
   final JsonMap profile;
   final int version;
@@ -42,6 +46,7 @@ class DocumentsSection extends StatefulWidget {
 class _DocumentsSectionState extends State<DocumentsSection> {
   static const _collapsed = 3;
   JsonList? _documents;
+  JsonList _appointments = const [];
   String? _error;
   bool _showAll = false;
   int _request = 0;
@@ -63,17 +68,35 @@ class _DocumentsSectionState extends State<DocumentsSection> {
   Future<void> _load() async {
     final request = ++_request;
     try {
-      final documents = await ApiService().getHealthDocuments(
-        widget.profile['id'].toString(),
-      );
+      final id = widget.profile['id'].toString();
+      final (documents, appointments) = await (
+        ApiService().getHealthDocuments(id),
+        ApiService().getAppointments(id),
+      ).wait;
       if (!mounted || request != _request) return;
       setState(() {
         _documents = documents;
+        _appointments = appointments;
         _error = null;
       });
-    } catch (e) {
+    } on ParallelWaitError catch (e) {
       if (!mounted || request != _request) return;
-      setState(() => _error = healthErrorText(e));
+      final (first, second) = e.errors as (AsyncError?, AsyncError?);
+      setState(() => _error = healthErrorText((first ?? second)!.error));
+    }
+  }
+
+  Future<void> _setDone(JsonMap appointment, bool done) async {
+    try {
+      await ApiService().saveAppointment(widget.profile['id'].toString(), {
+        ...appointment,
+        'done': done,
+      }, id: appointment['id'].toString());
+      await widget.onChanged();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(healthErrorText(e))));
     }
   }
 
@@ -89,8 +112,11 @@ class _DocumentsSectionState extends State<DocumentsSection> {
       fontSize: 14,
     );
     final documents = _documents;
-    // Người chỉ xem mà chưa có tờ nào thì không cần thấy mục trống
-    if (!_canEdit && _error == null && (documents ?? const []).isEmpty) {
+    // Người chỉ xem mà chưa có gì thì không cần thấy mục trống
+    if (!_canEdit &&
+        _error == null &&
+        _appointments.isEmpty &&
+        (documents ?? const []).isEmpty) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -107,7 +133,7 @@ class _DocumentsSectionState extends State<DocumentsSection> {
               spacing: 8,
               children: [
                 Text(
-                  'Giấy khám',
+                  'Giấy khám và lịch hẹn',
                   style: TextStyle(
                     color: AppColors.getTextPrimary(isDark),
                     fontSize: 16,
@@ -115,14 +141,43 @@ class _DocumentsSectionState extends State<DocumentsSection> {
                   ),
                 ),
                 if (_canEdit)
-                  TextButton.icon(
-                    onPressed: () =>
-                        _open(ExamPaperSheet(profile: widget.profile)),
-                    icon: const Icon(Icons.document_scanner_outlined, size: 18),
-                    label: const Text('Quét giấy khám'),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () =>
+                            _open(ExamPaperSheet(profile: widget.profile)),
+                        icon: const Icon(
+                          Icons.document_scanner_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Quét giấy khám'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () =>
+                            _open(AppointmentSheet(profile: widget.profile)),
+                        icon: const Icon(Icons.event_repeat, size: 18),
+                        label: const Text('Thêm lịch hẹn'),
+                      ),
+                    ],
                   ),
               ],
             ),
+            if (_error == null)
+              for (final a in _appointments)
+                AppointmentRow(
+                  appointment: a,
+                  canEdit: _canEdit,
+                  isDark: isDark,
+                  onEdit: () => _open(
+                    AppointmentSheet(profile: widget.profile, appointment: a),
+                  ),
+                  onDone: (done) => _setDone(a, done),
+                  onReport: () => showHealthSheet(
+                    context,
+                    ReportSheet(profile: widget.profile),
+                  ),
+                ),
             if (_error != null)
               Text(
                 _error!,
@@ -132,8 +187,10 @@ class _DocumentsSectionState extends State<DocumentsSection> {
               Text('Đang tải giấy khám...', style: muted)
             else if (documents.isEmpty)
               Text(
-                'Đi khám về, chụp lại giấy khám để lưu ảnh và đưa các chỉ số '
-                'vào sổ.',
+                _canEdit
+                    ? 'Đi khám về, chụp lại giấy khám để lưu ảnh và đưa các '
+                          'chỉ số vào sổ.'
+                    : 'Chưa có giấy khám nào.',
                 style: muted,
               )
             else ...[

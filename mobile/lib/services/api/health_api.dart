@@ -92,10 +92,10 @@ extension HealthApi on ApiService {
     {'due_at': dose['due_at'], 'status': status},
   );
 
-  /// Các lần đi khám, mới nhất trước, không kèm ảnh.
   Future<JsonList> getHealthTrends(String profileId) async =>
       _maps(await _health('GET', '/profiles/$profileId/trends'));
 
+  /// Các lần đi khám, mới nhất trước, không kèm ảnh.
   Future<JsonList> getHealthDocuments(String profileId) async =>
       _maps(await _health('GET', '/profiles/$profileId/documents'));
 
@@ -110,6 +110,22 @@ extension HealthApi on ApiService {
 
   Future<void> deleteHealthDocument(String id) =>
       _health('DELETE', '/documents/$id');
+
+  /// Lịch tái khám chưa khám và vừa khám gần đây, theo ngày hẹn.
+  Future<JsonList> getAppointments(String profileId) async =>
+      _maps(await _health('GET', '/profiles/$profileId/appointments'));
+
+  /// Tạo mới khi [id] trống, ngược lại thì sửa.
+  Future<void> saveAppointment(
+    String profileId,
+    JsonMap fields, {
+    String? id,
+  }) => id == null
+      ? _health('POST', '/profiles/$profileId/appointments', fields)
+      : _health('PUT', '/appointments/$id', fields);
+
+  Future<void> deleteAppointment(String id) =>
+      _health('DELETE', '/appointments/$id');
 
   /// Cài đặt và số liệu của cảm biến trong nhà: `settings`, `latest`, `chips`.
   Future<JsonMap> getCare(String profileId) async =>

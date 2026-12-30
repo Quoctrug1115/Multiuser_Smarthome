@@ -87,7 +87,7 @@ export function HealthTab({
   const deleteProfile = async (p: HealthProfile) => {
     if (
       !confirm(
-        `Xóa hồ sơ sức khỏe của "${p.full_name}"?\n\nToàn bộ số đo, giấy khám, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại được. Hãy tải dữ liệu về trước nếu cần giữ; ảnh giấy khám phải tải riêng từng tờ.`
+        `Xóa hồ sơ sức khỏe của "${p.full_name}"?\n\nToàn bộ số đo, giấy khám, lịch hẹn, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại được. Hãy tải dữ liệu về trước nếu cần giữ; ảnh giấy khám phải tải riêng từng tờ.`
       )
     )
       return;
@@ -230,6 +230,7 @@ export function HealthTab({
             profile={profile}
             version={version}
             onChanged={onRefresh}
+            onReport={() => setDialog('report')}
           />
           <CarePanel
             key={`care-${profile.id}`}

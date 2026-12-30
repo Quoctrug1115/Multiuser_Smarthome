@@ -157,7 +157,7 @@ class _HealthScreenState extends State<HealthScreen> {
         final agreed = await confirmHealthDelete(
           context,
           'Xóa hồ sơ của ${profile['full_name']}?',
-          'Toàn bộ số đo, giấy khám, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại '
+          'Toàn bộ số đo, giấy khám, lịch hẹn, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại '
               'được. Nếu cần giữ, hãy tải dữ liệu về trên bản web trước.',
         );
         if (agreed) {

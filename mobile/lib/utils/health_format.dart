@@ -100,6 +100,9 @@ String _two(int n) => n.toString().padLeft(2, '0');
 String formatHealthDate(DateTime d) =>
     '${_two(d.day)}/${_two(d.month)}/${d.year}';
 
+/// "2027-01-10", dạng máy chủ nhận.
+String isoDay(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
+
 String formatHealthTime(String iso) {
   final t = DateTime.parse(iso).toLocal();
   return '${_two(t.hour)}:${_two(t.minute)} ${formatHealthDate(t)}';

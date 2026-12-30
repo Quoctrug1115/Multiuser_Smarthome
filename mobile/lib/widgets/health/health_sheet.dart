@@ -68,6 +68,23 @@ Future<String?> pickHealthTime(BuildContext context, String current) async {
   return '$hour:${'${picked.minute}'.padLeft(2, '0')}';
 }
 
+/// Chọn một ngày từ hôm nay trở đi, tối đa 5 năm.
+Future<DateTime?> pickFutureDay(
+  BuildContext context,
+  DateTime? current,
+  String title,
+) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  return showDatePicker(
+    context: context,
+    initialDate: current == null || current.isBefore(today) ? today : current,
+    firstDate: today,
+    lastDate: DateTime(now.year + 5, now.month, now.day),
+    helpText: title,
+  );
+}
+
 /// Khung chung của các biểu mẫu sức khỏe: tiêu đề, báo lỗi, nút Đóng và Lưu.
 class HealthSheet extends StatefulWidget {
   final String title;

@@ -17,6 +17,7 @@ use std::sync::Arc;
 use tiberius::Query;
 use uuid::Uuid;
 
+use super::appointments::{self, Appointment};
 use super::readings::{store, Batch};
 use super::{clean, parse_id, require, ApiError, ApiResult};
 use crate::automation::vietnam_now;
@@ -113,6 +114,8 @@ pub struct NewDocument {
     /// Ảnh JPEG hoặc PNG ở dạng base64.
     image: String,
     readings: Vec<PaperReading>,
+    /// Ngày hẹn tái khám ghi trên giấy, nếu có.
+    follow_up_on: Option<NaiveDate>,
 }
 
 // POST /api/v1/health/profiles/{id}/documents
@@ -128,6 +131,9 @@ pub async fn create(
     }
     if body.examined_on < NaiveDate::from_ymd_opt(1900, 1, 1).unwrap_or_default() {
         return Err(ApiError::bad("Ngày khám không hợp lệ"));
+    }
+    if let Some(day) = body.follow_up_on {
+        appointments::check_day(day)?;
     }
     let place = clean(body.place, 200, "Nơi khám")?;
     let conclusion = clean(body.conclusion, 2000, "Kết luận")?;
@@ -156,7 +162,7 @@ pub async fn create(
     q.bind(document_id);
     q.bind(profile_id);
     q.bind(body.examined_on);
-    q.bind(place);
+    q.bind(place.clone());
     q.bind(conclusion);
     q.bind(image);
     q.bind(content_type);
@@ -177,8 +183,13 @@ pub async fn create(
         // Giấy cũ nhập bù thì không báo động nữa
         with_alerts: now - measured_at < Duration::hours(24),
     };
-    if let Err(e) = store(&state, batch).await {
-        // Không để lại tờ giấy thiếu số đo
+    let mut saved = store(&state, batch).await.map(|_| ());
+    if let (Ok(()), Some(due_on)) = (&saved, body.follow_up_on) {
+        let follow_up = Appointment { due_on, due_time: None, place, note: None };
+        saved = appointments::insert(&state.db_pool, profile_id, claims.sub, follow_up).await.map(|_| ());
+    }
+    if let Err(e) = saved {
+        // Không để lại tờ giấy thiếu số đo hoặc thiếu lịch hẹn
         let _ = delete(&state.db_pool, document_id).await;
         return Err(e);
     }
