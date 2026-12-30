@@ -5,6 +5,7 @@ import '../../theme/app_colors.dart';
 import '../../utils/health_format.dart';
 import 'health_sheet.dart';
 import 'medication_form.dart';
+import 'stock_sheet.dart';
 
 /// Danh sách thuốc của một người.
 class MedicationsSheet extends StatefulWidget {
@@ -47,6 +48,11 @@ class _MedicationsSheetState extends State<MedicationsSheet> {
       context,
       MedicationForm(profileId: _id, medication: medication),
     );
+    if (saved) await _load();
+  }
+
+  Future<void> _count(JsonMap m) async {
+    final saved = await showHealthSheet(context, StockSheet(medication: m));
     if (saved) await _load();
   }
 
@@ -138,6 +144,7 @@ class _MedicationsSheetState extends State<MedicationsSheet> {
       formatWeekdays(m['days'] as int),
       if (m['is_active'] != true) 'đã ngừng',
     ].join(' · ');
+    final stock = medicationStockText(m);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -156,6 +163,25 @@ class _MedicationsSheetState extends State<MedicationsSheet> {
                 ),
                 Text(facts, style: muted),
                 if (m['note'] != null) Text(m['note'].toString(), style: muted),
+                if (stock != null)
+                  Text(
+                    stock,
+                    style: m['is_low'] == true
+                        ? muted.copyWith(
+                            color: AppColors.getDanger(isDark),
+                            fontWeight: FontWeight.w600,
+                          )
+                        : muted,
+                  ),
+                if (canEdit && m['is_active'] == true) ...[
+                  const SizedBox(height: 6),
+                  OutlinedButton(
+                    onPressed: () => _count(m),
+                    child: Text(
+                      stock == null ? 'Theo dõi số thuốc' : 'Cập nhật số thuốc',
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { appointmentStatus, formatDay, formatDays, formatValue, parseNumber } from '../src/utils/health';
+import { appointmentStatus, formatDay, formatDays, formatValue, parseNumber, stockText } from '../src/utils/health';
 
 test('đọc số người dùng gõ', () => {
   expect(parseNumber('36,8')).toBe(36.8);
@@ -23,4 +23,14 @@ test('trạng thái lịch tái khám', () => {
   expect(text('2026-12-31')).toBe('Hôm nay');
   expect(text('2027-01-01')).toBe('Ngày mai');
   expect(text('2027-01-10')).toBe('Còn 10 ngày');
+});
+
+test('số thuốc còn lại', () => {
+  const text = (stock: number | null, covered_until: string | null, is_active = true) =>
+    stockText({ stock, per_dose: 1, covered_until, is_active });
+  expect(text(null, null)).toBeNull();
+  expect(text(12.25, '2027-01-05')).toBe('Còn 12,25 viên, đủ đến 05/01/2027');
+  expect(text(0.5, null)).toBe('Còn 0,5 viên, không đủ cho lần uống tới');
+  expect(text(900, null)).toBe('Còn 900 viên, đủ hơn một năm');
+  expect(text(12, null, false)).toBe('Còn 12 viên');
 });

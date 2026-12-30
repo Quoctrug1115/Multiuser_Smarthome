@@ -8,6 +8,7 @@ import 'package:mobile/screens/health_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/theme/app_theme.dart';
 import 'package:mobile/theme/theme_provider.dart';
+import 'package:mobile/utils/health_format.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -138,6 +139,10 @@ class _Server {
           'days': 21,
           'light_device_id': null,
           'is_active': true,
+          'stock': 3.0,
+          'per_dose': 0.5,
+          'covered_until': '2027-01-02',
+          'is_low': true,
         },
       ]),
       _ => send({'error': 'không có'}, 404),
@@ -363,5 +368,35 @@ void main() {
       () async => expect(tester.takeException(), isNull),
       size: const Size(320, 2800),
     );
+  });
+
+  testWidgets('số thuốc còn lại: cộng thêm khi mới mua, đếm lại', (
+    tester,
+  ) async {
+    final server = _Server(access: 'edit');
+    Finder field(String label) => find.widgetWithText(TextField, label);
+    await open(tester, server, size: const Size(320, 2600), () async {
+      await tester.tap(find.text('Quản lý thuốc'));
+      await tester.pumpAndSettle();
+      expect(find.text('Còn 3 viên, đủ đến 02/01/2027'), findsOne);
+      for (final (adding, text, amount) in [
+        (true, 'Số viên mới mua', 30.0),
+        (false, 'Số viên đang có', 7.5),
+      ]) {
+        await tester.tap(find.text('Cập nhật số thuốc'));
+        await tester.pumpAndSettle();
+        if (!adding) await tester.tap(find.text('Đếm lại'));
+        await tester.pumpAndSettle();
+        await tester.enterText(field(text), formatPills(amount));
+        await tester.tap(find.text('Lưu số viên'));
+        await tester.pumpAndSettle();
+        expect(server.writes.last.$2, '/medications/m1/stock');
+        expect(server.writes.last.$3, {
+          'mode': adding ? 'add' : 'set',
+          'amount': amount,
+          'per_dose': 0.5,
+        });
+      }
+    });
   });
 }

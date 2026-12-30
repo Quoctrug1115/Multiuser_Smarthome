@@ -27,4 +27,22 @@ void main() {
     expect(formatHealthReading({'value': 120.0, 'value2': 80}), '120/80');
     expect(formatHealthReading({'value': 100, 'value2': null}), '100');
   });
+
+  test('số thuốc còn lại', () {
+    String? text(num? stock, {String? until, bool active = true}) =>
+        medicationStockText({
+          'stock': stock,
+          'per_dose': 1.0,
+          'covered_until': until,
+          'is_active': active,
+        });
+    expect(text(null), null);
+    expect(
+      text(12.25, until: '2027-01-05'),
+      'Còn 12,25 viên, đủ đến 05/01/2027',
+    );
+    expect(text(0.5), 'Còn 0,5 viên, không đủ cho lần uống tới');
+    expect(text(900.0), 'Còn 900 viên, đủ hơn một năm');
+    expect(text(30, active: false), 'Còn 30 viên');
+  });
 }

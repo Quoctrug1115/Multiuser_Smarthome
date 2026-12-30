@@ -194,9 +194,19 @@ pub async fn ensure_health_schema(pool: &SqlPool) {
         }
     }
     // Không đặt khóa ngoại: SQL Server không cho hai đường xóa dây chuyền tới cùng một bảng
-    let column = "IF COL_LENGTH(N'dbo.health_readings', N'document_id') IS NULL \
-                  ALTER TABLE dbo.health_readings ADD document_id UNIQUEIDENTIFIER NULL";
-    if let Err(e) = conn.execute(column, &[]).await {
-        eprintln!("❌ [HEALTH] Không thêm được cột document_id: {}", e);
+    // stock trống là không theo dõi số viên. used: số viên thật sự đã trừ, để hoàn tác cộng lại đúng.
+    for (table, column, kind) in [
+        ("health_readings", "document_id", "UNIQUEIDENTIFIER NULL"),
+        ("medications", "stock", "FLOAT NULL"),
+        ("medications", "per_dose", "FLOAT NOT NULL DEFAULT 1"),
+        ("medications", "low_reported", "BIT NOT NULL DEFAULT 0"),
+        ("medication_logs", "used", "FLOAT NULL"),
+    ] {
+        let sql = format!(
+            "IF COL_LENGTH(N'dbo.{table}', N'{column}') IS NULL ALTER TABLE dbo.{table} ADD {column} {kind}"
+        );
+        if let Err(e) = conn.execute(sql, &[]).await {
+            eprintln!("❌ [HEALTH] Không thêm được cột {}.{}: {}", table, column, e);
+        }
     }
 }

@@ -293,7 +293,7 @@ pub async fn export(
                  FROM dbo.health_thresholds WHERE profile_id = p.id FOR JSON PATH) AS thresholds,
                 (SELECT kind, severity, message, created_at, acked_at FROM dbo.health_alerts
                  WHERE profile_id = p.id ORDER BY created_at FOR JSON PATH) AS alerts,
-                (SELECT m.name, m.dose, m.note, m.times, m.days, m.is_active,
+                (SELECT m.name, m.dose, m.note, m.times, m.days, m.is_active, m.stock, m.per_dose,
                         (SELECT l.due_at, l.status, l.marked_at FROM dbo.medication_logs l
                          WHERE l.medication_id = m.id ORDER BY l.due_at FOR JSON PATH) AS doses
                  FROM dbo.medications m WHERE m.profile_id = p.id FOR JSON PATH) AS medications,

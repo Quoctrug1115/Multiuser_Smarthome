@@ -3,9 +3,10 @@ import type { FormEvent } from 'react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { HealthProfile, Medication } from '../../../types/health';
 import type { Device } from '../../../types/smarthome';
-import { WEEKDAYS, errorText, formatDays, healthApi } from '../../../utils/health';
+import { WEEKDAYS, errorText, formatDays, healthApi, stockText } from '../../../utils/health';
 import { Badge, Button, Dialog, Field } from '../../ui';
 import { FormFooter } from './FormFooter';
+import { StockForm } from './StockForm';
 
 interface MedicationsDialogProps {
   profile: HealthProfile;
@@ -14,7 +15,9 @@ interface MedicationsDialogProps {
   onChanged: () => void;
 }
 
-const NEW_MEDICATION: Omit<Medication, 'id'> = {
+type MedicationFields = Omit<Medication, 'id' | 'stock' | 'per_dose' | 'covered_until' | 'is_low'>;
+
+const NEW_MEDICATION: MedicationFields = {
   name: '',
   dose: null,
   note: null,
@@ -27,6 +30,7 @@ const NEW_MEDICATION: Omit<Medication, 'id'> = {
 export function MedicationsDialog({ profile, devices, onClose, onChanged }: MedicationsDialogProps) {
   const [list, setList] = useState<Medication[] | null>(null);
   const [editing, setEditing] = useState<Medication | 'new' | null>(null);
+  const [counting, setCounting] = useState<Medication | null>(null);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState('');
   const canEdit = profile.access !== 'view';
@@ -42,6 +46,7 @@ export function MedicationsDialog({ profile, devices, onClose, onChanged }: Medi
 
   const changed = () => {
     setEditing(null);
+    setCounting(null);
     setReload((n) => n + 1);
     onChanged();
   };
@@ -74,6 +79,14 @@ export function MedicationsDialog({ profile, devices, onClose, onChanged }: Medi
     );
   }
 
+  if (counting) {
+    return (
+      <Dialog key="stock" title={`Số thuốc ${counting.name}`} onClose={() => setCounting(null)}>
+        <StockForm medication={counting} onClose={() => setCounting(null)} onSaved={changed} />
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog key="list" title={`Thuốc của ${profile.full_name}`} onClose={onClose}>
       <p className="mt-1 text-[0.8125rem] text-muted">
@@ -94,6 +107,16 @@ export function MedicationsDialog({ profile, devices, onClose, onChanged }: Medi
                 {[m.dose, m.times.join(', '), formatDays(m.days)].filter(Boolean).join(' · ')}
               </div>
               {m.note && <div className="text-[0.8125rem] text-muted">{m.note}</div>}
+              {m.stock !== null && (
+                <div className={`text-[0.8125rem] ${m.is_low ? 'font-semibold text-danger' : 'text-muted'}`}>
+                  {stockText(m)}
+                </div>
+              )}
+              {canEdit && m.is_active && (
+                <Button size="sm" className="mt-1.5" onClick={() => setCounting(m)}>
+                  {m.stock === null ? 'Theo dõi số thuốc' : 'Cập nhật số thuốc'}
+                </Button>
+              )}
             </div>
             {canEdit && (
               <>
@@ -129,7 +152,7 @@ interface MedicationFormProps {
 }
 
 function MedicationForm({ profileId, medication, lights, onClose, onSaved }: MedicationFormProps) {
-  const [form, setForm] = useState(medication ?? NEW_MEDICATION);
+  const [form, setForm] = useState<MedicationFields>(medication ?? NEW_MEDICATION);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<Medication>) => setForm({ ...form, ...patch });

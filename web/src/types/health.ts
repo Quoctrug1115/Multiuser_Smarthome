@@ -81,6 +81,12 @@ export interface Medication {
   days: number;
   light_device_id: string | null;
   is_active: boolean;
+  /** Số viên còn lại, null là không theo dõi. */
+  stock: number | null;
+  per_dose: number;
+  /** Ngày cuối cùng còn đủ thuốc; null khi không đủ một lần uống hoặc đủ hơn một năm. */
+  covered_until: string | null;
+  is_low: boolean;
 }
 
 /** Một lần uống trong ngày. */

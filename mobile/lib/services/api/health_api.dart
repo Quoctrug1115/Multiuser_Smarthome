@@ -81,6 +81,19 @@ extension HealthApi on ApiService {
   Future<void> deleteMedication(String id) =>
       _health('DELETE', '/medications/$id');
 
+  /// Nhập lại số viên đang có, hoặc cộng thêm khi [adding].
+  /// [amount] trống là thôi theo dõi.
+  Future<void> setMedicationStock(
+    String id, {
+    required bool adding,
+    required double? amount,
+    required double perDose,
+  }) => _health('POST', '/medications/$id/stock', {
+    'mode': adding ? 'add' : 'set',
+    'amount': amount,
+    'per_dose': perDose,
+  });
+
   /// Các lần uống thuốc trong hôm nay.
   Future<JsonList> getDoses(String profileId) async =>
       _maps(await _health('GET', '/profiles/$profileId/doses'));

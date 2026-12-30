@@ -1,6 +1,6 @@
 //! Nhắc uống thuốc: tới giờ thì báo và bật đèn, quá hạn chưa xác nhận thì báo người thân.
 
-use chrono::{DateTime, Duration, NaiveTime, TimeZone, Utc};
+use chrono::{DateTime, Duration, NaiveDate, NaiveTime, TimeZone, Utc};
 use serde_json::json;
 use std::sync::Arc;
 use tiberius::{Query, Row};
@@ -17,6 +17,10 @@ pub const GRACE_MINUTES: i64 = 30;
 const CATCH_UP_HOURS: i64 = 2;
 /// Trễ quá mức này thì không bật đèn nữa, để không bật đèn giữa đêm sau khi mất điện.
 const LIGHT_WITHIN_MINUTES: i64 = 5;
+/// Còn đủ uống dưới từng này ngày thì báo sắp hết.
+const LOW_DAYS: i64 = 5;
+/// Đủ từng này ngày trở lên thì coi như đã có thêm thuốc, lần sau sắp hết sẽ báo lại.
+const REFILLED_DAYS: i64 = 7;
 
 /// Lịch uống trong tuần, theo giờ Việt Nam.
 #[derive(Debug, Clone, PartialEq)]
@@ -80,6 +84,41 @@ impl Schedule {
     }
 }
 
+/// Số viên còn lại dùng được tới đâu theo lịch uống.
+#[derive(Debug, PartialEq)]
+pub struct Supply {
+    /// Ngày của lần uống cuối cùng còn đủ thuốc. None khi không đủ một lần hoặc đủ hơn một năm.
+    pub covered_until: Option<NaiveDate>,
+    /// Lần uống đầu tiên không còn đủ thuốc. None khi đủ hơn một năm.
+    pub runs_out: Option<DateTime<Utc>>,
+}
+
+impl Supply {
+    pub fn new(schedule: &Schedule, stock: f64, per_dose: f64, now: DateTime<Utc>) -> Supply {
+        let slots = schedule.between(now, now + Duration::days(366));
+        let doses = (stock / per_dose) as usize;
+        let runs_out = slots.get(doses).copied();
+        let last = doses.checked_sub(1).and_then(|i| slots.get(i)).filter(|_| runs_out.is_some());
+        Supply {
+            covered_until: last.map(|t| t.with_timezone(&vietnam_offset()).date_naive()),
+            runs_out,
+        }
+    }
+
+    pub fn is_low(&self, now: DateTime<Utc>) -> bool {
+        self.runs_out.is_some_and(|t| t < now + Duration::days(LOW_DAYS))
+    }
+
+    fn is_refilled(&self, now: DateTime<Utc>) -> bool {
+        self.runs_out.is_none_or(|t| t >= now + Duration::days(REFILLED_DAYS))
+    }
+}
+
+/// 12.0 -> "12", 7.5 -> "7,5".
+pub fn format_pills(count: f64) -> String {
+    count.to_string().replace('.', ",")
+}
+
 pub struct Medication {
     pub id: Uuid,
     pub profile_id: Uuid,
@@ -91,10 +130,14 @@ pub struct Medication {
     pub light_device_id: Option<Uuid>,
     pub is_active: bool,
     pub updated_at: DateTime<Utc>,
+    /// Số viên còn lại; trống là không theo dõi.
+    pub stock: Option<f64>,
+    pub per_dose: f64,
+    low_reported: bool,
 }
 
 pub const MEDICATION_COLUMNS: &str = "m.id, m.profile_id, p.owner_id, m.name, m.dose, m.note, \
-     m.times, m.days, m.light_device_id, m.is_active, m.updated_at";
+     m.times, m.days, m.light_device_id, m.is_active, m.updated_at, m.stock, m.per_dose, m.low_reported";
 
 impl Medication {
     pub fn from_row(row: &Row) -> Option<Medication> {
@@ -110,7 +153,16 @@ impl Medication {
             light_device_id: row.get("light_device_id"),
             is_active: row.get("is_active")?,
             updated_at: row.get("updated_at")?,
+            stock: row.get("stock"),
+            per_dose: row.get("per_dose")?,
+            low_reported: row.get("low_reported")?,
         })
+    }
+
+    /// None khi không theo dõi số viên hoặc đã ngừng thuốc.
+    pub fn supply(&self, now: DateTime<Utc>) -> Option<Supply> {
+        let stock = self.stock.filter(|_| self.is_active)?;
+        Some(Supply::new(&self.schedule, stock, self.per_dose, now))
     }
 }
 
@@ -128,6 +180,7 @@ pub fn start_scheduler(state: Arc<AppState>) {
 
 async fn run(state: &AppState, now: DateTime<Utc>) -> Result<(), String> {
     for med in load_active(&state.db_pool).await? {
+        report_low(state, &med, now).await?;
         // Lần uống trước khi thêm hoặc đổi lịch thì không tính là đã bỏ lỡ
         let from = (now - Duration::hours(CATCH_UP_HOURS)).max(med.updated_at);
         for due_at in med.schedule.between(from, now) {
@@ -143,6 +196,46 @@ async fn run(state: &AppState, now: DateTime<Utc>) -> Result<(), String> {
         }
     }
     report_missed(state, now).await
+}
+
+/// Báo một lần khi sắp hết thuốc; có thêm thuốc rồi thì lần sau mới báo lại.
+async fn report_low(state: &AppState, med: &Medication, now: DateTime<Utc>) -> Result<(), String> {
+    let (Some(stock), Some(supply)) = (med.stock, med.supply(now)) else {
+        return Ok(());
+    };
+    let reported = if med.low_reported { !supply.is_refilled(now) } else { supply.is_low(now) };
+    if reported == med.low_reported {
+        return Ok(());
+    }
+    let mut conn = state.db_pool.get().await.map_err(|e| e.to_string())?;
+    // Vừa có người cập nhật số viên thì bỏ qua, vòng sau tính lại
+    let mut q = Query::new(
+        "UPDATE dbo.medications SET low_reported = @P2
+         WHERE id = @P1 AND low_reported <> @P2 AND stock = @P3 AND is_active = 1",
+    );
+    q.bind(med.id);
+    q.bind(reported);
+    q.bind(stock);
+    let changed: u64 =
+        q.execute(&mut conn).await.map_err(|e| e.to_string())?.rows_affected().iter().sum();
+    drop(conn);
+    if !reported || changed == 0 {
+        return Ok(());
+    }
+    let until = match supply.covered_until {
+        Some(day) => format!("đủ đến {}", day.format("%d/%m")),
+        None => "không đủ cho lần uống tới".to_string(),
+    };
+    let message = format!("Sắp hết thuốc {}: còn {} viên, {until}.", med.name, format_pills(stock));
+    let alert = NewAlert {
+        profile_id: med.profile_id,
+        kind: "medication_stock",
+        severity: "notice",
+        message: &message,
+    };
+    raise_alert(state, alert).await?;
+    notify_changed(state, med.profile_id).await;
+    Ok(())
 }
 
 async fn load_active(pool: &SqlPool) -> Result<Vec<Medication>, String> {
@@ -275,6 +368,41 @@ mod tests {
             wednesday.between(at("2026-12-28T00:00:00+07:00"), at("2027-01-01T00:00:00+07:00")),
             [at("2026-12-30T00:30:00+07:00"), at("2026-12-30T23:30:00+07:00")]
         );
+    }
+
+    #[test]
+    fn so_thuoc_con_du_den_ngay_nao() {
+        let now = at("2026-12-30T08:00:00+07:00");
+        let day = |text: &str| Some(text.parse::<NaiveDate>().unwrap());
+        let twice = schedule(&["07:00", "19:00"], 127).unwrap();
+        let supply = |stock, per_dose| Supply::new(&twice, stock, per_dose, now);
+        // 12 viên, mỗi lần 1 viên: 19:00 ngày 30 là lần đầu, lần thứ 12 là 07:00 ngày 05/01
+        let s = supply(12.0, 1.0);
+        assert_eq!(s.covered_until, day("2027-01-05"));
+        assert_eq!(s.runs_out, Some(at("2027-01-05T19:00:00+07:00")));
+        assert!(!s.is_low(now) && !s.is_refilled(now));
+        assert_eq!(supply(6.0, 0.5), s);
+        // Lẻ nửa viên không đủ thêm một lần
+        assert_eq!(supply(12.5, 1.0), s);
+        assert!(supply(9.0, 1.0).is_low(now));
+        assert!(!supply(10.0, 1.0).is_low(now));
+        assert!(supply(14.0, 1.0).is_refilled(now));
+        let empty = supply(0.5, 1.0);
+        assert_eq!((empty.covered_until, empty.is_low(now)), (None, true));
+        let plenty = supply(1000.0, 1.0);
+        assert_eq!((plenty.covered_until, plenty.is_low(now), plenty.is_refilled(now)), (None, false, true));
+    }
+
+    #[test]
+    fn thuoc_uong_moi_tuan_chi_bao_khi_gan_het() {
+        // Uống thứ Hai: còn 1 viên cho 04/01, lần thiếu đầu tiên là 11/01
+        let weekly = schedule(&["07:00"], 1).unwrap();
+        let low = |now: &str| Supply::new(&weekly, 1.0, 1.0, at(now)).is_low(at(now));
+        assert!(!low("2026-12-30T08:00:00+07:00"));
+        assert!(Supply::new(&weekly, 0.0, 1.0, at("2026-12-31T08:00:00+07:00"))
+            .is_low(at("2026-12-31T08:00:00+07:00")));
+        assert_eq!(format_pills(12.0), "12");
+        assert_eq!(format_pills(7.5), "7,5");
     }
 
     #[test]

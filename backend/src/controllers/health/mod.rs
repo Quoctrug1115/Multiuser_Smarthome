@@ -44,6 +44,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/profiles/{id}/doses", get(medications::today))
         .route("/medications/{id}", put(medications::update).delete(medications::remove))
         .route("/medications/{id}/doses", post(medications::mark))
+        .route("/medications/{id}/stock", post(medications::set_stock))
         .route(
             "/profiles/{id}/documents",
             get(documents::list)

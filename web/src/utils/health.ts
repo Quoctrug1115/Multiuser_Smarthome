@@ -1,6 +1,6 @@
 import { Activity, Droplet, Hand, HeartPulse, Scale, Thermometer, Wind } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { Appointment, CareInfo, HealthKind, HealthReading } from '../types/health';
+import type { Appointment, CareInfo, HealthKind, HealthReading, Medication } from '../types/health';
 import { api } from './api';
 
 export interface KindInfo {
@@ -28,6 +28,9 @@ export const kindInfo = (kind: HealthKind) =>
 
 export const formatNumber = (n: number) =>
   n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+
+/** Số viên có thể lẻ tới một phần tư. */
+export const formatPills = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
 export const formatValue = (r: Pick<HealthReading, 'value' | 'value2'>) =>
   r.value2 === null ? formatNumber(r.value) : `${formatNumber(r.value)}/${formatNumber(r.value2)}`;
@@ -78,6 +81,15 @@ export const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
 
 export const formatDays = (days: number) =>
   days === 127 ? 'Hằng ngày' : WEEKDAYS.filter((_, i) => days & (1 << i)).join(', ');
+
+/** "Còn 12 viên, đủ đến 05/01/2027"; null khi không theo dõi số viên. */
+export function stockText(m: Pick<Medication, 'stock' | 'per_dose' | 'covered_until' | 'is_active'>) {
+  if (m.stock === null) return null;
+  const left = `Còn ${formatPills(m.stock)} viên`;
+  if (!m.is_active) return left;
+  if (m.covered_until) return `${left}, đủ đến ${formatDay(m.covered_until)}`;
+  return m.stock < m.per_dose ? `${left}, không đủ cho lần uống tới` : `${left}, đủ hơn một năm`;
+}
 
 /** Đọc số người dùng gõ, nhận cả dấu phẩy lẫn dấu chấm. Trống là null, sai là NaN. */
 export function parseNumber(text: string): number | null {

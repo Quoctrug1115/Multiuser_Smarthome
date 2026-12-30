@@ -89,6 +89,27 @@ String formatHealthNumber(num value) {
       .replaceAll('.', ',');
 }
 
+/// Số viên có thể lẻ tới một phần tư: 12.0 -> "12", 0.25 -> "0,25".
+String formatPills(num count) => count
+    .toStringAsFixed(2)
+    .replaceFirst(RegExp(r'\.?0+$'), '')
+    .replaceAll('.', ',');
+
+/// "Còn 12 viên, đủ đến 05/01/2027"; null khi không theo dõi số viên.
+String? medicationStockText(Map m) {
+  final stock = m['stock'];
+  if (stock is! num) return null;
+  final left = 'Còn ${formatPills(stock)} viên';
+  if (m['is_active'] != true) return left;
+  final until = m['covered_until'];
+  if (until != null) {
+    return '$left, đủ đến ${formatHealthDate(DateTime.parse('$until'))}';
+  }
+  return stock < (m['per_dose'] as num)
+      ? '$left, không đủ cho lần uống tới'
+      : '$left, đủ hơn một năm';
+}
+
 String formatHealthReading(Map reading) {
   final value = formatHealthNumber(reading['value'] as num);
   final low = reading['value2'];

@@ -99,6 +99,15 @@ ThemeData buildAppTheme(bool isDark) {
         shape: buttonShape,
       ),
     ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        foregroundColor: text,
+        selectedForegroundColor: onPrimary,
+        selectedBackgroundColor: primary,
+        side: BorderSide(color: control),
+        textStyle: buttonText,
+      ),
+    ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: primary,

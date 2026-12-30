@@ -54,10 +54,12 @@ pub async fn list(
     State(state): State<Arc<AppState>>,
 ) -> ApiResult {
     let id = require(&state, &claims, &id, Access::View).await?;
+    let now = Utc::now();
     let list: Vec<Value> = load(&state.db_pool, "profile_id", id)
         .await?
         .iter()
         .map(|m| {
+            let supply = m.supply(now);
             json!({
                 "id": m.id,
                 "name": m.name,
@@ -67,6 +69,10 @@ pub async fn list(
                 "days": m.schedule.days,
                 "light_device_id": m.light_device_id,
                 "is_active": m.is_active,
+                "stock": m.stock,
+                "per_dose": m.per_dose,
+                "covered_until": supply.as_ref().and_then(|s| s.covered_until).map(|d| d.to_string()),
+                "is_low": supply.is_some_and(|s| s.is_low(now)),
             })
         })
         .collect();
@@ -174,6 +180,74 @@ pub async fn remove(
     let mut conn = state.db_pool.get().await?;
     let mut q = Query::new("DELETE FROM dbo.medications WHERE id = @P1");
     q.bind(med.id);
+    q.execute(&mut conn).await?;
+    drop(conn);
+    notify_changed(&state, med.profile_id).await;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+/// Đếm được tới một phần tư viên, để cộng trừ không bị lệch số lẻ.
+fn check_pills(count: f64, max: f64) -> Result<f64, ApiError> {
+    if (0.0..=max).contains(&count) && (count * 4.0).fract() == 0.0 {
+        Ok(count)
+    } else {
+        Err(ApiError::bad(format!("Số viên phải từ 0 đến {max}, lẻ nhất là một phần tư viên")))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum StockMode {
+    /// Vừa đếm lại: thay số cũ.
+    Set,
+    /// Mới mua thêm: cộng vào số cũ.
+    Add,
+}
+
+#[derive(Deserialize)]
+pub struct StockBody {
+    mode: StockMode,
+    /// Để trống cùng với `set` là thôi theo dõi số viên.
+    amount: Option<f64>,
+    per_dose: f64,
+}
+
+// POST /api/v1/health/medications/{id}/stock
+pub async fn set_stock(
+    claims: Claims,
+    Path(id): Path<String>,
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<StockBody>,
+) -> ApiResult {
+    let med = load_one(&state, &claims, &id, Access::Edit).await?;
+    let per_dose = check_pills(body.per_dose, 20.0)?;
+    if per_dose == 0.0 {
+        return Err(ApiError::bad("Số viên mỗi lần uống phải lớn hơn 0"));
+    }
+    let amount = body.amount.map(|n| check_pills(n, 9999.0)).transpose()?;
+    let adding = matches!(body.mode, StockMode::Add);
+    if adding && amount.is_none() {
+        return Err(ApiError::bad("Vui lòng nhập số viên mới mua"));
+    }
+    let mut conn = state.db_pool.get().await?;
+    // Đã đếm lại thì số đó là đúng: hoàn tác lần uống trước đó không cộng thêm nữa.
+    // Khóa medication_logs trước, cùng thứ tự với `mark`, để hai bên không chờ nhau.
+    let mut q = Query::new(
+        r#"
+        SET XACT_ABORT ON;
+        BEGIN TRANSACTION;
+        IF @P4 = 0 UPDATE dbo.medication_logs SET used = NULL WHERE medication_id = @P1;
+        UPDATE dbo.medications
+        SET stock = CASE WHEN @P4 = 1 THEN COALESCE(stock, 0) + @P2 ELSE @P2 END,
+            per_dose = @P3, low_reported = 0
+        WHERE id = @P1;
+        COMMIT;
+        "#,
+    );
+    q.bind(med.id);
+    q.bind(amount);
+    q.bind(per_dose);
+    q.bind(adding);
     q.execute(&mut conn).await?;
     drop(conn);
     notify_changed(&state, med.profile_id).await;
@@ -301,17 +375,25 @@ pub async fn mark(
         SET XACT_ABORT ON;
         SET NOCOUNT ON;
         BEGIN TRANSACTION;
-        DECLARE @current NVARCHAR(10);
-        SELECT @current = status FROM dbo.medication_logs WITH (UPDLOCK, HOLDLOCK)
+        DECLARE @current NVARCHAR(10), @used FLOAT, @stock FLOAT, @per_dose FLOAT;
+        SELECT @current = status, @used = used FROM dbo.medication_logs WITH (UPDLOCK, HOLDLOCK)
         WHERE medication_id = @P1 AND due_at = @P2;
+        -- Trừ khi vừa xác nhận đã uống, hoàn tác thì cộng lại đúng số đã trừ
+        SELECT @stock = stock, @per_dose = per_dose FROM dbo.medications WITH (UPDLOCK) WHERE id = @P1;
+        IF @P3 = N'pending'
+            UPDATE dbo.medications SET stock = stock + @used WHERE id = @P1 AND @used IS NOT NULL;
+        SET @used = CASE WHEN @P3 = N'taken' AND COALESCE(@current, N'pending') = N'pending'
+                         THEN CASE WHEN @stock < @per_dose THEN @stock ELSE @per_dose END END;
+        IF @stock IS NULL SET @used = NULL;
+        IF @used IS NOT NULL UPDATE dbo.medications SET stock = stock - @used WHERE id = @P1;
         IF @P3 = N'pending' AND @P2 > SYSDATETIMEOFFSET()
             DELETE FROM dbo.medication_logs WHERE medication_id = @P1 AND due_at = @P2;
         ELSE IF @current IS NULL
-            INSERT INTO dbo.medication_logs (medication_id, due_at, status, marked_by, marked_at)
-            VALUES (@P1, @P2, @P3, @P4, SYSDATETIMEOFFSET());
+            INSERT INTO dbo.medication_logs (medication_id, due_at, status, marked_by, marked_at, used)
+            VALUES (@P1, @P2, @P3, @P4, SYSDATETIMEOFFSET(), @used);
         ELSE IF @P3 = N'pending' OR @current = N'pending'
             UPDATE dbo.medication_logs
-            SET status = @P3,
+            SET status = @P3, used = @used,
                 marked_by = CASE WHEN @P3 = N'pending' THEN NULL ELSE @P4 END,
                 marked_at = CASE WHEN @P3 = N'pending' THEN NULL ELSE SYSDATETIMEOFFSET() END
             WHERE medication_id = @P1 AND due_at = @P2;
