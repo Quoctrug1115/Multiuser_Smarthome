@@ -8,3 +8,4 @@ pub mod guest_controller;
 pub mod health;
 pub mod user_controller;
 pub mod room_controller;
+pub mod sos_controller;

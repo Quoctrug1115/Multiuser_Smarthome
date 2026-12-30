@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Pill, TriangleAlert } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
+import { SosOverlay } from './components/SosOverlay';
 import { EnergyAnalyticsPanel, type EnergyPeriod } from './components/EnergyAnalyticsPanel';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
@@ -14,6 +15,7 @@ import { Button, Panel } from './components/ui';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useHealthData } from './hooks/useHealthData';
 import { useSmartHomeSocket } from './hooks/useSmartHomeSocket';
+import { useSos } from './hooks/useSos';
 import type {
   ActiveTab,
   AiAlert,
@@ -75,6 +77,7 @@ function SmartHomeWorkspace() {
   const [healthVersion, setHealthVersion] = useState(0);
   const refreshHealth = useCallback(() => setHealthVersion((v) => v + 1), []);
   const health = useHealthData(canUseHealth ? currentUser.id : null, healthVersion);
+  const sos = useSos(canUseHealth ? currentUser.id : null);
   const openHealthAlerts = health.alerts.filter((a) => !a.acked_at);
 
   // Chỉ nhắc thuốc của mình và của người không có tài khoản; người khác đã tự được nhắc
@@ -219,6 +222,7 @@ function SmartHomeWorkspace() {
     setDevices,
     setAiAlerts,
     onHealthChange: refreshHealth,
+    onSosChange: sos.refresh,
     appendLog,
   });
 
@@ -258,6 +262,15 @@ function SmartHomeWorkspace() {
 
   return (
     <div className="flex min-h-dvh">
+      {sos.visible[0] && (
+        <SosOverlay
+          key={sos.visible[0].id}
+          event={sos.visible[0]}
+          onHandle={sos.handle}
+          onClose={sos.close}
+        />
+      )}
+
       <Sidebar
         currentUser={currentUser}
         isOwnerOrAdmin={isOwnerOrAdmin}

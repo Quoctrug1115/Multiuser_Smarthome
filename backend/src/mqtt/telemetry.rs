@@ -146,7 +146,7 @@ async fn save_temperature_sample(pool: &SqlPool, topic: &str, owners: &[Uuid], t
 }
 
 /// Tìm tất cả owner_id (tenant) có đăng ký thiết bị thuộc chip_id này.
-async fn resolve_chip_owners(pool: &SqlPool, chip_id: &str) -> Vec<String> {
+pub async fn resolve_chip_owners(pool: &SqlPool, chip_id: &str) -> Vec<String> {
     let Ok(mut conn) = pool.get().await else {
         return Vec::new();
     };

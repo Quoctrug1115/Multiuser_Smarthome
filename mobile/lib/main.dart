@@ -3,6 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'services/api_service.dart';
+import 'services/push_service.dart';
+import 'services/sos_service.dart';
 import 'services/websocket_service.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
@@ -10,11 +12,14 @@ import 'theme/theme_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_tab_screen.dart';
 import 'screens/user_management_screen.dart';
+import 'widgets/sos_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Còn phiên đã lưu thì vào thẳng trang chính
   final hasSession = await ApiService().restoreSession();
+  SosService.instance.start();
+  PushService.instance.start();
 
   runApp(
     MultiProvider(
@@ -80,6 +85,10 @@ class _SmartHomeAppState extends State<SmartHomeApp>
     super.dispose();
   }
 
+  /// Đang hiện SOS thì nút quay lại của điện thoại không đóng màn hình bên dưới.
+  @override
+  Future<bool> didPopRoute() async => SosService.instance.visible != null;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final api = ApiService();
@@ -91,6 +100,7 @@ class _SmartHomeAppState extends State<SmartHomeApp>
       ws.disconnect(temporary: true);
     } else if (state == AppLifecycleState.resumed) {
       ws.connect(api.wsUrl);
+      SosService.instance.refresh();
       api.fetchCurrentUser().catchError((_) {});
     }
   }
@@ -124,6 +134,7 @@ class _SmartHomeAppState extends State<SmartHomeApp>
       themeMode: themeProvider.themeMode,
       theme: buildAppTheme(false),
       darkTheme: buildAppTheme(true),
+      builder: (context, child) => SosHost(child: child!),
       initialRoute: firstRoute,
       routes: routes,
       // Trên web, địa chỉ cũ (#/login) không được đè lên lựa chọn ở trên

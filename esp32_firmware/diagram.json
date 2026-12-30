@@ -12,7 +12,10 @@
     { "type": "wokwi-pushbutton", "id": "btn_fan", "top": 120, "left": -150, "attrs": { "color": "blue", "label": "Công tắc Quạt (14)" } },
     { "type": "wokwi-dht22", "id": "dht", "top": 190, "left": 160, "attrs": {} },
     { "type": "wokwi-photoresistor-sensor", "id": "ldr", "top": -130, "left": -150, "attrs": {} },
-    { "type": "wokwi-pir-motion-sensor", "id": "pir", "top": 210, "left": -150, "attrs": {} }
+    { "type": "wokwi-pir-motion-sensor", "id": "pir", "top": 210, "left": -150, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "btn_sos", "top": -200, "left": 20, "attrs": { "color": "red", "label": "SOS, giữ 1,5 giây (27)" } },
+    { "type": "wokwi-led", "id": "led_sos", "top": -200, "left": 180, "attrs": { "color": "red", "label": "SOS (GPIO 26)" } },
+    { "type": "wokwi-resistor", "id": "r_sos", "top": -125, "left": 175, "attrs": { "value": "220" } }
   ],
   "connections": [
     [ "esp:TX", "$serialMonitor:RX", "", [] ],
@@ -42,7 +45,14 @@
 
     [ "pir:VCC", "esp:5V", "red", [ "h20" ] ],
     [ "pir:GND", "esp:GND.1", "black", [ "h20" ] ],
-    [ "pir:OUT", "esp:13", "purple", [ "h30" ] ]
+    [ "pir:OUT", "esp:13", "purple", [ "h30" ] ],
+
+    [ "btn_sos:1.l", "esp:27", "red", [ "h-20" ] ],
+    [ "btn_sos:2.l", "esp:GND.1", "black", [ "h-10" ] ],
+
+    [ "esp:26", "r_sos:1", "red", [ "h-10" ] ],
+    [ "r_sos:2", "led_sos:A", "red", [] ],
+    [ "led_sos:C", "esp:GND.2", "black", [ "v20", "h-60" ] ]
   ],
   "dependencies": {}
 }

@@ -37,11 +37,13 @@ Dự án gồm 4 thành phần chính:
   - Luật cảm biến chạy một lần mỗi khi điều kiện chuyển từ sai sang đúng, nên không giành quyền với người vừa tắt thiết bị bằng tay.
 - **Khách có thời hạn (`Guest`)**: mặc định chỉ được xem; chủ nhà cấp quyền điều khiển trong một số giờ và thu hồi bất cứ lúc nào.
 - **Sổ sức khỏe gia đình**: huyết áp, nhịp tim, SpO2, nhiệt độ, đường huyết, cân nặng, kèm biểu đồ 7/30/90 ngày và cảnh báo khi vượt ngưỡng.
-- **Nhắc uống thuốc**: lịch theo giờ và ngày trong tuần, ghi ai đã xác nhận, có thể bật đèn để nhắc. Quá 30 phút chưa xác nhận thì báo người được chia sẻ. Điện thoại Android vẫn nhắc khi tắt app; thông báo không ghi tên người hay tên thuốc.
-- **Theo dõi bằng cảm biến trong nhà**: tự bật cho từng người, báo khi lâu không thấy chuyển động, phòng quá nóng hoặc quá ẩm liên tục 10 phút, và báo riêng khi cảm biến mất kết nối. Cảm biến chỉ biết có người, không biết là ai.
   - Riêng tư mặc định: chỉ chính người đó xem được, kể cả Chủ nhà cũng không, cho tới khi người đó chia sẻ (chỉ xem hoặc nhập giúp). Khách không bao giờ xem được.
   - Hồ sơ của người không có tài khoản (ông bà, trẻ nhỏ) do Chủ nhà và Admin quản lý.
   - Chỉ để theo dõi, không chẩn đoán và không thay thế bác sĩ. Ngưỡng mặc định dành cho người từ 18 tuổi và sửa được cho từng người. Ngưỡng SpO2, nhịp tim và nhiệt độ là **giá trị tạm, cần người có chuyên môn y tế xác nhận**.
+- **Nhắc uống thuốc**: lịch theo giờ và ngày trong tuần, ghi ai đã xác nhận, có thể bật đèn để nhắc. Quá 30 phút chưa xác nhận thì báo người được chia sẻ. Điện thoại Android vẫn nhắc khi tắt app; thông báo không ghi tên người hay tên thuốc.
+- **Theo dõi bằng cảm biến trong nhà**: tự bật cho từng người, báo khi lâu không thấy chuyển động, phòng quá nóng hoặc quá ẩm liên tục 10 phút, và báo riêng khi cảm biến mất kết nối. Cảm biến chỉ biết có người, không biết là ai.
+- **Nút SOS**: giữ nút trên ESP32 1,5 giây để báo cho cả nhà (trừ Khách). Web và mobile hiện cảnh báo phủ kín màn hình, kèm số liên hệ khẩn cấp và nút "Tôi đang xử lý". Đèn SOS nhấp nháy khi đang gửi, sáng liền khi máy chủ đã nhận. **SOS chỉ báo người nhà, không tự gọi 115.**
+- **Thông báo khi tắt app (Android, tùy chọn)**: SOS và cảnh báo sức khỏe được đẩy qua Firebase, nội dung luôn chung chung, không có tên hay số đo. Xem Bước 6.
 - **Chế độ tivi (Web)**: nút hình tivi trên thanh trên cùng phóng to chữ và công tắc để nhìn từ xa.
 - **Thống kê Điện năng tiêu thụ**:
   - Background worker tự động ghi nhận mức tiêu thụ mỗi 15 giây cho các thiết bị đang bật và online vào bảng `dbo.energy_logs`.
@@ -190,6 +192,8 @@ Mã chip và mật khẩu nằm trong `esp32_firmware/include/secrets.h` do `bac
   - `GPIO 15`: Cảm biến nhiệt độ & độ ẩm **DHT22**
   - `GPIO 36 (VP)`: Cảm biến ánh sáng **LDR**
   - `GPIO 13`: Cảm biến chuyển động **PIR**
+  - `GPIO 27`: Nút **SOS** (giữ 1,5 giây)
+  - `GPIO 26`: Đèn LED đỏ báo tình trạng SOS (nối qua điện trở 220 Ω)
 - **Cách chạy**:
   1. Mở thư mục `esp32_firmware/` trong VS Code đã cài đặt **PlatformIO IDE** và **Wokwi Simulator**.
   2. Build firmware bằng PlatformIO (tạo `.pio/build/esp32dev/firmware.bin` và `firmware.elf`):
@@ -241,14 +245,30 @@ Mã chip và mật khẩu nằm trong `esp32_firmware/include/secrets.h` do `bac
 
 ---
 
+### Bước 6: Thông báo khi tắt app (tùy chọn)
+
+Chưa làm bước này thì SOS và cảnh báo vẫn hiện khi web hoặc app đang mở. Cần tài khoản Google; gói miễn phí của Firebase là đủ.
+
+1. Vào [Firebase Console](https://console.firebase.google.com), tạo project. Không cần bật Google Analytics.
+2. Thêm app Android với package name `com.example.mobile`, tải `google-services.json` rồi đặt vào `mobile/android/app/`.
+3. Vào **Project settings → Service accounts → Generate new private key**. Lưu file tải về thành `backend/firebase-service-account.json` và thêm vào `backend/.env`:
+   ```env
+   FCM_SERVICE_ACCOUNT=firebase-service-account.json
+   ```
+4. Chạy lại backend (log hiện `[PUSH] Đã bật thông báo đẩy`), cài lại app rồi đăng nhập và cho phép thông báo. Tab **Cài đặt** phải ghi "Nhận SOS khi app đã tắt: đang bật".
+
+Hai file trên không được đưa lên git; file service account là khóa bí mật. Điện thoại cần Android 7 trở lên và có Google Play services.
+
+---
+
 ### Chạy kiểm thử
 
 ```bash
-cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng sức khỏe, lịch uống thuốc, theo dõi cảm biến trong nhà
-cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, lịch nhắc thuốc trên điện thoại
+cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng sức khỏe, lịch uống thuốc, theo dõi cảm biến trong nhà, SOS
+cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, lịch nhắc thuốc trên điện thoại, màn SOS
 ```
 
-[`backend/tests/e2e.py`](backend/tests/e2e.py) thử toàn bộ luồng (đăng nhập, quyền, MQTT, tự động hóa, quyền riêng tư của sổ sức khỏe). Script tạo dữ liệu thử, nên chỉ chạy với database và broker riêng để kiểm thử, qua các biến môi trường ghi ở đầu file.
+[`backend/tests/e2e.py`](backend/tests/e2e.py) thử toàn bộ luồng (đăng nhập, quyền, MQTT, tự động hóa, quyền riêng tư của sổ sức khỏe, SOS, thông báo đẩy qua máy chủ Firebase giả). Script tạo dữ liệu thử, nên chỉ chạy với database và broker riêng để kiểm thử, qua các biến môi trường ghi ở đầu file.
 
 ---
 
@@ -256,7 +276,7 @@ cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách,
 
 | Nhóm | Method & Endpoint | Mô tả |
 | :--- | :--- | :--- |
-| **WebSocket** | `GET /ws?token=<JWT>` | Nhận sự kiện realtime `SENSOR_UPDATE`, `DEVICE_UPDATE`, `AI_ALERT`, `AI_SUGGESTION`, `HEALTH_ALERT`, `HEALTH_CHANGED`, `MEDICATION_DUE` (ba loại sau chỉ gửi cho người được xem hồ sơ) và gửi `TOGGLE_DEVICE` |
+| **WebSocket** | `GET /ws?token=<JWT>` | Nhận sự kiện realtime `SENSOR_UPDATE`, `DEVICE_UPDATE`, `AI_ALERT`, `AI_SUGGESTION`, `HEALTH_ALERT`, `HEALTH_CHANGED`, `MEDICATION_DUE` (ba loại này chỉ gửi cho người được xem hồ sơ), `SOS_CHANGED` (thành viên trong nhà, trừ Khách) và gửi `TOGGLE_DEVICE` |
 | **Auth** | `POST /api/v1/auth/register` | Đăng ký tài khoản Chủ nhà (`Owner`) |
 | | `POST /api/v1/auth/login` | Đăng nhập và nhận JWT token |
 | | `POST /api/v1/auth/logout` | Đăng xuất, hủy phiên ở máy chủ |
@@ -286,6 +306,8 @@ cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách,
 | | `GET /api/v1/health/profiles/{id}/doses`, `POST /api/v1/health/medications/{id}/doses` | Các lần uống hôm nay; xác nhận, bỏ qua hoặc hoàn tác |
 | | `GET/PUT /api/v1/health/profiles/{id}/care` | Theo dõi bằng cảm biến trong nhà: cài đặt và số liệu mới nhất |
 | | `GET /api/v1/health/alerts`, `POST /api/v1/health/alerts/{id}/ack` | Cảnh báo sức khỏe và xác nhận đã biết |
+| **SOS** | `GET /api/v1/sos`, `POST /api/v1/sos/{id}/handle` | SOS trong 24 giờ qua; nhận xử lý |
+| | `POST /api/v1/push/devices` | Đăng ký điện thoại nhận thông báo đẩy |
 | **Người dùng** | `GET/POST /api/v1/users`, `PUT/DELETE /api/v1/users/{id}` | Quản lý tài khoản phụ (`Admin`, `Member`, `Guest`) |
 | **Khách** | `GET/POST /api/v1/guests`, `POST /api/v1/guests/{id}/revoke` | Cấp và thu hồi quyền điều khiển có thời hạn |
 

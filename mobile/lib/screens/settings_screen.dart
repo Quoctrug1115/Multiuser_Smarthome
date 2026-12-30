@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../services/api_service.dart';
 import '../services/medication_reminders.dart';
+import '../services/push_service.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
 import '../widgets/glass.dart';
+import '../widgets/push_status_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -264,6 +266,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 16),
 
+          // Có nhận được SOS khi app đã tắt hay không
+          const PushStatusCard(),
+
           // 3. KẾT NỐI MÁY CHỦ RUST BACKEND & WEBSOCKET
           GlassCard(
             padding: const EdgeInsets.all(14),
@@ -395,6 +400,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 wsService.disconnect();
                 MedicationReminders.instance.clear();
                 apiService.signOut();
+                PushService.instance.clear();
                 Navigator.pushNamedAndRemoveUntil(
                   context,
                   '/login',

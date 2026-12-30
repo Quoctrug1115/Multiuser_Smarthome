@@ -8,6 +8,7 @@
 #error "Thiếu include/secrets.h: chạy `bash backend/mosquitto/setup.sh` để tạo"
 #endif
 #include "secrets.h"
+#include "sos.h"
 
 // ============================================================================
 // 1. CẤU HÌNH WIFI & MQTT BROKER
@@ -35,6 +36,8 @@ const char* TOPIC_FAN_CTRL      = "smarthome/" CHIP_ID "/fan/control";
 const char* TOPIC_FAN_STATE     = "smarthome/" CHIP_ID "/fan/state";
 
 const char* TOPIC_TELEMETRY     = "smarthome/" CHIP_ID "/telemetry";
+const char* TOPIC_SOS           = "smarthome/" CHIP_ID "/sos";
+const char* TOPIC_SOS_ACK       = "smarthome/" CHIP_ID "/sos/ack";
 const char* TOPIC_AVAIL         = "smarthome/" CHIP_ID "/availability";
 const char* TOPIC_DISCOVERY     = "smarthome/discovery";
 const char* TOPIC_DISCOVERY_REQ = "smarthome/discovery/request";
@@ -167,6 +170,11 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     return;
   }
 
+  if (topicStr == TOPIC_SOS_ACK) {
+    sosAcknowledged(msg);
+    return;
+  }
+
   if (topicStr == TOPIC_LIGHT_CTRL) {
     lightState = parseCommandOn(msg);
     digitalWrite(LED_LIGHT_PIN, lightState ? HIGH : LOW);
@@ -181,21 +189,30 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 // ============================================================================
 // 6. KẾT NỐI WIFI & MQTT (CÓ LWT ONLINE/OFFLINE)
 // ============================================================================
-void connectWiFi() {
-  if (WiFi.status() == WL_CONNECTED) return;
+// Không chờ trong vòng lặp: mất Wi-Fi thì nút bấm đèn, quạt vẫn phải dùng được
+void ensureWiFi() {
+  static bool wasConnected = false;
+  static unsigned long lastBeginMs = 0;
 
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!wasConnected) {
+      wasConnected = true;
+      Serial.printf("✅ Đã kết nối WiFi! IP: %s\n", WiFi.localIP().toString().c_str());
+    }
+    return;
+  }
+
+  unsigned long now = millis();
+  if (lastBeginMs != 0 && now - lastBeginMs < 15000) return;
+  lastBeginMs = now;
+  wasConnected = false;
+  Serial.println("Đang kết nối WiFi...");
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_NAME, WIFI_PASS);
-  Serial.print("Đang kết nối WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(300);
-    Serial.print(".");
-  }
-  Serial.printf("\n✅ Đã kết nối WiFi! IP: %s\n", WiFi.localIP().toString().c_str());
 }
 
 void ensureMqttConnected() {
-  if (mqttClient.connected()) return;
+  if (mqttClient.connected() || WiFi.status() != WL_CONNECTED) return;
 
   unsigned long now = millis();
   if (now - lastReconnectMs < 3000) return;
@@ -213,6 +230,7 @@ void ensureMqttConnected() {
     // Đăng ký nhận lệnh điều khiển & yêu cầu báo danh
     mqttClient.subscribe(TOPIC_LIGHT_CTRL, 1);
     mqttClient.subscribe(TOPIC_FAN_CTRL, 1);
+    mqttClient.subscribe(TOPIC_SOS_ACK, 1);
     mqttClient.subscribe(TOPIC_DISCOVERY_REQ, 0);
 
     // Đồng bộ lại trạng thái hiện tại lên Backend & báo danh thiết bị
@@ -314,7 +332,11 @@ void setup() {
   Serial.printf("Topic sensor: %s\n", TOPIC_TELEMETRY);
   Serial.println("====================================================");
 
-  connectWiFi();
+  sosBegin([](const char* payload) {
+    return mqttClient.connected() && mqttClient.publish(TOPIC_SOS, payload);
+  });
+
+  ensureWiFi();
 
   mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
   mqttClient.setBufferSize(512); // Tăng buffer để gửi trọn gói JSON Discovery/Telemetry
@@ -322,12 +344,10 @@ void setup() {
 }
 
 void loop() {
-  if (WiFi.status() != WL_CONNECTED) {
-    connectWiFi();
-  }
-
+  ensureWiFi();
   ensureMqttConnected();
   mqttClient.loop();
+  sosLoop();
 
   // 1. Luôn quét nút nhấn tức thì (không bị delay chặn)
   handlePhysicalButtons();

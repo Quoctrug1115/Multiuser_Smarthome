@@ -9,6 +9,8 @@ interface UseSmartHomeSocketOptions {
   setAiAlerts: React.Dispatch<React.SetStateAction<AiAlert[]>>;
   /** Có thay đổi trong sổ sức khỏe mà người này được xem. */
   onHealthChange: () => void;
+  /** Có SOS mới, hoặc có người vừa nhận xử lý. */
+  onSosChange: () => void;
   appendLog: (msg: string) => void;
 }
 
@@ -59,6 +61,7 @@ export function useSmartHomeSocket({
   setDevices,
   setAiAlerts,
   onHealthChange,
+  onSosChange,
   appendLog,
 }: UseSmartHomeSocketOptions) {
   const [wsConnected, setWsConnected] = useState(false);
@@ -83,6 +86,7 @@ export function useSmartHomeSocket({
         ws.onopen = () => {
           if (!isUnmounted) {
             setWsConnected(true);
+            onSosChange(); // có thể đã lỡ tín hiệu trong lúc mất kết nối
           }
         };
 
@@ -136,6 +140,8 @@ export function useSmartHomeSocket({
                 setAiAlerts((prev) => [msg.data, ...prev].slice(0, 30));
                 appendLog(`AI ALERT: ${msg.data.message}`);
               }
+            } else if (msg.type === 'SOS_CHANGED') {
+              onSosChange();
             } else if (['HEALTH_ALERT', 'HEALTH_CHANGED', 'MEDICATION_DUE'].includes(msg.type)) {
               onHealthChange();
               // Nhật ký hiện ở Tổng quan, có thể đang mở trên tivi: không ghi tên hay số đo

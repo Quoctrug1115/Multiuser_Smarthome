@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/api_service.dart';
+import '../services/app_notifications.dart';
 import '../services/medication_reminders.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
@@ -58,7 +59,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
     });
     _healthSub = ws.healthStream.listen(_onHealthEvent);
     // Lịch thuốc có thể đã đổi ở máy khác trong lúc app này đóng
-    _reminders.opened.addListener(_openHealth);
+    AppNotifications.instance.openedHealth.addListener(_openHealth);
     _reminders.sync();
     _statusSub = ws.statusStream.listen((connected) {
       if (connected) _reminders.sync();
@@ -125,7 +126,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
     _suggestionSub?.cancel();
     _healthSub?.cancel();
     _statusSub?.cancel();
-    _reminders.opened.removeListener(_openHealth);
+    AppNotifications.instance.openedHealth.removeListener(_openHealth);
     super.dispose();
   }
 

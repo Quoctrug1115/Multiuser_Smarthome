@@ -5,6 +5,7 @@ use tiberius::Query;
 use uuid::Uuid;
 
 use crate::services::health_access::viewers_of;
+use crate::services::push::{self, PushKind};
 use crate::AppState;
 
 pub struct NewAlert<'a> {
@@ -42,10 +43,12 @@ pub async fn raise_alert(state: &AppState, alert: NewAlert<'_>) -> Result<Uuid, 
         .unwrap_or_default();
     drop(conn);
 
+    let viewers = viewers_of(&state.db_pool, alert.profile_id).await;
+    push::send(state, &viewers, PushKind::Health);
     let event = json!({
         "type": "HEALTH_ALERT",
         "data": {
-            "user_ids": viewers_of(&state.db_pool, alert.profile_id).await,
+            "user_ids": viewers,
             "id": id,
             "profile_id": alert.profile_id,
             "profile_name": name,

@@ -4,12 +4,14 @@ use bb8::Pool;
 use bb8_tiberius::ConnectionManager;
 use rumqttc::AsyncClient;
 use std::collections::HashMap;
+use std::sync::Arc;
 use tokio::sync::{broadcast, Mutex, RwLock};
 use uuid::Uuid;
 
 use crate::automation;
 use crate::services::care_watch::CareWatch;
 use crate::services::login_guard::LoginGuard;
+use crate::services::push::Push;
 
 pub type SqlPool = Pool<ConnectionManager>;
 
@@ -24,4 +26,6 @@ pub struct AppState {
     pub rule_phases: Mutex<automation::RulePhases>,
     pub care_watch: Mutex<CareWatch>,
     pub login_guard: LoginGuard,
+    /// None khi chưa cấu hình Firebase.
+    pub push: Option<Arc<Push>>,
 }

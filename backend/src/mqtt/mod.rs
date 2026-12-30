@@ -1,5 +1,6 @@
 pub mod availability;
 pub mod discovery;
+pub mod sos;
 pub mod state_sync;
 pub mod telemetry;
 pub mod topic;

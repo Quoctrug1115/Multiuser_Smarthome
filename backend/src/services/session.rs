@@ -28,7 +28,10 @@ pub async fn create_session(pool: &SqlPool, user_id: Uuid) -> SqlResult<Uuid> {
 
 pub async fn delete_session(pool: &SqlPool, session_id: Uuid) -> SqlResult<()> {
     let mut conn = pool.get().await.map_err(|e| e.to_string())?;
-    let mut q = Query::new("DELETE FROM dbo.user_sessions WHERE id = @P1");
+    // Đăng xuất thì điện thoại này cũng thôi nhận thông báo của tài khoản đó
+    let mut q = Query::new(
+        "DELETE FROM dbo.push_tokens WHERE session_id = @P1; DELETE FROM dbo.user_sessions WHERE id = @P1;",
+    );
     q.bind(session_id);
     q.execute(&mut conn).await.map_err(|e| e.to_string())?;
     Ok(())

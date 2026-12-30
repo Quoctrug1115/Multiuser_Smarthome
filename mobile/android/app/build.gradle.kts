@@ -4,6 +4,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Thông báo đẩy cần file này, tải từ Firebase. Chưa có thì app vẫn build và chạy bình thường.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.example.mobile"
     // flutter_local_notifications cần SDK 37 trở lên

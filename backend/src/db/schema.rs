@@ -21,6 +21,35 @@ pub async fn ensure_schema(pool: &SqlPool) {
                 );
             END
             "#,
+            // press_id: mã một lần bấm nút do ESP32 tạo, để gói gửi lặp lại không thành hai việc
+            r#"
+            IF OBJECT_ID(N'dbo.sos_events', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.sos_events (
+                    id UNIQUEIDENTIFIER PRIMARY KEY,
+                    owner_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.users(id) ON DELETE CASCADE,
+                    chip_id NVARCHAR(100) NOT NULL,
+                    press_id NVARCHAR(40) NOT NULL,
+                    created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
+                    handled_by UNIQUEIDENTIFIER NULL,
+                    handled_at DATETIMEOFFSET NULL
+                );
+                CREATE INDEX idx_sos_events_owner ON dbo.sos_events(owner_id, created_at DESC);
+            END
+            "#,
+            // Không gắn với hạn của phiên: hết phiên vẫn phải nhận được SOS cho tới khi đăng xuất
+            r#"
+            IF OBJECT_ID(N'dbo.push_tokens', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.push_tokens (
+                    token NVARCHAR(400) PRIMARY KEY,
+                    user_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.users(id) ON DELETE CASCADE,
+                    session_id UNIQUEIDENTIFIER NOT NULL,
+                    created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+                );
+                CREATE INDEX idx_push_tokens_user ON dbo.push_tokens(user_id);
+            END
+            "#,
             "IF COL_LENGTH(N'dbo.energy_logs', N'owner_id') IS NULL ALTER TABLE dbo.energy_logs ADD owner_id UNIQUEIDENTIFIER NULL",
             "IF COL_LENGTH(N'dbo.energy_logs', N'power_watt') IS NULL ALTER TABLE dbo.energy_logs ADD power_watt FLOAT NOT NULL DEFAULT 0",
             "IF COL_LENGTH(N'dbo.energy_logs', N'kwh_consumed') IS NULL ALTER TABLE dbo.energy_logs ADD kwh_consumed FLOAT NOT NULL DEFAULT 0",

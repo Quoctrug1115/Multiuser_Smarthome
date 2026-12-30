@@ -48,3 +48,6 @@ app.*.map.json
 .widget_preview/
 .test/
 .gitignore
+
+# Cấu hình Firebase riêng của từng nhà
+/android/app/google-services.json

@@ -2,3 +2,4 @@
 .env
 .test
 .gitignore
+firebase-service-account.json

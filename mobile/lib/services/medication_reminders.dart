@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'api_service.dart';
+import 'app_notifications.dart';
 
 /// Một lần nhắc lặp lại. [weekday] trống là hằng ngày, 1 là thứ Hai.
 typedef ReminderSlot = ({int hour, int minute, int? weekday});
@@ -64,27 +65,16 @@ class MedicationReminders {
   static final instance = MedicationReminders._();
 
   final _api = ApiService();
-  final _plugin = FlutterLocalNotificationsPlugin();
-  Future<void>? _ready;
+  final _notifications = AppNotifications.instance;
 
   /// Các lần đặt lịch chạy lần lượt; đổi [_generation] là bỏ lần đang tải dở.
   Future<void> _queue = Future.value();
   int _generation = 0;
   List<ReminderSlot>? _scheduled;
 
-  /// Điện thoại đang chặn thông báo của app.
-  final blocked = ValueNotifier(false);
+  ValueListenable<bool> get blocked => _notifications.blocked;
 
-  /// Đổi giá trị mỗi khi người dùng bấm vào thông báo.
-  final opened = ValueNotifier(0);
-
-  bool get isSupported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-
-  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
-      .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >();
+  bool get isSupported => _notifications.isSupported;
 
   String _key(JsonMap profile) =>
       'medication_reminder_${_api.currentUser?['id']}_${profile['id']}';
@@ -142,37 +132,19 @@ class MedicationReminders {
     return result;
   }
 
-  Future<void> _init() async {
-    tz_data.initializeTimeZones();
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('ic_medication'),
-      ),
-      onDidReceiveNotificationResponse: (_) => opened.value++,
-    );
-    final launch = await _plugin.getNotificationAppLaunchDetails();
-    if (launch?.didNotificationLaunchApp ?? false) opened.value++;
-  }
-
   Future<void> _schedule(List<ReminderSlot> slots) async {
-    try {
-      await (_ready ??= _init());
-    } catch (_) {
-      _ready = null; // lần sau thử lại
-      rethrow;
-    }
-    if (slots.isNotEmpty) {
-      blocked.value =
-          !(await _android?.requestNotificationsPermission() ?? true);
-    }
+    tz_data.initializeTimeZones();
+    await _notifications.ready();
+    if (slots.isNotEmpty) await _notifications.askPermission();
     // Đặt lại đúng lúc tới giờ có thể làm mất lần nhắc đó, nên chỉ làm khi cần
     if (listEquals(slots, _scheduled)) return;
     _scheduled = null;
-    await _plugin.cancelAllPendingNotifications();
-    final exact = await _android?.canScheduleExactNotifications() ?? true;
+    await _notifications.plugin.cancelAllPendingNotifications();
+    final exact =
+        await _notifications.android?.canScheduleExactNotifications() ?? true;
     final now = tz.TZDateTime.now(tz.getLocation('Asia/Ho_Chi_Minh'));
     for (final (id, slot) in slots.indexed) {
-      await _plugin.zonedSchedule(
+      await _notifications.plugin.zonedSchedule(
         id: id,
         title: 'Đến giờ uống thuốc',
         body: 'Mở app để xem và xác nhận.',

@@ -14,6 +14,7 @@ part 'api/automations_api.dart';
 part 'api/users_api.dart';
 part 'api/ai_api.dart';
 part 'api/health_api.dart';
+part 'api/sos_api.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 typedef JsonList = List<JsonMap>;
@@ -148,6 +149,12 @@ class ApiService extends ChangeNotifier {
   /// Khách không được dùng sổ sức khỏe.
   bool get canUseHealth => currentUserRole.toLowerCase() != 'guest';
 
+  /// Người đang đăng nhập và được nhận SOS, cảnh báo sức khỏe; null là không có.
+  String? get healthUserId {
+    if (!isAuthenticated || !canUseHealth) return null;
+    return _currentUser?['id']?.toString();
+  }
+
   void updateBaseUrl(String wsOrHttpUrl) {
     String clean = wsOrHttpUrl.trim();
     if (clean.endsWith('/')) {
@@ -223,6 +230,32 @@ class ApiService extends ChangeNotifier {
     }
     throw Exception(errorMsg);
   }
+
+  Future<http.Response> _send(
+    String method,
+    String path, [
+    Object? body,
+  ]) async {
+    final req = http.Request(method, Uri.parse('$_baseUrl$path'))
+      ..headers.addAll(_headers);
+    if (body != null) req.body = jsonEncode(body);
+    // http.get/post tạo client riêng cho từng lần gọi, ở đây cũng vậy
+    final client = http.Client();
+    try {
+      return await http.Response.fromStream(await client.send(req));
+    } on http.ClientException {
+      throw Exception('Không kết nối được máy chủ. Hãy thử lại.');
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<dynamic> _request(String method, String path, [Object? body]) async =>
+      _parseResponse(await _send(method, path, body));
+
+  JsonList _maps(dynamic data) => data is List
+      ? data.map((e) => JsonMap.from(e as Map)).toList()
+      : <JsonMap>[];
 
   // ==================== ĐĂNG NHẬP ====================
 
@@ -344,9 +377,7 @@ class ApiService extends ChangeNotifier {
   /// Mất mạng thì vẫn đăng xuất trên máy này.
   void signOut() {
     if (_token != null) {
-      http
-          .post(Uri.parse('$_baseUrl/auth/logout'), headers: _headers)
-          .ignore();
+      http.post(Uri.parse('$_baseUrl/auth/logout'), headers: _headers).ignore();
     }
     logout();
   }

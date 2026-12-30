@@ -21,6 +21,7 @@ class WebSocketService extends ChangeNotifier {
   final _aiAlertController = StreamController.broadcast();
   final _aiSuggestionController = StreamController.broadcast();
   final _healthController = StreamController<Map<String, dynamic>>.broadcast();
+  final _sosController = StreamController<void>.broadcast();
   final _statusController = StreamController<bool>.broadcast();
 
   Stream get sensorStream => _sensorController.stream;
@@ -31,6 +32,9 @@ class WebSocketService extends ChangeNotifier {
   /// Cảnh báo sức khỏe mới, đến giờ uống thuốc, hoặc hồ sơ vừa thay đổi. Máy chủ chỉ gửi cho
   /// người được xem hồ sơ đó.
   Stream<Map<String, dynamic>> get healthStream => _healthController.stream;
+
+  /// Có SOS mới, hoặc có người vừa nhận xử lý.
+  Stream<void> get sosStream => _sosController.stream;
   Stream<bool> get statusStream => _statusController.stream;
 
   bool _isConnected = false;
@@ -124,6 +128,8 @@ class WebSocketService extends ChangeNotifier {
         if (sugOwner.isEmpty || myOwner.isEmpty || sugOwner == myOwner) {
           _aiSuggestionController.add(mapPayload);
         }
+      } else if (type == 'SOS_CHANGED') {
+        _sosController.add(null);
       } else if (const {
         'HEALTH_ALERT',
         'HEALTH_CHANGED',

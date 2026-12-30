@@ -2,28 +2,8 @@ part of '../api_service.dart';
 
 /// Sổ sức khỏe gia đình. Quyền xem và sửa do máy chủ quyết định.
 extension HealthApi on ApiService {
-  Future<dynamic> _health(String method, String path, [Object? body]) async {
-    final req = http.Request(method, Uri.parse('$_baseUrl/health$path'))
-      ..headers.addAll(_headers);
-    if (body != null) req.body = jsonEncode(body);
-    final http.Response res;
-    try {
-      // http.get/post tạo client riêng cho từng lần gọi, ở đây cũng vậy
-      final client = http.Client();
-      try {
-        res = await http.Response.fromStream(await client.send(req));
-      } finally {
-        client.close();
-      }
-    } on http.ClientException {
-      throw Exception('Không kết nối được máy chủ. Hãy thử lại.');
-    }
-    return _parseResponse(res);
-  }
-
-  JsonList _maps(dynamic data) => data is List
-      ? data.map((e) => JsonMap.from(e as Map)).toList()
-      : <JsonMap>[];
+  Future<dynamic> _health(String method, String path, [Object? body]) =>
+      _request(method, '/health$path', body);
 
   Future<JsonList> getHealthProfiles() async =>
       _maps(await _health('GET', '/profiles'));

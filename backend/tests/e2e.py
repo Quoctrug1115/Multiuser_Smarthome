@@ -8,6 +8,10 @@ và đóng vai một ESP32. Chỉ cần Python 3, không cần cài thêm gói.
         MQTT_USER=backend MQTT_PASS=... python3 backend/tests/e2e.py
 
 MQTT_USER/MQTT_PASS là tài khoản backend của broker thử; ESP32 giả dùng chung tài khoản này.
+
+Muốn kiểm tra cả thông báo đẩy thì thêm FCM_PORT=<cổng trống>: script đóng vai máy chủ Firebase ở
+cổng đó. Backend thử phải chạy với FCM_ENDPOINT=http://127.0.0.1:<cổng> và FCM_SERVICE_ACCOUNT là một
+file khóa tự tạo có token_uri=http://127.0.0.1:<cổng>/token. Không dùng khóa Firebase thật.
 """
 import base64
 import json
@@ -21,7 +25,8 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 if not (os.environ.get("API_URL") and os.environ.get("MQTT_ADDR")):
     sys.exit(__doc__)
@@ -73,12 +78,13 @@ class Esp32:
         self.chip = chip
         self.commands = []  # lệnh đèn, quạt
         self.times = []  # thời điểm nhận lệnh hẹn giờ
+        self.acks = []  # mã SOS đã được máy chủ xác nhận
         self.sock = socket.create_connection((MQTT_HOST, int(MQTT_PORT)), 8)
         self.sock.settimeout(None)  # ESP32 có thể im lặng lâu giữa hai lệnh
         login = self._str(MQTT_USER) + self._str(MQTT_PASS) if MQTT_USER else b""
         flags = b"\xc2" if login else b"\x02"
         self._send(0x10, self._str("MQTT") + b"\x04" + flags + b"\x00\x78" + self._str("esp_" + os.urandom(4).hex()) + login)
-        self._send(0x82, b"\x00\x01" + self._str(f"smarthome/{chip}/+/control") + b"\x00")
+        self._send(0x82, b"\x00\x01" + self._str(f"smarthome/{chip}/+/control") + b"\x00" + self._str(f"smarthome/{chip}/sos/ack") + b"\x00")
         threading.Thread(target=self._read, daemon=True).start()
 
     @staticmethod
@@ -118,6 +124,9 @@ class Esp32:
                 if head >> 4 == 3:
                     size = struct.unpack(">H", body[:2])[0]
                     channel = body[2 : 2 + size].decode().split("/")[2]
+                    if channel == "sos":
+                        self.acks.append(body[2 + size :].decode())
+                        continue
                     is_on = body[2 + size :].decode() == "ON"
                     if channel == "timer":
                         self.times.append(time.time())
@@ -171,6 +180,37 @@ class Ws:
         mask = os.urandom(4)
         head = bytes([0x81, 0x80 | len(raw)]) if len(raw) < 126 else bytes([0x81, 0xFE]) + struct.pack(">H", len(raw))
         self.sock.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(raw)))
+
+
+class FakeFirebase(BaseHTTPRequestHandler):
+    """Máy chủ Firebase giả: cấp token rồi ghi lại các thông báo nhận được."""
+
+    grants, sent, gone = [], [], set()
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        status, body = 200, {}
+        if self.path == "/token":
+            claims = parse_qs(raw)["assertion"][0].split(".")[1]
+            self.grants.append(json.loads(base64.urlsafe_b64decode(claims + "==")))
+            body = {"access_token": "the-gia", "expires_in": 3600}
+        else:
+            message = json.loads(raw)["message"]
+            self.sent.append((self.path, self.headers["Authorization"], message))
+            status = 404 if message["fid"] in self.gone else 200
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_):
+        pass
+
+
+FCM_PORT = os.environ.get("FCM_PORT")
+if FCM_PORT:
+    threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", int(FCM_PORT)), FakeFirebase).serve_forever, daemon=True).start()
 
 
 def new_home(tag):
@@ -426,6 +466,68 @@ check("lời báo không có tên thuốc", "Vitamin" not in str([e for e in soc
 check("lần uống đang chờ xác nhận", next(p for p in call("GET", H, token=u)[1] if p["id"] == pid)["waiting_doses"] == 1 and any(d["status"] == "due" for d in doses()))
 check("ngừng thuốc thì hết nhắc", call("PUT", f"/health/medications/{med2['id']}", {**body, "name": "Vitamin D", "times": [soon.strftime("%H:%M")], "is_active": False}, u)[0] == 200 and all(d["name"] != "Vitamin D" for d in doses()))
 check("xóa thuốc", call("DELETE", f"/health/medications/{med2['id']}", token=u)[0] == 204 and len(call("GET", M, token=u)[1]) == 1)
+
+print("\n-- SOS")
+sos = lambda token: call("GET", "/sos", token=token)
+phones = {who: f"may-{who}-{RUN}".encode("ascii", "ignore").decode().replace(" ", "") for who in ("con", "admin", "xem", "b")}
+enabled = [call("POST", "/push/devices", {"token": phones[k]}, t) for k, t in (("con", w), ("admin", ad), ("xem", v), ("b", b))]
+check("đăng ký nhận thông báo đẩy", [x[0] for x in enabled] == [200] * 4 and enabled[0][1]["enabled"] == bool(FCM_PORT), enabled)
+check("mã thiết bị lạ bị từ chối", call("POST", "/push/devices", {"token": " "}, w)[0] == 400)
+check("chưa bấm thì chưa có SOS", sos(w) == (200, []), sos(w))
+FakeFirebase.sent.clear()
+calls = lambda who: len([e for e in sockets[who].events if e["type"] == "SOS_CHANGED"])
+press = "bam1" + RUN
+for _ in range(3):
+    a_esp.publish("sos", {"id": press})
+check("chip nhận được xác nhận cho mỗi lần gửi", wait_for(lambda: a_esp.acks == [press] * 3), a_esp.acks)
+check("cả nhà nhận SOS", wait_for(lambda: all(calls(who) == 1 for who in ("me", "con", "Chủ nhà"))), {k: calls(k) for k in sockets})
+time.sleep(0.5)
+check("Khách và hộ khác không nhận gì", calls("Khách") == 0 and calls("hộ khác") == 0)
+check("gửi lặp lại chỉ báo một lần", calls("con") == 1 and len(sos(w)[1]) == 1, sos(w))
+check("Khách không xem được SOS, hộ khác không thấy", sos(v)[0] == 403 and sos(b)[1] == [])
+event = sos(w)[1][0]
+check("số liên hệ khẩn cấp cho người được chia sẻ", [c["phone"] for c in event["contacts"]] == ["0901 234 567"], event)
+check("người chưa được chia sẻ không thấy số liên hệ", sos(ad)[1][0]["contacts"] == [] and sos(a)[1][0]["contacts"] == [])
+if FCM_PORT:
+    to = lambda: sorted(m["fid"] for _, _, m in FakeFirebase.sent)
+    check("đẩy tới đúng điện thoại trong nhà", wait_for(lambda: to() == sorted([phones["con"], phones["admin"]])), to())
+    time.sleep(0.5)
+    path, auth, message = FakeFirebase.sent[0]
+    check("đẩy bằng token vừa xin", auth == "Bearer the-gia" and path.endswith("/messages:send") and FakeFirebase.grants[0]["scope"].endswith("firebase.messaging"), (path, auth))
+    check("thông báo không có chi tiết", len(to()) == 2 and message["notification"]["body"] == "Có cảnh báo mới, mở app để xem" and message["data"] == {"kind": "sos"} and a_esp.chip not in str(message), message)
+a_esp.publish("sos", {"id": "bam2" + RUN})
+check("bấm lại khi chưa ai nhận thì báo lại, không tạo thêm", wait_for(lambda: calls("con") == 2) and len(sos(w)[1]) == 1, sos(w))
+for wrong in ({"id": "x"}, {"id": "a b;c d"}, {}, "SOS"):
+    a_esp.publish("sos", wrong)
+nobody = Esp32("lachoac" + RUN)
+nobody.publish("sos", {"id": press})
+time.sleep(1)
+check("gói tin sai và chip chưa thuộc nhà nào không được xác nhận", len(a_esp.acks) == 4 and not nobody.acks, (a_esp.acks, nobody.acks))
+handle = lambda token: call("POST", f"/sos/{event['id']}/handle", token=token)[0]
+check("Khách và hộ khác không nhận xử lý được", handle(v) == 403 and handle(b) == 409 and sos(w)[1][0]["handled_at"] is None)
+check("nhận xử lý", handle(w) == 204 and sos(ad)[1][0]["handled_by"] == "con", sos(ad))
+check("người bấm sau được báo là đã có người nhận", handle(ad) == 409 and sos(ad)[1][0]["handled_by"] == "con")
+check("cả nhà được cập nhật khi có người nhận", wait_for(lambda: calls("me") >= 3), calls("me"))
+FakeFirebase.sent.clear()
+FakeFirebase.gone.add(phones["admin"])
+con2 = login(f"con_{RUN}@test.vn")[1]["token"]
+call("POST", "/push/devices", {"token": phones["con"]}, con2)
+call("POST", "/auth/logout", token=con2)
+a_esp.publish("sos", {"id": "bam3" + RUN})
+check("bấm lại sau khi đã xử lý là việc mới", wait_for(lambda: len(sos(ad)[1]) == 2), sos(ad))
+if FCM_PORT:
+    wait_for(lambda: to())
+    time.sleep(0.5)
+    check("đăng xuất thì điện thoại hết nhận thông báo", to() == [phones["admin"]], to())
+    FakeFirebase.sent.clear()
+    a_esp.publish("sos", {"id": "bam4" + RUN})
+    wait_for(lambda: len(a_esp.acks) == 6)
+    time.sleep(1)
+    check("máy đã gỡ app bị xóa khỏi danh sách", to() == [], to())
+    call("POST", "/push/devices", {"token": phones["con"]}, w)
+    add("heart_rate", 210)
+    check("cảnh báo sức khỏe cũng được đẩy, chỉ tới người được xem", wait_for(lambda: to() == [phones["con"]]) and FakeFirebase.sent[0][2]["data"] == {"kind": "health"}, FakeFirebase.sent)
+    check("dùng lại token, không xin mỗi lần", len(FakeFirebase.grants) == 1, len(FakeFirebase.grants))
 
 print("\n-- Sức khỏe: hồ sơ không có tài khoản")
 kid = {"full_name": "Bé Na", "birth_date": f"{datetime.now().year - 6}-01-01"}

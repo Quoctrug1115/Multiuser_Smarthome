@@ -780,7 +780,7 @@ pub async fn reset_password(
 
     {
         let mut revoke_sess_q = Query::new(
-            "DELETE FROM dbo.user_sessions WHERE user_id = @P1",
+            "DELETE FROM dbo.push_tokens WHERE user_id = @P1; DELETE FROM dbo.user_sessions WHERE user_id = @P1",
         );
         revoke_sess_q.bind(user_id);
         let _ = revoke_sess_q.execute(&mut conn).await;
