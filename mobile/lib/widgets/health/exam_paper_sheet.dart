@@ -86,8 +86,9 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
         isWarning: true,
       );
     } finally {
-      // Bản ảnh tạm trong bộ nhớ đệm có thông tin riêng tư, không để lại
-      if (!kIsWeb) File(file.path).delete().ignore();
+      // Android đưa bản sao trong bộ nhớ đệm, có thông tin riêng tư nên không
+      // để lại. Máy tính đưa thẳng file gốc của người dùng: không được xóa.
+      if (PaperReader.isSupported) File(file.path).delete().ignore();
       if (mounted) setState(() => _reading = false);
     }
   }
@@ -173,7 +174,11 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
     final photo = _photo;
     return HealthSheet(
       title: 'Giấy khám của ${widget.profile['full_name']}',
-      hint: photo == null
+      hint: !PaperReader.isSupported
+          ? 'Máy này không chụp và không đọc được chữ trên ảnh. Bạn vẫn có thể '
+                'chọn ảnh rồi tự nhập chỉ số. Muốn quét, hãy mở app trên điện '
+                'thoại Android.'
+          : photo == null
           ? 'Đặt giấy trên mặt phẳng, đủ sáng, chụp thẳng và lấy trọn trang. '
                 'Chữ được đọc ngay trên điện thoại; ảnh chỉ lưu ở máy chủ của '
                 'nhà bạn.'
@@ -190,11 +195,12 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            OutlinedButton.icon(
-              onPressed: _reading ? null : () => _choose(ImageSource.camera),
-              icon: const Icon(Icons.photo_camera_outlined, size: 18),
-              label: Text(photo == null ? 'Chụp giấy khám' : 'Chụp lại'),
-            ),
+            if (PaperReader.isSupported)
+              OutlinedButton.icon(
+                onPressed: _reading ? null : () => _choose(ImageSource.camera),
+                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                label: Text(photo == null ? 'Chụp giấy khám' : 'Chụp lại'),
+              ),
             OutlinedButton.icon(
               onPressed: _reading ? null : () => _choose(ImageSource.gallery),
               icon: const Icon(Icons.photo_library_outlined, size: 18),

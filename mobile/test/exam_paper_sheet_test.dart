@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -85,6 +87,50 @@ void main() {
   }
 
   Finder field(String label) => find.widgetWithText(TextField, label);
+
+  for (final (platform, kept) in [
+    (TargetPlatform.linux, true),
+    (TargetPlatform.android, false),
+  ]) {
+    testWidgets('ảnh vừa chọn trên ${platform.name}: giữ lại = $kept', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('giay_kham');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final photo = File('${dir.path}/goc.png')..writeAsBytesSync(_png);
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        await open(
+          tester,
+          (c) => TextButton(
+            onPressed: () => showHealthSheet(
+              c,
+              ExamPaperSheet(
+                profile: _profile,
+                pick: (_) async => XFile(photo.path),
+                read: (_) async => const [],
+              ),
+            ),
+            child: const Text('mở'),
+          ),
+          () async {
+            await tester.tap(find.text('mở'));
+            await tester.pumpAndSettle();
+            expect(find.text('Chụp giấy khám'), kept ? findsNothing : findsOne);
+            await tester.runAsync(() async {
+              await tester.tap(find.text('Chọn ảnh có sẵn'));
+              await Future<void>.delayed(const Duration(milliseconds: 300));
+            });
+            await tester.pumpAndSettle();
+            expect(find.text('Chọn ngày khám'), findsOne);
+            expect(photo.existsSync(), kept);
+          },
+        );
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 
   testWidgets('đọc sẵn, cho sửa rồi mới lưu đúng những ô có số', (
     tester,
