@@ -7,6 +7,8 @@ interface UseSmartHomeSocketOptions {
   setSensorData: React.Dispatch<React.SetStateAction<SensorData | null>>;
   setDevices: React.Dispatch<React.SetStateAction<Device[]>>;
   setAiAlerts: React.Dispatch<React.SetStateAction<AiAlert[]>>;
+  /** Có thay đổi trong sổ sức khỏe mà người này được xem. */
+  onHealthChange: () => void;
   appendLog: (msg: string) => void;
 }
 
@@ -56,6 +58,7 @@ export function useSmartHomeSocket({
   setSensorData,
   setDevices,
   setAiAlerts,
+  onHealthChange,
   appendLog,
 }: UseSmartHomeSocketOptions) {
   const [wsConnected, setWsConnected] = useState(false);
@@ -133,6 +136,10 @@ export function useSmartHomeSocket({
                 setAiAlerts((prev) => [msg.data, ...prev].slice(0, 30));
                 appendLog(`AI ALERT: ${msg.data.message}`);
               }
+            } else if (msg.type === 'HEALTH_ALERT' || msg.type === 'HEALTH_CHANGED') {
+              onHealthChange();
+              // Nhật ký hiện ở Tổng quan, có thể đang mở trên tivi: không ghi tên hay số đo
+              if (msg.type === 'HEALTH_ALERT') appendLog('Có cảnh báo sức khỏe mới.');
             }
           } catch {
             // ignore non-JSON frames

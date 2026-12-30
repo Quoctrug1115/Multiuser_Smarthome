@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+
+/// Một loại chỉ số sức khỏe; [key] khớp với máy chủ.
+class HealthKind {
+  final String key;
+  final String label;
+  final String unit;
+  final IconData icon;
+  final String example;
+
+  const HealthKind(this.key, this.label, this.unit, this.icon, this.example);
+
+  bool get isPressure => key == 'blood_pressure';
+
+  static const all = [
+    HealthKind(
+      'blood_pressure',
+      'Huyết áp',
+      'mmHg',
+      Icons.favorite_outline,
+      '120',
+    ),
+    HealthKind(
+      'heart_rate',
+      'Nhịp tim',
+      'nhịp/phút',
+      Icons.monitor_heart_outlined,
+      '72',
+    ),
+    HealthKind('spo2', 'SpO2', '%', Icons.air, '98'),
+    HealthKind(
+      'temperature',
+      'Nhiệt độ cơ thể',
+      '°C',
+      Icons.thermostat,
+      '36,8',
+    ),
+    HealthKind(
+      'glucose',
+      'Đường huyết',
+      'mmol/L',
+      Icons.water_drop_outlined,
+      '5,6',
+    ),
+    HealthKind('weight', 'Cân nặng', 'kg', Icons.monitor_weight_outlined, '60'),
+  ];
+}
+
+/// 36.8 -> "36,8"; 120.0 -> "120".
+String formatHealthNumber(num value) {
+  final text = value.toStringAsFixed(1);
+  return (text.endsWith('.0') ? text.substring(0, text.length - 2) : text)
+      .replaceAll('.', ',');
+}
+
+String formatHealthReading(Map reading) {
+  final value = formatHealthNumber(reading['value'] as num);
+  final low = reading['value2'];
+  return low is num ? '$value/${formatHealthNumber(low)}' : value;
+}
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+String formatHealthDate(DateTime d) =>
+    '${_two(d.day)}/${_two(d.month)}/${d.year}';
+
+String formatHealthTime(String iso) {
+  final t = DateTime.parse(iso).toLocal();
+  return '${_two(t.hour)}:${_two(t.minute)} ${formatHealthDate(t)}';
+}
+
+/// Đọc số người dùng gõ, nhận cả dấu phẩy lẫn dấu chấm.
+/// Trống trả về null, không phải số thì ném [FormatException].
+double? parseHealthNumber(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return null;
+  final value = double.tryParse(trimmed.replaceAll(',', '.'));
+  if (value == null || !value.isFinite) {
+    throw FormatException('"$trimmed" không phải là số');
+  }
+  return value;
+}
+
+/// "2/3/1950" -> "1950-03-02". Ngày không có thật (31/2) thì ném lỗi.
+String parseHealthBirthDate(String text) {
+  final parts = text.trim().split(RegExp(r'[/\-. ]+')).map(int.tryParse);
+  if (parts.length == 3 && !parts.contains(null)) {
+    final [day, month, year] = parts.cast<int>().toList();
+    final date = DateTime(year, month, day);
+    if (year >= 1900 && date.day == day && date.month == month) {
+      return '$year-${_two(month)}-${_two(day)}';
+    }
+  }
+  throw const FormatException('Ngày sinh phải theo dạng 25/12/1960');
+}
+
+/// Lời báo cho người dùng, bỏ phần tên lớp lỗi của Dart.
+String healthErrorText(Object error) => error is FormatException
+    ? error.message
+    : error.toString().replaceFirst('Exception: ', '');

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'services/api_service.dart';
@@ -117,6 +118,9 @@ class _SmartHomeAppState extends State<SmartHomeApp>
       scaffoldMessengerKey: _messengerKey,
       title: 'SmartHome',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('vi'),
+      supportedLocales: const [Locale('vi')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       themeMode: themeProvider.themeMode,
       theme: buildAppTheme(false),
       darkTheme: buildAppTheme(true),

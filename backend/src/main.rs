@@ -30,6 +30,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     services::auth_service::init_jwt_secret()?;
     let db_pool = db::pool::connect().await?;
     db::schema::ensure_schema(&db_pool).await;
+    db::health_schema::ensure_health_schema(&db_pool).await;
 
     let (tx, _rx) = broadcast::channel::<String>(100);
     let (mqtt_client, eventloop) = mqtt::worker::connect()?;

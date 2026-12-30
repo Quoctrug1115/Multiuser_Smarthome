@@ -693,6 +693,9 @@ pub async fn delete_user(
 
     // Gỡ liên kết khóa ngoại trên các bảng có ON DELETE NO ACTION trước khi xóa tài khoản phụ
     let cleanup_queries = [
+        // Sổ sức khỏe là của riêng người đó: xóa hẳn, không chuyển cho Chủ nhà
+        "DELETE FROM dbo.health_profiles WHERE user_id = @P1",
+        "DELETE FROM dbo.health_viewers WHERE user_id = @P1",
         "DELETE FROM dbo.guest_access WHERE guest_id = @P1",
         "UPDATE dbo.houses SET owner_id = @P2 WHERE owner_id = @P1",
         "UPDATE dbo.devices SET owner_id = @P2 WHERE owner_id = @P1",

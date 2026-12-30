@@ -13,6 +13,7 @@ part 'api/energy_api.dart';
 part 'api/automations_api.dart';
 part 'api/users_api.dart';
 part 'api/ai_api.dart';
+part 'api/health_api.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 typedef JsonList = List<JsonMap>;
@@ -143,6 +144,9 @@ class ApiService extends ChangeNotifier {
     final r = currentUserRole.toLowerCase();
     return r == 'owner' || r == 'admin';
   }
+
+  /// Khách không được dùng sổ sức khỏe.
+  bool get canUseHealth => currentUserRole.toLowerCase() != 'guest';
 
   void updateBaseUrl(String wsOrHttpUrl) {
     String clean = wsOrHttpUrl.trim();

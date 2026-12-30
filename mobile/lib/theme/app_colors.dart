@@ -70,6 +70,10 @@ class AppColors {
   static Color getChart(bool isDark) =>
       isDark ? const Color(0xFF62CFC0) : const Color(0xFF008B7C);
 
+  /// Đường thứ hai trong biểu đồ có hai đường.
+  static Color getChart2(bool isDark) =>
+      isDark ? const Color(0xFFA3B1FF) : const Color(0xFF5B6FD0);
+
   /// Thiết bị đang bật.
   static Color getOnLive(bool isDark) =>
       isDark ? const Color(0xFF1D3F86) : const Color(0xFF172625);

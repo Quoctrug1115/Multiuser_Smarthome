@@ -1,0 +1,66 @@
+import { Activity, Droplet, HeartPulse, Scale, Thermometer, Wind } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { HealthKind, HealthReading } from '../types/health';
+import { API_BASE, getAuthHeaders } from './api';
+
+export interface KindInfo {
+  key: HealthKind;
+  label: string;
+  unit: string;
+  icon: LucideIcon;
+  placeholder: string;
+}
+
+export const HEALTH_KINDS: readonly KindInfo[] = [
+  { key: 'blood_pressure', label: 'Huyết áp', unit: 'mmHg', icon: HeartPulse, placeholder: '120' },
+  { key: 'heart_rate', label: 'Nhịp tim', unit: 'nhịp/phút', icon: Activity, placeholder: '72' },
+  { key: 'spo2', label: 'SpO2', unit: '%', icon: Wind, placeholder: '98' },
+  { key: 'temperature', label: 'Nhiệt độ cơ thể', unit: '°C', icon: Thermometer, placeholder: '36,8' },
+  { key: 'glucose', label: 'Đường huyết', unit: 'mmol/L', icon: Droplet, placeholder: '5,6' },
+  { key: 'weight', label: 'Cân nặng', unit: 'kg', icon: Scale, placeholder: '60' },
+];
+
+export const kindInfo = (kind: HealthKind) =>
+  HEALTH_KINDS.find((k) => k.key === kind) ?? HEALTH_KINDS[0];
+
+export const formatNumber = (n: number) =>
+  n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+
+export const formatValue = (r: Pick<HealthReading, 'value' | 'value2'>) =>
+  r.value2 === null ? formatNumber(r.value) : `${formatNumber(r.value)}/${formatNumber(r.value2)}`;
+
+export const formatTime = (iso: string) =>
+  new Date(iso).toLocaleString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+
+/** Đọc số người dùng gõ, nhận cả dấu phẩy lẫn dấu chấm. Trống là null, sai là NaN. */
+export function parseNumber(text: string): number | null {
+  const trimmed = text.trim();
+  return trimmed === '' ? null : Number(trimmed.replace(',', '.'));
+}
+
+/** Gọi API sức khỏe; lỗi thì ném ra câu báo dành cho người dùng. */
+export async function healthApi<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/health${path}`, {
+      method,
+      headers: getAuthHeaders(),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.');
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.error || 'Không thực hiện được, vui lòng thử lại.');
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));

@@ -106,4 +106,4 @@ export interface SensorData {
   motion: boolean;
 }
 
-export type ActiveTab = 'overview' | 'devices' | 'automations' | 'energy' | 'ai' | 'accounts';
+export type ActiveTab = 'overview' | 'devices' | 'automations' | 'energy' | 'health' | 'ai' | 'accounts';

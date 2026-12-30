@@ -10,10 +10,10 @@ import '../theme/theme_provider.dart';
 import 'ai_alerts_screen.dart';
 import 'automation_screen.dart';
 import 'energy_screen.dart';
+import 'health_screen.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
 import 'space_device_management_screen.dart';
-import 'user_management_screen.dart';
 import '../widgets/glass.dart';
 
 class MainTabScreen extends StatefulWidget {
@@ -23,11 +23,15 @@ class MainTabScreen extends StatefulWidget {
   State<MainTabScreen> createState() => _MainTabScreenState();
 }
 
+enum _Tab { home, spaces, energy, automation, alerts, health, settings }
+
 class _MainTabScreenState extends State<MainTabScreen> {
-  int _currentIndex = 0;
+  _Tab _current = _Tab.home;
   int _unreadAlerts = 0;
+  int _openHealthAlerts = 0;
   StreamSubscription? _alertSub;
   StreamSubscription? _suggestionSub;
+  StreamSubscription? _healthSub;
 
   @override
   void initState() {
@@ -39,15 +43,36 @@ class _MainTabScreenState extends State<MainTabScreen> {
     }
     _alertSub = ws.aiAlertStream.listen((_) {
       if (!mounted) return;
-      if (_currentIndex != 4) {
+      if (_current != _Tab.alerts) {
         setState(() => _unreadAlerts++);
       }
     });
     _suggestionSub = ws.aiSuggestionStream.listen((_) {
       if (!mounted) return;
-      if (_currentIndex != 4) {
+      if (_current != _Tab.alerts) {
         setState(() => _unreadAlerts++);
       }
+    });
+    _healthSub = ws.healthStream.listen((data) {
+      if (!mounted || data['event'] != 'HEALTH_ALERT') return;
+      if (_current == _Tab.health) return;
+      // Người khác có thể đang nhìn màn hình: không ghi tên hay số đo
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            data['severity'] == 'urgent'
+                ? 'Có cảnh báo sức khỏe khẩn'
+                : 'Có nhắc nhở sức khỏe mới',
+          ),
+          backgroundColor: AppColors.accent,
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: 'Xem',
+            textColor: Colors.white,
+            onPressed: () => setState(() => _current = _Tab.health),
+          ),
+        ),
+      );
     });
   }
 
@@ -55,6 +80,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
   void dispose() {
     _alertSub?.cancel();
     _suggestionSub?.cancel();
+    _healthSub?.cancel();
     super.dispose();
   }
 
@@ -63,36 +89,13 @@ class _MainTabScreenState extends State<MainTabScreen> {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final apiService = Provider.of<ApiService>(context);
     final isDark = themeProvider.isDarkMode;
-    final isAdmin = apiService.isAdmin;
 
-    final List<Widget> screens = [
-      const HomeScreen(),
-      const SpaceDeviceManagementScreen(),
-      const EnergyScreen(),
-      const AutomationScreen(),
-      AiAlertsScreen(
-        onViewed: () {
-          if (mounted && _unreadAlerts > 0) {
-            setState(() => _unreadAlerts = 0);
-          }
-        },
-      ),
-      if (isAdmin) const UserManagementScreen(),
-      const SettingsScreen(),
+    // Khách không có sổ sức khỏe. "Thành viên" mở từ Cài đặt.
+    final tabs = [
+      for (final tab in _Tab.values)
+        if (tab != _Tab.health || apiService.canUseHealth) tab,
     ];
-
-    // Thứ tự phải khớp với `screens`; mục 4 là Cảnh báo (có huy hiệu đếm)
-    final navItems = [
-      (Icons.dashboard_outlined, Icons.dashboard, 'Tổng quan'),
-      (Icons.home_work_outlined, Icons.home_work, 'Quản lý'),
-      (Icons.bolt_outlined, Icons.bolt, 'Điện năng'),
-      (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Tự động'),
-      (Icons.warning_amber_outlined, Icons.warning_amber_rounded, 'Cảnh báo'),
-      if (isAdmin) (Icons.people_outline, Icons.people, 'Thành viên'),
-      (Icons.settings_outlined, Icons.settings, 'Cài đặt'),
-    ];
-
-    final safeIndex = _currentIndex >= screens.length ? 0 : _currentIndex;
+    final current = tabs.contains(_current) ? _current : _Tab.home;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -131,7 +134,13 @@ class _MainTabScreenState extends State<MainTabScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: IndexedStack(index: safeIndex, children: screens),
+      body: IndexedStack(
+        index: tabs.indexOf(current),
+        children: [
+          for (final tab in tabs)
+            KeyedSubtree(key: ValueKey(tab), child: _screen(tab)),
+        ],
+      ),
       // Thanh điều hướng nổi, bo tròn hai đầu
       bottomNavigationBar: SafeArea(
         top: false,
@@ -149,17 +158,15 @@ class _MainTabScreenState extends State<MainTabScreen> {
               padding: const EdgeInsets.all(4),
               child: Row(
                 children: [
-                  for (var i = 0; i < navItems.length; i++)
+                  for (final tab in tabs)
                     _buildNavItem(
-                      icon: i == safeIndex ? navItems[i].$2 : navItems[i].$1,
-                      label: navItems[i].$3,
-                      selected: i == safeIndex,
-                      badge: i == 4 ? _unreadAlerts : 0,
+                      tab: tab,
+                      selected: tab == current,
                       isDark: isDark,
                       onTap: () {
                         setState(() {
-                          _currentIndex = i;
-                          if (i == 4) _unreadAlerts = 0;
+                          _current = tab;
+                          if (tab == _Tab.alerts) _unreadAlerts = 0;
                         });
                       },
                     ),
@@ -172,16 +179,62 @@ class _MainTabScreenState extends State<MainTabScreen> {
     );
   }
 
+  Widget _screen(_Tab tab) => switch (tab) {
+    _Tab.home => const HomeScreen(),
+    _Tab.spaces => const SpaceDeviceManagementScreen(),
+    _Tab.energy => const EnergyScreen(),
+    _Tab.automation => const AutomationScreen(),
+    _Tab.alerts => AiAlertsScreen(
+      onViewed: () {
+        if (mounted && _unreadAlerts > 0) {
+          setState(() => _unreadAlerts = 0);
+        }
+      },
+    ),
+    _Tab.health => HealthScreen(
+      onOpenAlerts: (count) {
+        if (mounted && count != _openHealthAlerts) {
+          setState(() => _openHealthAlerts = count);
+        }
+      },
+    ),
+    _Tab.settings => const SettingsScreen(),
+  };
+
+  /// Biểu tượng khi chưa chọn, khi đang chọn, và nhãn.
+  static (IconData, IconData, String) _navInfo(_Tab tab) => switch (tab) {
+    _Tab.home => (Icons.dashboard_outlined, Icons.dashboard, 'Tổng quan'),
+    _Tab.spaces => (Icons.home_work_outlined, Icons.home_work, 'Quản lý'),
+    _Tab.energy => (Icons.bolt_outlined, Icons.bolt, 'Điện năng'),
+    _Tab.automation => (
+      Icons.auto_awesome_outlined,
+      Icons.auto_awesome,
+      'Tự động',
+    ),
+    _Tab.alerts => (
+      Icons.warning_amber_outlined,
+      Icons.warning_amber_rounded,
+      'Cảnh báo',
+    ),
+    _Tab.health => (Icons.favorite_outline, Icons.favorite, 'Sức khỏe'),
+    _Tab.settings => (Icons.settings_outlined, Icons.settings, 'Cài đặt'),
+  };
+
   /// Mục đang chọn hiện nhãn; các mục khác chỉ hiện biểu tượng (nhãn ở tooltip)
   /// để 7 mục vẫn đủ chỗ mà chữ không bị thu nhỏ.
   Widget _buildNavItem({
-    required IconData icon,
-    required String label,
+    required _Tab tab,
     required bool selected,
-    required int badge,
     required bool isDark,
     required VoidCallback onTap,
   }) {
+    final (outlined, filled, label) = _navInfo(tab);
+    final icon = selected ? filled : outlined;
+    final badge = switch (tab) {
+      _Tab.alerts => _unreadAlerts,
+      _Tab.health => _openHealthAlerts,
+      _ => 0,
+    };
     final color = selected ? Colors.white : AppColors.getTextSecondary(isDark);
 
     return Expanded(

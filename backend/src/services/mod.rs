@@ -1,6 +1,9 @@
 pub mod auth_service;
 pub mod device_log;
 pub mod energy_meter;
+pub mod health_access;
+pub mod health_alerts;
+pub mod health_rules;
 pub mod login_guard;
 pub mod rbac_service;
 pub mod session;

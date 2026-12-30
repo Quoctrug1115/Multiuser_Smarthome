@@ -485,12 +485,20 @@ pub async fn on_telemetry(state: &AppState, owners: &[Uuid], reading: SensorRead
     phases.extend(seen);
 }
 
+fn vietnam_offset() -> FixedOffset {
+    FixedOffset::east_opt(7 * 3600).expect("múi giờ hợp lệ")
+}
+
+pub fn vietnam_now() -> DateTime<FixedOffset> {
+    Utc::now().with_timezone(&vietnam_offset())
+}
+
 /// Các phút (tính từ 0 giờ, giờ Việt Nam) cần xét, từ sau lần xét trước đến hiện tại.
 /// Bù tối đa 5 phút nếu máy bị treo, để khỏi chạy dồn luật của cả ngày.
 pub fn due_minutes(last: Option<i64>, now: DateTime<Utc>) -> (i64, Vec<u32>) {
     let current = now.timestamp().div_euclid(60);
     let from = last.map_or(current, |l| (l + 1).max(current - 4));
-    let vietnam = FixedOffset::east_opt(7 * 3600).expect("múi giờ hợp lệ");
+    let vietnam = vietnam_offset();
     let minutes = (from..=current)
         .filter_map(|m| DateTime::from_timestamp(m * 60, 0))
         .map(|t| t.with_timezone(&vietnam))

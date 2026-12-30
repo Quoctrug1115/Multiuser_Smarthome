@@ -210,6 +210,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 16),
 
+          if (apiService.isAdmin) ...[
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pushNamed(context, '/users'),
+              icon: const Icon(Icons.people_outline),
+              label: const Text('Quản lý thành viên'),
+            ),
+            const SizedBox(height: 16),
+          ],
+
           // 2. GIAO DIỆN HIỂN THỊ
           GlassBlur(
             borderRadius: BorderRadius.circular(22),

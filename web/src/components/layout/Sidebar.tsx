@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import {
+  HeartPulse,
   LayoutDashboard,
   LogOut,
   ShieldAlert,
@@ -23,6 +24,8 @@ interface SidebarProps {
   devicesCount: number;
   automationsCount: number;
   aiAlertsCount: number;
+  /** null khi tài khoản không được dùng sổ sức khỏe (Khách). */
+  healthAlertsCount: number | null;
   usersCount: number;
   /** Trạng thái ngăn kéo trên màn hình hẹp (dưới 1024px). */
   isOpen: boolean;
@@ -39,6 +42,7 @@ export function Sidebar({
   devicesCount,
   automationsCount,
   aiAlertsCount,
+  healthAlertsCount,
   usersCount,
   isOpen,
   onClose,
@@ -79,6 +83,15 @@ export function Sidebar({
       alert: aiAlertsCount > 0,
     },
   ];
+  if (healthAlertsCount !== null) {
+    items.splice(4, 0, {
+      tab: 'health',
+      label: 'Sức khỏe',
+      icon: HeartPulse,
+      count: healthAlertsCount > 0 ? String(healthAlertsCount) : undefined,
+      alert: healthAlertsCount > 0,
+    });
+  }
   if (isOwnerOrAdmin) {
     items.push({
       tab: 'accounts',

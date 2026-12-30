@@ -9,7 +9,7 @@ use tower_http::cors::{Any, CorsLayer};
 
 use crate::controllers::{
     ai_controller, auth_controller, automation_controller, device_controller, energy_controller,
-    guest_controller, house_controller, room_controller, user_controller,
+    guest_controller, health, house_controller, room_controller, user_controller,
 };
 use crate::{ws, AppState};
 
@@ -124,6 +124,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             "/api/v1/rooms/{id}",
             put(room_controller::update_room).delete(room_controller::delete_room),
         )
+        .nest("/api/v1/health", health::routes())
         .layer(cors)
         .with_state(state)
 }

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
 import { EnergyAnalyticsPanel, type EnergyPeriod } from './components/EnergyAnalyticsPanel';
 import { Sidebar } from './components/layout/Sidebar';
@@ -7,8 +8,11 @@ import { AccountsTab } from './components/tabs/AccountsTab';
 import { AiAlertsTab } from './components/tabs/AiAlertsTab';
 import { AutomationsTab } from './components/tabs/AutomationsTab';
 import { DevicesTab } from './components/tabs/DevicesTab';
+import { HealthTab } from './components/tabs/HealthTab';
 import { OverviewTab } from './components/tabs/OverviewTab';
+import { Button, Panel } from './components/ui';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { useHealthData } from './hooks/useHealthData';
 import { useSmartHomeSocket } from './hooks/useSmartHomeSocket';
 import type {
   ActiveTab,
@@ -33,13 +37,14 @@ function SmartHomeWorkspace() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setIsMenuOpen(false), []);
 
-  useEffect(() => {
+  // Chạy trước khi biểu đồ vẽ lại, để biểu đồ đọc đúng màu của giao diện mới
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
   }, [isDark]);
 
   // Chế độ tivi: phóng to chữ và nút để đọc được từ xa, nhớ lại cho lần mở sau
   const [isTvMode, setIsTvMode] = useState(() => localStorage.getItem('smarthome_tv') === '1');
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.toggleAttribute('data-tv', isTvMode);
     localStorage.setItem('smarthome_tv', isTvMode ? '1' : '0');
   }, [isTvMode]);
@@ -64,6 +69,13 @@ function SmartHomeWorkspace() {
     peak_watt: 0,
     daily: [],
   });
+
+  // Sổ sức khỏe: Khách không được dùng
+  const canUseHealth = !!currentUser && currentUser.role.trim().toLowerCase() !== 'guest';
+  const [healthVersion, setHealthVersion] = useState(0);
+  const refreshHealth = useCallback(() => setHealthVersion((v) => v + 1), []);
+  const health = useHealthData(canUseHealth ? currentUser.id : null, healthVersion);
+  const openHealthAlerts = health.alerts.filter((a) => !a.acked_at);
 
   const appendLog = (msg: string) => {
     const time = new Date().toLocaleTimeString('vi-VN', { hour12: false });
@@ -201,6 +213,7 @@ function SmartHomeWorkspace() {
     setSensorData,
     setDevices,
     setAiAlerts,
+    onHealthChange: refreshHealth,
     appendLog,
   });
 
@@ -250,6 +263,7 @@ function SmartHomeWorkspace() {
         devicesCount={devices.length}
         automationsCount={automations.length}
         aiAlertsCount={aiAlerts.length}
+        healthAlertsCount={canUseHealth ? openHealthAlerts.length : null}
         usersCount={usersList.length}
         isOpen={isMenuOpen}
         onClose={closeMenu}
@@ -269,6 +283,16 @@ function SmartHomeWorkspace() {
         />
 
         <main className="mx-auto w-full max-w-[90rem] flex-1 space-y-6 p-4">
+          {activeTab !== 'health' && openHealthAlerts.some((a) => a.severity === 'urgent') && (
+            <Panel role="alert" className="flex flex-wrap items-center gap-3 border-danger! p-4 sm:px-5">
+              <TriangleAlert size={20} className="shrink-0 text-danger" aria-hidden="true" />
+              <span className="min-w-0 flex-1 font-semibold text-danger">
+                Có cảnh báo sức khỏe khẩn chưa ai xem
+              </span>
+              <Button onClick={() => setActiveTab('health')}>Xem ngay</Button>
+            </Panel>
+          )}
+
           {activeTab === 'overview' && (
             <OverviewTab
               houses={houses}
@@ -320,6 +344,19 @@ function SmartHomeWorkspace() {
                 setEnergyPeriod(p);
                 fetchAllDatabaseData(p);
               }}
+            />
+          )}
+
+          {activeTab === 'health' && canUseHealth && (
+            <HealthTab
+              currentUser={currentUser}
+              isOwnerOrAdmin={isOwnerOrAdmin}
+              profiles={health.profiles}
+              alerts={health.alerts}
+              error={health.error}
+              version={healthVersion}
+              themeKey={`${isDark}-${isTvMode}`}
+              onRefresh={refreshHealth}
             />
           )}
 

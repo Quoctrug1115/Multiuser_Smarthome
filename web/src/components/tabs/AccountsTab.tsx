@@ -92,7 +92,12 @@ export function AccountsTab({
   };
 
   const handleDeleteUser = async (u: UserProfile) => {
-    if (!confirm(`Xóa tài khoản "${u.name}" (${u.email}) khỏi gia đình?`)) return;
+    if (
+      !confirm(
+        `Xóa tài khoản "${u.name}" (${u.email}) khỏi gia đình?\n\nSổ sức khỏe của người này (nếu có) cũng bị xóa vĩnh viễn. Nếu cần giữ, hãy để họ tải dữ liệu về trước.`
+      )
+    )
+      return;
     const res = await fetch(`${API_BASE}/users/${u.id}`, {
       method: 'DELETE',
       headers: getAuthHeaders(),

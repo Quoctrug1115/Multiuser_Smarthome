@@ -316,6 +316,90 @@ a_esp.telemetry(temperature=36)
 time.sleep(1)
 check("luật đã tắt thì không chạy", not a_esp.commands, a_esp.commands)
 
+print("\n-- Sức khỏe: quyền riêng tư")
+H = "/health/profiles"
+member = lambda name, role="Member": (call("POST", "/users", {"name": name, "email": f"{name}_{RUN}@test.vn", "password": "matkhau1", "role": role}, a)[1]["id"], login(f"{name}_{RUN}@test.vn")[1]["token"])
+(u_id, u), (w_id, w), (ad_id, ad) = member("me"), member("con"), member("quantri", "Admin")
+status, mine = call("POST", H, {"for_self": True, "full_name": "Mẹ", "birth_date": "1970-05-01", "emergency_phone": "0901 234 567"}, u)
+check("tự tạo hồ sơ của mình", status == 201, mine)
+pid = mine["id"]
+check("mỗi người chỉ có một hồ sơ", call("POST", H, {"for_self": True, "full_name": "Mẹ", "birth_date": "1970-05-01"}, u)[0] == 409)
+bp = {"kind": "blood_pressure", "value": 120, "value2": 80}
+status, r1 = call("POST", f"{H}/{pid}/readings", bp, u)
+check("ghi số đo và xếp mức", status == 201 and r1["level"] == "normal", r1)
+everyone = {"Chủ nhà": a, "Admin": ad, "thành viên khác": w, "Khách": g, "hộ khác": b}
+paths = [("GET", f"{H}/{pid}/readings"), ("GET", f"{H}/{pid}/thresholds"), ("GET", f"{H}/{pid}/viewers"), ("GET", f"{H}/{pid}/export"), ("DELETE", f"{H}/{pid}"), ("DELETE", f"/health/readings/{r1['id']}")]
+writes = [("POST", f"{H}/{pid}/readings", bp), ("PUT", f"{H}/{pid}", {"full_name": "x", "birth_date": "1970-05-01"}), ("PUT", f"{H}/{pid}/viewers", [{"user_id": w_id}]), ("PUT", f"{H}/{pid}/thresholds", {"kind": "spo2", "limits": {}})]
+for who, token in everyone.items():
+    leaks = [p for m, p in paths if call(m, p, token=token)[0] != 404] + [p for m, p, d in writes if call(m, p, d, token)[0] != 404]
+    seen = [p for p in call("GET", H, token=token)[1] if p["id"] == pid]
+    check(f"{who} không thấy hồ sơ chưa được chia sẻ", not leaks and not seen, leaks or seen)
+check("chính chủ vẫn đủ dữ liệu", len(call("GET", f"{H}/{pid}/readings", token=u)[1]) == 1)
+
+share = lambda viewers, token=u: call("PUT", f"{H}/{pid}/viewers", viewers, token)
+v_id = call("GET", "/auth/me", token=v)[1]["id"]
+b_id = call("GET", "/auth/me", token=b)[1]["id"]
+check("không chia sẻ được cho Khách", share([{"user_id": v_id}])[0] == 400)
+check("không chia sẻ được cho hộ khác", share([{"user_id": b_id}])[0] == 400)
+check("chia sẻ quyền xem", share([{"user_id": w_id, "can_edit": False}])[0] == 200)
+check("người được chia sẻ xem được", len(call("GET", f"{H}/{pid}/readings", token=w)[1]) == 1)
+check("quyền xem thì không ghi được", call("POST", f"{H}/{pid}/readings", bp, w)[0] == 403)
+check("quyền xem thì không chia sẻ tiếp được", share([{"user_id": ad_id}], w)[0] == 403)
+check("Chủ nhà vẫn không thấy", call("GET", f"{H}/{pid}/readings", token=a)[0] == 404)
+check("cho nhập giúp", share([{"user_id": w_id, "can_edit": True}])[0] == 200 and call("POST", f"{H}/{pid}/readings", bp, w)[0] == 201)
+
+print("\n-- Sức khỏe: số đo và cảnh báo")
+sockets = {"me": Ws(u), "con": Ws(w), "Chủ nhà": Ws(a), "Khách": Ws(v), "hộ khác": Ws(b)}
+time.sleep(0.5)
+add = lambda kind, value, value2=None, token=u, **more: call("POST", f"{H}/{pid}/readings", {"kind": kind, "value": value, "value2": value2, **more}, token)
+status, r = add("blood_pressure", 185, 121)
+check("vượt mức khẩn", status == 201 and r["level"] == "urgent", r)
+alerts_of = lambda ws: [e["data"] for e in ws.events if e["type"] == "HEALTH_ALERT"]
+check("mẹ và người được chia sẻ nhận cảnh báo", wait_for(lambda: alerts_of(sockets["me"]) and alerts_of(sockets["con"])))
+time.sleep(0.5)
+leaked = [who for who in ("Chủ nhà", "Khách", "hộ khác") if any(e["type"].startswith("HEALTH") for e in sockets[who].events)]
+check("người khác không nhận gì qua WebSocket", not leaked, leaked)
+check("cảnh báo nhắc gọi 115", "115" in alerts_of(sockets["con"])[0]["message"])
+listed = call("GET", "/health/alerts", token=w)[1]
+check("danh sách cảnh báo chỉ cho người được xem", len(listed) == 1 and call("GET", "/health/alerts", token=a)[1] == [], listed)
+check("người lạ không xác nhận được cảnh báo", call("POST", f"/health/alerts/{listed[0]['id']}/ack", token=a)[0] == 404)
+check("xác nhận đã biết", call("POST", f"/health/alerts/{listed[0]['id']}/ack", token=w)[0] == 204 and call("GET", "/health/alerts", token=u)[1][0]["acked_by"] == "con")
+add("heart_rate", 110), add("heart_rate", 112)
+check("mức nhắc nhở không lặp lại liên tục", len(call("GET", "/health/alerts", token=u)[1]) == 2)
+old = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
+add("spo2", 85, measured_at=old)
+check("nhập bù số cũ thì không báo động", len(call("GET", "/health/alerts", token=u)[1]) == 2)
+bad = [add("temperature", 375), add("blood_pressure", 80, 120), add("blood_pressure", 120), add("spo2", 98, measured_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat())]
+check("chặn số vô lý và thời điểm tương lai", [s for s, _ in bad] == [400] * 4, bad)
+check("đường huyết chưa có ngưỡng thì không xếp mức", add("glucose", 7.5)[1]["level"] is None)
+limits = lambda kind, value: call("PUT", f"{H}/{pid}/thresholds", {"kind": kind, "limits": value}, u)
+check("ngưỡng ngược bị từ chối", limits("glucose", {"notice_high": 15, "urgent_high": 7})[0] == 400)
+check("tự đặt ngưỡng", limits("glucose", {"notice_high": 7, "urgent_high": 15})[0] == 200 and add("glucose", 7.5)[1]["level"] == "notice")
+limits("heart_rate", {})
+check("tắt nhắc nhở cho một chỉ số", add("heart_rate", 200)[1]["level"] is None)
+limits("heart_rate", None)
+check("quay về ngưỡng mặc định", add("heart_rate", 200)[1]["level"] == "urgent")
+latest = next(p for p in call("GET", H, token=u)[1] if p["id"] == pid)["latest"]
+check("số mới nhất của từng chỉ số", latest["blood_pressure"]["value"] == 185 and latest["glucose"]["level"] == "notice", latest)
+data = call("GET", f"{H}/{pid}/export", token=u)[1]
+check("xuất toàn bộ dữ liệu của mình", len(data["readings"]) >= 8 and data["shared_with"], data)
+
+print("\n-- Sức khỏe: hồ sơ không có tài khoản")
+kid = {"full_name": "Bé Na", "birth_date": f"{datetime.now().year - 6}-01-01"}
+check("thành viên thường không tạo được hồ sơ cho người khác", call("POST", H, kid, w)[0] == 403)
+check("Khách không tạo được hồ sơ", call("POST", H, {**kid, "for_self": True}, v)[0] == 403)
+status, na = call("POST", H, kid, a)
+check("Chủ nhà tạo hồ sơ cho trẻ", status == 201, na)
+check("Admin cùng quản lý, thành viên khác không thấy", call("GET", f"{H}/{na['id']}/viewers", token=ad)[0] == 200 and call("GET", f"{H}/{na['id']}/readings", token=w)[0] == 404)
+check("trẻ em không bị áp ngưỡng người lớn", call("POST", f"{H}/{na['id']}/readings", {"kind": "heart_rate", "value": 115}, a)[1]["level"] is None)
+check("bỏ chia sẻ thì mất quyền ngay", share([])[0] == 200 and call("GET", f"{H}/{pid}/readings", token=w)[0] == 404)
+share([{"user_id": w_id}])
+call("PUT", f"/users/{w_id}", {"role": "Guest"}, a)
+check("chuyển thành Khách thì mất quyền ngay", call("GET", f"{H}/{pid}/readings", token=w)[0] == 404)
+check("xóa tài khoản xóa luôn sổ sức khỏe", call("DELETE", f"/users/{u_id}", token=a)[0] == 204)
+check("xóa được cả người đang được chia sẻ", call("DELETE", f"/users/{w_id}", token=a)[0] == 204)
+check("xóa hồ sơ của trẻ", call("DELETE", f"{H}/{na['id']}", token=a)[0] == 204 and call("GET", H, token=a)[1] == [])
+
 print("\n-- Tự động hóa theo giờ")
 check("tạo luật theo giờ", timer_status == 201 and timer["condition_type"] == "schedule", timer)
 early = [t for t in a_esp.times if t < due]

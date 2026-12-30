@@ -1,0 +1,105 @@
+//! Bảng của phần theo dõi sức khỏe. Chỉ thêm bảng mới, không đụng dữ liệu cũ.
+
+use crate::SqlPool;
+
+/// Liên kết tới dbo.users không tự xóa theo: xóa tài khoản phải xóa sổ sức khỏe trước
+/// (xem user_controller::delete_user), nếu không SQL Server sẽ từ chối.
+const TABLES: [(&str, &str); 5] = [
+    (
+        "health_profiles",
+        r#"
+        CREATE TABLE dbo.health_profiles (
+            id UNIQUEIDENTIFIER PRIMARY KEY,
+            owner_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.users(id),
+            user_id UNIQUEIDENTIFIER NULL REFERENCES dbo.users(id),
+            full_name NVARCHAR(100) NOT NULL,
+            birth_date DATE NOT NULL,
+            sex NVARCHAR(10) NULL,
+            height_cm FLOAT NULL,
+            conditions NVARCHAR(1000) NULL,
+            emergency_name NVARCHAR(100) NULL,
+            emergency_phone NVARCHAR(30) NULL,
+            created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+        );
+        CREATE INDEX idx_health_profiles_owner ON dbo.health_profiles(owner_id);
+        CREATE UNIQUE INDEX ux_health_profiles_user ON dbo.health_profiles(user_id) WHERE user_id IS NOT NULL;
+        "#,
+    ),
+    (
+        "health_viewers",
+        r#"
+        CREATE TABLE dbo.health_viewers (
+            profile_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.health_profiles(id) ON DELETE CASCADE,
+            user_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.users(id),
+            can_edit BIT NOT NULL DEFAULT 0,
+            PRIMARY KEY (profile_id, user_id)
+        );
+        "#,
+    ),
+    (
+        "health_readings",
+        r#"
+        CREATE TABLE dbo.health_readings (
+            id UNIQUEIDENTIFIER PRIMARY KEY,
+            profile_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.health_profiles(id) ON DELETE CASCADE,
+            kind NVARCHAR(30) NOT NULL,
+            [value] FLOAT NOT NULL,
+            value2 FLOAT NULL,
+            note NVARCHAR(300) NULL,
+            source NVARCHAR(20) NOT NULL DEFAULT N'manual',
+            measured_at DATETIMEOFFSET NOT NULL,
+            created_by UNIQUEIDENTIFIER NULL,
+            created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+        );
+        CREATE INDEX idx_health_readings_profile ON dbo.health_readings(profile_id, kind, measured_at DESC);
+        "#,
+    ),
+    (
+        "health_thresholds",
+        r#"
+        CREATE TABLE dbo.health_thresholds (
+            profile_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.health_profiles(id) ON DELETE CASCADE,
+            kind NVARCHAR(30) NOT NULL,
+            urgent_low FLOAT NULL,
+            notice_low FLOAT NULL,
+            notice_high FLOAT NULL,
+            urgent_high FLOAT NULL,
+            notice_high2 FLOAT NULL,
+            urgent_high2 FLOAT NULL,
+            PRIMARY KEY (profile_id, kind)
+        );
+        "#,
+    ),
+    (
+        "health_alerts",
+        r#"
+        CREATE TABLE dbo.health_alerts (
+            id UNIQUEIDENTIFIER PRIMARY KEY,
+            profile_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.health_profiles(id) ON DELETE CASCADE,
+            kind NVARCHAR(30) NOT NULL,
+            severity NVARCHAR(10) NOT NULL,
+            message NVARCHAR(500) NOT NULL,
+            created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
+            acked_by UNIQUEIDENTIFIER NULL,
+            acked_at DATETIMEOFFSET NULL
+        );
+        CREATE INDEX idx_health_alerts_profile ON dbo.health_alerts(profile_id, created_at DESC);
+        "#,
+    ),
+];
+
+pub async fn ensure_health_schema(pool: &SqlPool) {
+    let mut conn = match pool.get().await {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("❌ [HEALTH] Không tạo được bảng sức khỏe: {}", e);
+            return;
+        }
+    };
+    for (name, ddl) in TABLES {
+        let sql = format!("IF OBJECT_ID(N'dbo.{name}', N'U') IS NULL BEGIN {ddl} END");
+        if let Err(e) = conn.execute(sql, &[]).await {
+            eprintln!("❌ [HEALTH] Không tạo được bảng {}: {}", name, e);
+        }
+    }
+}

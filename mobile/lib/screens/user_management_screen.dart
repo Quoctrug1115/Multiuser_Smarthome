@@ -87,6 +87,34 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     }).toList();
   }
 
+  Future<bool> _confirmDelete(String name, bool isDark) async {
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Xóa tài khoản $name?'),
+        content: const Text(
+          'Sổ sức khỏe của người này (nếu có) cũng bị xóa vĩnh viễn. Nếu cần '
+          'giữ, hãy để họ tải dữ liệu về trên bản web trước.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.getDanger(isDark),
+              foregroundColor: AppColors.getOnDanger(isDark),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    return agreed ?? false;
+  }
+
   void _showCreateAccountDialog(bool isDark) {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
@@ -420,6 +448,18 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: AppColors.getTextPrimary(isDark),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleTextStyle: const TextStyle(
+          fontFamily: 'BeVietnamPro',
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ).copyWith(color: AppColors.getTextPrimary(isDark)),
+        title: const Text('Thành viên'),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab_add_user',
         backgroundColor: cyan,
@@ -703,6 +743,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                             color: AppColors.getDanger(isDark),
                           ),
                           onPressed: () async {
+                            if (!await _confirmDelete(name, isDark)) return;
                             try {
                               await _api.deleteUser(id);
                               _showSnack('Đã xóa tài khoản $name');

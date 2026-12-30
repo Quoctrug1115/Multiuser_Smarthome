@@ -20,12 +20,17 @@ class WebSocketService extends ChangeNotifier {
   final _deviceController = StreamController.broadcast();
   final _aiAlertController = StreamController.broadcast();
   final _aiSuggestionController = StreamController.broadcast();
+  final _healthController = StreamController<Map<String, dynamic>>.broadcast();
   final _statusController = StreamController<bool>.broadcast();
 
   Stream get sensorStream => _sensorController.stream;
   Stream get deviceStream => _deviceController.stream;
   Stream get aiAlertStream => _aiAlertController.stream;
   Stream get aiSuggestionStream => _aiSuggestionController.stream;
+
+  /// Cảnh báo sức khỏe mới, hoặc có hồ sơ vừa thay đổi. Máy chủ chỉ gửi cho
+  /// người được xem hồ sơ đó.
+  Stream<Map<String, dynamic>> get healthStream => _healthController.stream;
   Stream<bool> get statusStream => _statusController.stream;
 
   bool _isConnected = false;
@@ -119,6 +124,8 @@ class WebSocketService extends ChangeNotifier {
         if (sugOwner.isEmpty || myOwner.isEmpty || sugOwner == myOwner) {
           _aiSuggestionController.add(mapPayload);
         }
+      } else if (type == 'HEALTH_ALERT' || type == 'HEALTH_CHANGED') {
+        _healthController.add({...mapPayload, 'event': type});
       }
     } catch (e) {
       debugPrint('Lỗi parse JSON WebSocket: $e');
