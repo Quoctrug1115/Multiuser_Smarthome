@@ -78,6 +78,7 @@ class Esp32:
         self.chip = chip
         self.commands = []  # lệnh đèn, quạt
         self.times = []  # thời điểm nhận lệnh hẹn giờ
+        self.measures = []  # lệnh đo
         self.acks = []  # mã SOS đã được máy chủ xác nhận
         self.sock = socket.create_connection((MQTT_HOST, int(MQTT_PORT)), 8)
         self.sock.settimeout(None)  # ESP32 có thể im lặng lâu giữa hai lệnh
@@ -126,6 +127,9 @@ class Esp32:
                     channel = body[2 : 2 + size].decode().split("/")[2]
                     if channel == "sos":
                         self.acks.append(body[2 + size :].decode())
+                        continue
+                    if channel == "measure":
+                        self.measures.append(json.loads(body[2 + size :]))
                         continue
                     is_on = body[2 + size :].decode() == "ON"
                     if channel == "timer":
@@ -467,6 +471,60 @@ check("lần uống đang chờ xác nhận", next(p for p in call("GET", H, tok
 check("ngừng thuốc thì hết nhắc", call("PUT", f"/health/medications/{med2['id']}", {**body, "name": "Vitamin D", "times": [soon.strftime("%H:%M")], "is_active": False}, u)[0] == 200 and all(d["name"] != "Vitamin D" for d in doses()))
 check("xóa thuốc", call("DELETE", f"/health/medications/{med2['id']}", token=u)[0] == 204 and len(call("GET", M, token=u)[1]) == 1)
 
+print("\n-- Đo bằng cảm biến")
+begin = lambda token, chip=a_esp.chip: call("POST", f"{H}/{pid}/measure", {"chip_id": chip}, token)
+view = lambda sid, token=u: call("GET", f"/health/measure/{sid}", token=token)
+count = lambda: len(call("GET", f"{H}/{pid}/readings?days=1", token=u)[1])
+share([{"user_id": w_id, "can_edit": False}])
+check("người không được nhập giúp thì không đo được", [begin(t)[0] for t in (a, v, b, w)] == [404, 404, 404, 403])
+check("không dùng được máy đo của hộ khác", begin(u, b_esp.chip)[0] == 400)
+status, m = begin(u)
+sid = m["id"]
+check("bắt đầu đo", status == 201 and view(sid)[1]["phase"] == "connecting", m)
+check("chip nhận đúng mã phiên, không kèm thông tin người đo", wait_for(lambda: a_esp.measures == [{"action": "start", "id": sid}]), a_esp.measures)
+share([{"user_id": w_id, "can_edit": True}])
+check("máy đang đo thì người khác phải chờ", begin(w)[0] == 409)
+check("chỉ người bấm đo xem được", [view(sid, t)[0] for t in (w, a, b)] == [404] * 3)
+say = lambda esp=a_esp, i=None, **values: esp.publish("measure", {"id": i or sid, **values})
+phase = lambda i=None: view(i or sid)[1]["phase"]
+say(b_esp, status="done", heart_rate=60, spo2=99)
+say(status="waiting_finger")
+check("bỏ qua kết quả từ chip khác", wait_for(lambda: phase() == "waiting_finger"), view(sid))
+say(status="measuring", progress=55)
+check("theo dõi tiến độ", wait_for(lambda: view(sid)[1]["progress"] == 55))
+check("chưa đo xong thì chưa lưu được", call("POST", f"/health/measure/{sid}/save", token=u)[0] == 404)
+say(status="done", heart_rate=140, spo2=97, skin_temperature=34.26)
+check("có kết quả", wait_for(lambda: phase() == "done") and view(sid)[1]["values"] == [{"kind": "heart_rate", "value": 140}, {"kind": "spo2", "value": 97}, {"kind": "skin_temperature", "value": 34.3}], view(sid))
+before, urgent = count(), len(call("GET", "/health/alerts", token=u)[1])
+check("người khác không lưu hộ được", call("POST", f"/health/measure/{sid}/save", token=w)[0] == 404 and count() == before)
+check("xác nhận thì mới lưu", call("POST", f"/health/measure/{sid}/save", token=u)[0] == 204 and count() == before + 3)
+check("bấm lưu lần nữa không tạo trùng", call("POST", f"/health/measure/{sid}/save", token=u)[0] == 404 and count() == before + 3)
+latest = next(p for p in call("GET", H, token=u)[1] if p["id"] == pid)["latest"]
+check("ghi nguồn là cảm biến ESP32", latest["heart_rate"]["source"] == "esp32" and latest["skin_temperature"]["level"] is None, latest)
+check("số đo vượt ngưỡng vẫn cảnh báo", len(call("GET", "/health/alerts", token=u)[1]) == urgent + 1)
+sid = begin(u)[1]["id"]
+say(status="done", heart_rate=150, spo2=97, simulated=True)
+check("số giả lập được đánh dấu", wait_for(lambda: phase() == "done") and view(sid)[1]["simulated"])
+call("POST", f"/health/measure/{sid}/save", token=u)
+latest = next(p for p in call("GET", H, token=u)[1] if p["id"] == pid)["latest"]
+check("số giả lập không làm người nhà hoảng", latest["heart_rate"]["source"] == "simulated" and len(call("GET", "/health/alerts", token=u)[1]) == urgent + 1, latest)
+sid = begin(u)[1]["id"]
+say(status="failed", reason="removed")
+check("đo hỏng thì nói rõ lý do", wait_for(lambda: phase() == "failed") and "rời cảm biến" in view(sid)[1]["error"], view(sid))
+sid = begin(u)[1]["id"]
+wait_for(lambda: a_esp.measures[-1] == {"action": "start", "id": sid})
+a_esp.measures.clear()
+check("dừng đo thì chip cũng dừng", call("DELETE", f"/health/measure/{sid}", token=u)[0] == 204 and wait_for(lambda: a_esp.measures == [{"action": "cancel", "id": sid}]), a_esp.measures)
+sid = begin(w)[1]["id"]
+share([])
+say(status="done", heart_rate=70, spo2=98)
+wait_for(lambda: view(sid, w)[1]["phase"] == "done")
+before = count()
+check("bị thu hồi quyền trong lúc đo thì không lưu được", call("POST", f"/health/measure/{sid}/save", token=w)[0] == 404 and count() == before)
+share([{"user_id": w_id, "can_edit": True}])
+silent = begin(u)[1]["id"]
+silent_from = time.time()
+
 print("\n-- SOS")
 sos = lambda token: call("GET", "/sos", token=token)
 phones = {who: f"may-{who}-{RUN}".encode("ascii", "ignore").decode().replace(" ", "") for who in ("con", "admin", "xem", "b")}
@@ -528,6 +586,9 @@ if FCM_PORT:
     add("heart_rate", 210)
     check("cảnh báo sức khỏe cũng được đẩy, chỉ tới người được xem", wait_for(lambda: to() == [phones["con"]]) and FakeFirebase.sent[0][2]["data"] == {"kind": "health"}, FakeFirebase.sent)
     check("dùng lại token, không xin mỗi lần", len(FakeFirebase.grants) == 1, len(FakeFirebase.grants))
+
+time.sleep(max(0, 9 - (time.time() - silent_from)))
+check("máy đo im lặng thì báo không trả lời", "không trả lời" in (view(silent)[1]["error"] or ""), view(silent))
 
 print("\n-- Sức khỏe: hồ sơ không có tài khoản")
 kid = {"full_name": "Bé Na", "birth_date": f"{datetime.now().year - 6}-01-01"}

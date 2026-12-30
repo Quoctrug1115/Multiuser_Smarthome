@@ -44,6 +44,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         latest_sensor: RwLock::new(HashMap::new()),
         rule_phases: Mutex::new(HashMap::new()),
         care_watch: Default::default(),
+        measures: Default::default(),
         login_guard: Default::default(),
         push,
     });

@@ -14,6 +14,7 @@ import '../widgets/health/health_alerts_section.dart';
 import '../widgets/health/health_sheet.dart';
 import '../widgets/health/kind_grid.dart';
 import '../widgets/health/kind_section.dart';
+import '../widgets/health/measure_sheet.dart';
 import '../widgets/health/profile_card.dart';
 import '../widgets/health/profile_sheet.dart';
 import '../widgets/health/reading_sheet.dart';
@@ -134,6 +135,13 @@ class _HealthScreenState extends State<HealthScreen> {
             onSaved: (k) => _kind = k,
           ),
         );
+      case ProfileAction.measure:
+        await _open(
+          MeasureSheet(
+            profile: profile,
+            onSaved: () => _kind = HealthKind.of('heart_rate'),
+          ),
+        );
       case ProfileAction.share:
         await _open(SharingSheet(profile: profile));
       case ProfileAction.thresholds:
@@ -174,6 +182,10 @@ class _HealthScreenState extends State<HealthScreen> {
     final profile =
         profiles?.where((p) => p['id'] == _selectedId).firstOrNull ??
         profiles?.firstOrNull;
+    // Chuyển sang người chưa có số đo này thì về chỉ số đầu tiên
+    final hasKind =
+        !_kind.sensorOnly || (profile?['latest'] as Map?)?[_kind.key] != null;
+    final kind = hasKind ? _kind : HealthKind.all.first;
     final hasOwn = profiles?.any((p) => p['is_mine'] == true) ?? true;
 
     return Scaffold(
@@ -293,15 +305,15 @@ class _HealthScreenState extends State<HealthScreen> {
               ),
               KindGrid(
                 profile: profile,
-                selected: _kind,
+                selected: kind,
                 isDark: isDark,
                 onSelect: (k) => setState(() => _kind = k),
               ),
               const SizedBox(height: 10),
               KindSection(
-                key: ValueKey('${profile['id']}-${_kind.key}'),
+                key: ValueKey('${profile['id']}-${kind.key}'),
                 profile: profile,
-                kind: _kind,
+                kind: kind,
                 version: _version,
                 isDark: isDark,
                 onDelete: _deleteReading,

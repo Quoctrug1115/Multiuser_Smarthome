@@ -1,6 +1,6 @@
-import { Activity, Droplet, HeartPulse, Scale, Thermometer, Wind } from 'lucide-react';
+import { Activity, Droplet, Hand, HeartPulse, Scale, Thermometer, Wind } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { HealthKind, HealthReading } from '../types/health';
+import type { CareInfo, HealthKind, HealthReading } from '../types/health';
 import { API_BASE, getAuthHeaders } from './api';
 
 export interface KindInfo {
@@ -9,6 +9,8 @@ export interface KindInfo {
   unit: string;
   icon: LucideIcon;
   placeholder: string;
+  /** Chỉ đo được bằng cảm biến, không nhập tay. */
+  sensorOnly?: boolean;
 }
 
 export const HEALTH_KINDS: readonly KindInfo[] = [
@@ -18,6 +20,7 @@ export const HEALTH_KINDS: readonly KindInfo[] = [
   { key: 'temperature', label: 'Nhiệt độ cơ thể', unit: '°C', icon: Thermometer, placeholder: '36,8' },
   { key: 'glucose', label: 'Đường huyết', unit: 'mmol/L', icon: Droplet, placeholder: '5,6' },
   { key: 'weight', label: 'Cân nặng', unit: 'kg', icon: Scale, placeholder: '60' },
+  { key: 'skin_temperature', label: 'Nhiệt độ da', unit: '°C', icon: Hand, placeholder: '34', sensorOnly: true },
 ];
 
 export const kindInfo = (kind: HealthKind) =>
@@ -28,6 +31,17 @@ export const formatNumber = (n: number) =>
 
 export const formatValue = (r: Pick<HealthReading, 'value' | 'value2'>) =>
   r.value2 === null ? formatNumber(r.value) : `${formatNumber(r.value)}/${formatNumber(r.value2)}`;
+
+/** Ghi chú về nơi lấy số đo; số nhập tay thì không cần ghi. */
+export const sourceText = (source: HealthReading['source']) =>
+  source === 'simulated'
+    ? 'Giả lập, không phải số đo thật'
+    : source === 'esp32'
+      ? 'Cảm biến ESP32, chỉ tham khảo'
+      : '';
+
+export const chipLabel = (chip: CareInfo['chips'][number]) =>
+  chip.rooms ? `${chip.rooms} (${chip.chip_id})` : chip.chip_id;
 
 export const formatTime = (iso: string) =>
   new Date(iso).toLocaleString('vi-VN', {

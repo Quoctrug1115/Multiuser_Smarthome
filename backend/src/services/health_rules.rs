@@ -16,16 +16,19 @@ pub enum Kind {
     Temperature,
     Weight,
     Glucose,
+    /// Đo bằng cảm biến hồng ngoại, thấp hơn thân nhiệt nên không dùng chung ngưỡng.
+    SkinTemperature,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 6] = [
+    pub const ALL: [Kind; 7] = [
         Kind::BloodPressure,
         Kind::HeartRate,
         Kind::Spo2,
         Kind::Temperature,
         Kind::Weight,
         Kind::Glucose,
+        Kind::SkinTemperature,
     ];
 
     pub fn key(self) -> &'static str {
@@ -36,6 +39,7 @@ impl Kind {
             Kind::Temperature => "temperature",
             Kind::Weight => "weight",
             Kind::Glucose => "glucose",
+            Kind::SkinTemperature => "skin_temperature",
         }
     }
 
@@ -51,6 +55,7 @@ impl Kind {
             Kind::Temperature => "Nhiệt độ cơ thể",
             Kind::Weight => "Cân nặng",
             Kind::Glucose => "Đường huyết",
+            Kind::SkinTemperature => "Nhiệt độ da",
         }
     }
 
@@ -59,7 +64,7 @@ impl Kind {
             Kind::BloodPressure => " mmHg",
             Kind::HeartRate => " nhịp/phút",
             Kind::Spo2 => "%",
-            Kind::Temperature => "°C",
+            Kind::Temperature | Kind::SkinTemperature => "°C",
             Kind::Weight => " kg",
             Kind::Glucose => " mmol/L",
         }
@@ -74,6 +79,7 @@ impl Kind {
             Kind::Temperature => (30.0, 43.0),
             Kind::Weight => (1.0, 300.0),
             Kind::Glucose => (1.0, 35.0),
+            Kind::SkinTemperature => (20.0, 43.0),
         }
     }
 }
@@ -142,7 +148,7 @@ impl Level {
 }
 
 impl Limits {
-    /// Ngưỡng khởi đầu cho người từ 18 tuổi. Trẻ em, cân nặng và đường huyết không có sẵn
+    /// Ngưỡng khởi đầu cho người từ 18 tuổi. Trẻ em, cân nặng, đường huyết và nhiệt độ da không có sẵn
     /// vì khác nhau quá nhiều giữa từng người.
     pub fn default_for(kind: Kind, age: i32) -> Option<Limits> {
         if age < 18 {
@@ -174,7 +180,7 @@ impl Limits {
                 urgent_high: Some(39.0),
                 ..none
             }),
-            Kind::Weight | Kind::Glucose => None,
+            Kind::Weight | Kind::Glucose | Kind::SkinTemperature => None,
         }
     }
 

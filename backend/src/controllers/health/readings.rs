@@ -104,32 +104,61 @@ pub async fn create(
         return Err(ApiError::bad("Thời điểm đo không được ở tương lai"));
     }
 
-    let reading_id = Uuid::new_v4();
+    // Số đo cũ nhập bù thì không báo động nữa
+    let is_recent = now - measured_at < Duration::hours(24);
+    let reading = [(body.kind, body.value, body.value2)];
+    let saved = store(&state, id, claims.sub, &reading, note, "manual", measured_at, is_recent).await?;
+    notify_changed(&state, id).await;
+    let (reading_id, level) = saved[0];
+    Ok((StatusCode::CREATED, Json(json!({ "id": reading_id, "level": level }))).into_response())
+}
+
+/// Lưu các số của một lần đo: được cả hoặc không lưu gì. Vượt ngưỡng thì báo nếu `with_alerts`.
+#[allow(clippy::too_many_arguments)]
+pub async fn store(
+    state: &AppState,
+    profile_id: Uuid,
+    user_id: Uuid,
+    readings: &[(Kind, f64, Option<f64>)],
+    note: Option<String>,
+    source: &str,
+    measured_at: DateTime<Utc>,
+    with_alerts: bool,
+) -> Result<Vec<(Uuid, Option<Level>)>, ApiError> {
+    let ids: Vec<Uuid> = readings.iter().map(|_| Uuid::new_v4()).collect();
+    let rows: Vec<Value> = readings
+        .iter()
+        .zip(&ids)
+        .map(|((kind, value, value2), id)| {
+            json!({ "id": id, "kind": kind.key(), "value": value, "value2": value2 })
+        })
+        .collect();
     let mut conn = state.db_pool.get().await?;
     let mut q = Query::new(
         r#"
         INSERT INTO dbo.health_readings (id, profile_id, kind, [value], value2, note, source, measured_at, created_by)
-        VALUES (@P1, @P2, @P3, @P4, @P5, @P6, N'manual', @P7, @P8)
+        SELECT id, @P1, kind, [value], value2, @P2, @P3, @P4, @P5
+        FROM OPENJSON(@P6) WITH (id UNIQUEIDENTIFIER, kind NVARCHAR(30), [value] FLOAT, value2 FLOAT)
         "#,
     );
-    q.bind(reading_id);
-    q.bind(id);
-    q.bind(body.kind.key());
-    q.bind(body.value);
-    q.bind(body.value2);
+    q.bind(profile_id);
     q.bind(note);
+    q.bind(source);
     q.bind(measured_at);
-    q.bind(claims.sub);
+    q.bind(user_id);
+    q.bind(Value::from(rows).to_string());
     q.execute(&mut conn).await?;
     drop(conn);
 
-    let level = check_level(&state, id, body.kind, body.value, body.value2).await?;
-    // Số đo cũ nhập bù thì không báo động nữa
-    if now - measured_at < Duration::hours(24) {
-        alert_if_needed(&state, id, body.kind, body.value, body.value2, level).await?;
+    let mut saved = Vec::new();
+    for ((kind, value, value2), id) in readings.iter().copied().zip(ids) {
+        let level = check_level(state, profile_id, kind, value, value2).await?;
+        if with_alerts {
+            alert_if_needed(state, profile_id, kind, value, value2, level).await?;
+        }
+        saved.push((id, level));
     }
-    notify_changed(&state, id).await;
-    Ok((StatusCode::CREATED, Json(json!({ "id": reading_id, "level": level }))).into_response())
+    Ok(saved)
 }
 
 async fn check_level(

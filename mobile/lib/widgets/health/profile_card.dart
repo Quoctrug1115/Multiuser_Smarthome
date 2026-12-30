@@ -6,7 +6,7 @@ import '../../theme/app_colors.dart';
 import '../../utils/health_format.dart';
 import '../glass.dart';
 
-enum ProfileAction { addReading, share, thresholds, edit, delete }
+enum ProfileAction { addReading, measure, share, thresholds, edit, delete }
 
 /// Thông tin của người đang xem và các thao tác họ cho phép.
 class ProfileCard extends StatelessWidget {
@@ -122,6 +122,11 @@ class ProfileCard extends StatelessWidget {
                   onPressed: () => onAction(ProfileAction.addReading),
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Nhập số đo'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => onAction(ProfileAction.measure),
+                  icon: const Icon(Icons.sensors, size: 18),
+                  label: const Text('Đo bằng cảm biến'),
                 ),
                 if (access == 'manage') ...[
                   OutlinedButton(

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use uuid::Uuid;
 
-use super::{availability, discovery, sos, state_sync, telemetry};
+use super::{availability, discovery, measure, sos, state_sync, telemetry};
 use crate::AppState;
 
 /// Broker không có giá trị mặc định: trên broker công cộng ai biết topic cũng bật/tắt được thiết bị.
@@ -68,6 +68,8 @@ async fn dispatch(state: &Arc<AppState>, publish: &Publish, warned_topics: &mut 
         availability::handle_availability(state, publish).await;
     } else if topic.ends_with("/sos") {
         sos::handle_sos(state, publish).await;
+    } else if topic.ends_with("/measure") {
+        measure::handle_report(state, publish).await;
     } else if topic == "smarthome/discovery" {
         discovery::handle_discovery(state, publish).await;
     } else if topic.starts_with("smarthome/sensors") || topic.ends_with("/telemetry") {
@@ -78,11 +80,12 @@ async fn dispatch(state: &Arc<AppState>, publish: &Publish, warned_topics: &mut 
 /// [FIX #2] Mỗi lần (re)connect thành công đều subscribe lại toàn bộ topic.
 fn subscribe_all(client: &AsyncClient) {
     println!("✅ [MQTT] Đã kết nối Broker -> subscribe lại các topic...");
-    let subs: [(&str, QoS); 7] = [
+    let subs: [(&str, QoS); 8] = [
         ("smarthome/+/state", QoS::AtLeastOnce), // smarthome/{chip_id}/state
         ("smarthome/+/+/state", QoS::AtLeastOnce), // smarthome/{chip_id}/{channel}/state & legacy
         ("smarthome/+/availability", QoS::AtLeastOnce), // LWT ONLINE/OFFLINE
         ("smarthome/+/sos", QoS::AtLeastOnce),
+        ("smarthome/+/measure", QoS::AtLeastOnce),
         ("smarthome/+/telemetry", QoS::AtMostOnce),
         ("smarthome/sensors/#", QoS::AtMostOnce),
         ("smarthome/discovery", QoS::AtMostOnce),

@@ -30,7 +30,7 @@ class KindGrid extends StatelessWidget {
         // Chỉ số đã có số đo đứng trước, để không phải cuộn qua các ô trống
         final kinds = [
           ...HealthKind.all.where((k) => _latest(k) != null),
-          ...HealthKind.all.where((k) => _latest(k) == null),
+          ...HealthKind.all.where((k) => _latest(k) == null && !k.sensorOnly),
         ];
         return Column(
           children: [
@@ -142,10 +142,20 @@ class KindGrid extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      LevelBadge(
-                        level: latest['level']?.toString(),
-                        isDark: isDark,
-                      ),
+                      if (latest['source'] == 'simulated')
+                        Text(
+                          'Giả lập',
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      else
+                        LevelBadge(
+                          level: latest['level']?.toString(),
+                          isDark: isDark,
+                        ),
                       const SizedBox(height: 4),
                       Text(
                         formatHealthTime(latest['measured_at'].toString()),

@@ -14,7 +14,9 @@ interface ReadingDialogProps {
 }
 
 export function ReadingDialog({ profileId, profileName, initialKind, onClose, onSaved }: ReadingDialogProps) {
-  const [kind, setKind] = useState<HealthKind>(initialKind);
+  const [kind, setKind] = useState<HealthKind>(
+    kindInfo(initialKind).sensorOnly ? 'blood_pressure' : initialKind
+  );
   const [value, setValue] = useState('');
   const [value2, setValue2] = useState('');
   const [note, setNote] = useState('');
@@ -61,7 +63,7 @@ export function ReadingDialog({ profileId, profileName, initialKind, onClose, on
             }}
             className="field"
           >
-            {HEALTH_KINDS.map((k) => (
+            {HEALTH_KINDS.filter((k) => !k.sensorOnly).map((k) => (
               <option key={k.key} value={k.key}>
                 {k.label}
               </option>

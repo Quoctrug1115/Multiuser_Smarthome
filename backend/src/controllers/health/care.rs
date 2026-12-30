@@ -38,7 +38,7 @@ fn parse_clock(text: &str) -> Result<i32, ApiError> {
 }
 
 /// Các chip cảm biến trong nhà của hồ sơ này, kèm tên phòng.
-async fn chips_of(state: &AppState, profile_id: Uuid) -> Result<Vec<(String, String)>, ApiError> {
+pub async fn chips_of(state: &AppState, profile_id: Uuid) -> Result<Vec<(String, String)>, ApiError> {
     let mut conn = state.db_pool.get().await?;
     let mut q = Query::new(
         r#"

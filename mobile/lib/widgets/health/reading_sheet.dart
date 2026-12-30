@@ -22,7 +22,9 @@ class ReadingSheet extends StatefulWidget {
 }
 
 class _ReadingSheetState extends State<ReadingSheet> {
-  late HealthKind _kind = widget.initialKind;
+  late HealthKind _kind = widget.initialKind.sensorOnly
+      ? HealthKind.all.first
+      : widget.initialKind;
   final _value = TextEditingController();
   final _value2 = TextEditingController();
   final _note = TextEditingController();
@@ -92,6 +94,7 @@ class _ReadingSheetState extends State<ReadingSheet> {
       children: [
         HealthKindField(
           value: _kind,
+          manualOnly: true,
           onChanged: (k) => setState(() {
             _kind = k;
             _value.clear();

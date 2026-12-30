@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CareInfo, CareSettings, HealthProfile } from '../../../types/health';
-import { errorText, formatNumber, healthApi, parseNumber } from '../../../utils/health';
+import { chipLabel, errorText, formatNumber, healthApi, parseNumber } from '../../../utils/health';
 import { Dialog, Field } from '../../ui';
 import { FormFooter } from './FormFooter';
 
@@ -113,7 +113,7 @@ function CareForm({ profileId, initial, chips, onClose, onSaved }: CareFormProps
           {isMissing && <option value={form.chip_id}>{form.chip_id} (không còn trong nhà)</option>}
           {chips.map((c) => (
             <option key={c.chip_id} value={c.chip_id}>
-              {c.rooms ? `${c.rooms} (${c.chip_id})` : c.chip_id}
+              {chipLabel(c)}
             </option>
           ))}
         </select>

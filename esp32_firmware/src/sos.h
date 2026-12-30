@@ -8,9 +8,6 @@
 //
 // Nút và đèn chạy ở luồng riêng nên vẫn hoạt động khi loop() đang chờ Wi-Fi hoặc broker.
 
-#define SOS_BUTTON_PIN 27  // Nút nhấn (INPUT_PULLUP -> GND)
-#define SOS_LED_PIN    26  // LED đỏ
-
 // Gửi một gói tin SOS, trả về false nếu chưa gửi được.
 typedef bool (*SosSender)(const char* payload);
 

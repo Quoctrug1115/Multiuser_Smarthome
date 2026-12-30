@@ -42,6 +42,8 @@ Dự án gồm 4 thành phần chính:
   - Chỉ để theo dõi, không chẩn đoán và không thay thế bác sĩ. Ngưỡng mặc định dành cho người từ 18 tuổi và sửa được cho từng người. Ngưỡng SpO2, nhịp tim và nhiệt độ là **giá trị tạm, cần người có chuyên môn y tế xác nhận**.
 - **Nhắc uống thuốc**: lịch theo giờ và ngày trong tuần, ghi ai đã xác nhận, có thể bật đèn để nhắc. Quá 30 phút chưa xác nhận thì báo người được chia sẻ. Điện thoại Android vẫn nhắc khi tắt app; thông báo không ghi tên người hay tên thuốc.
 - **Theo dõi bằng cảm biến trong nhà**: tự bật cho từng người, báo khi lâu không thấy chuyển động, phòng quá nóng hoặc quá ẩm liên tục 10 phút, và báo riêng khi cảm biến mất kết nối. Cảm biến chỉ biết có người, không biết là ai.
+- **Đo bằng ESP32**: chọn người, bấm "Đo bằng cảm biến", đặt ngón tay khoảng 30 giây để đo nhịp tim và SpO2 (MAX30102), kèm nhiệt độ **da** (MLX90614). Xem kết quả rồi mới lưu. Tín hiệu kém thì báo đo lại, không đưa ra số đoán. ESP32 chỉ nhận một mã ngẫu nhiên, không biết đang đo cho ai.
+  - Số đo từ cảm biến **chỉ để tham khảo**, chưa hiệu chuẩn với máy y tế. Bản mô phỏng Wokwi gửi số mẫu, luôn gắn nhãn "Giả lập" và không gây cảnh báo.
 - **Nút SOS**: giữ nút trên ESP32 1,5 giây để báo cho cả nhà (trừ Khách). Web và mobile hiện cảnh báo phủ kín màn hình, kèm số liên hệ khẩn cấp và nút "Tôi đang xử lý". Đèn SOS nhấp nháy khi đang gửi, sáng liền khi máy chủ đã nhận. **SOS chỉ báo người nhà, không tự gọi 115.**
 - **Thông báo khi tắt app (Android, tùy chọn)**: SOS và cảnh báo sức khỏe được đẩy qua Firebase, nội dung luôn chung chung, không có tên hay số đo. Xem Bước 6.
 - **Chế độ tivi (Web)**: nút hình tivi trên thanh trên cùng phóng to chữ và công tắc để nhìn từ xa.
@@ -67,19 +69,28 @@ smarthome/
 │       ├── routes.rs           # Danh sách API
 │       ├── state.rs            # Trạng thái dùng chung (AppState)
 │       ├── automation.rs       # Luật tự động hóa theo cảm biến và theo giờ
-│       ├── mqtt/               # worker (kết nối, phân loại gói tin), state_sync, availability, telemetry, discovery
+│       ├── mqtt/               # worker (kết nối, phân loại gói tin), state_sync, availability, telemetry, discovery, sos, measure (đo sức khỏe)
 │       ├── ws/socket.rs        # WebSocket realtime
 │       ├── ai/                 # Phát hiện bất thường Z-Score & khai phá thói quen
 │       ├── controllers/        # Auth, House, Room, Device, Automation, Energy, AI, User, Guest, health/ (sổ sức khỏe)
 │       ├── db/                 # Kết nối (pool), bổ sung bảng/cột (schema) & smarthome.sql
 │       ├── models/             # Structs & DTOs
-│       └── services/           # JWT, phiên đăng nhập, chặn dò mật khẩu, RBAC, nhật ký thiết bị, đo điện năng, health_* (quyền xem, ngưỡng, cảnh báo sức khỏe), hẹn giờ nhắc thuốc, theo dõi cảm biến trong nhà
+│       └── services/           # JWT, phiên đăng nhập, chặn dò mật khẩu, RBAC, nhật ký thiết bị, đo điện năng, health_* (quyền xem, ngưỡng, cảnh báo sức khỏe), hẹn giờ nhắc thuốc, theo dõi cảm biến trong nhà, SOS, thông báo đẩy, phiên đo bằng ESP32
 ├── esp32_firmware/              # Firmware ESP32 (PlatformIO + Wokwi)
 │   ├── platformio.ini
 │   ├── diagram.json             # Sơ đồ phần cứng Wokwi (ESP32, LED, Button, DHT22, LDR, PIR)
 │   ├── wokwi.toml
 │   ├── include/secrets.h        # Mật khẩu chip và Wi-Fi (setup.sh tạo, không đưa lên git)
-│   └── src/main.cpp             # Code điều khiển & telemetry MQTT
+│   ├── src/
+│   │   ├── main.cpp             # Khởi động và vòng lặp chính
+│   │   ├── config.h             # Số chân GPIO, tên topic
+│   │   ├── net.cpp              # Wi-Fi và MQTT
+│   │   ├── devices.cpp          # Đèn, quạt và công tắc
+│   │   ├── sensors.cpp          # DHT22, ánh sáng, chuyển động
+│   │   ├── sos.cpp              # Nút SOS
+│   │   ├── health.cpp           # Đo bằng MAX30102 và MLX90614 (bản Wokwi gửi số mẫu)
+│   │   └── ppg.cpp              # Tính nhịp tim và SpO2, thử được trên máy tính
+│   └── test/                    # Test cho ppg.cpp
 ├── web/                         # Web Dashboard (React + TypeScript + Vite)
 │   ├── package.json
 │   └── src/
@@ -194,6 +205,19 @@ Mã chip và mật khẩu nằm trong `esp32_firmware/include/secrets.h` do `bac
   - `GPIO 13`: Cảm biến chuyển động **PIR**
   - `GPIO 27`: Nút **SOS** (giữ 1,5 giây)
   - `GPIO 26`: Đèn LED đỏ báo tình trạng SOS (nối qua điện trở 220 Ω)
+  - `GPIO 21 (SDA)`, `GPIO 22 (SCL)`: **MAX30102** và **MLX90614**, chỉ dùng ở chip thật
+- **Nối cảm biến đo sức khỏe (chip thật)**: hai cảm biến mắc song song trên cùng hai dây I2C.
+
+  | Chân cảm biến | Nối vào ESP32 |
+  |---|---|
+  | `VIN` (hoặc `VCC`) | `3V3`, không dùng `5V` |
+  | `GND` | `GND` |
+  | `SDA` | `GPIO 21` |
+  | `SCL` | `GPIO 22` |
+
+  - Cần mua: ESP32 DevKit, MAX30102, MLX90614 loại 3,3 V, nút nhấn, LED kèm điện trở 220 Ω, breadboard và dây nối. Thiếu MLX90614 thì vẫn đo được nhịp tim và SpO2.
+  - Hai cảm biến này **không đo được huyết áp**. Hãy dùng máy đo thông thường rồi nhập tay.
+  - Nên đo cùng lúc với một máy đo SpO2 kẹp ngón tay để biết cảm biến lệch bao nhiêu trước khi dùng.
 - **Cách chạy**:
   1. Mở thư mục `esp32_firmware/` trong VS Code đã cài đặt **PlatformIO IDE** và **Wokwi Simulator**.
   2. Build firmware bằng PlatformIO (tạo `.pio/build/esp32dev/firmware.bin` và `firmware.elf`):
@@ -264,11 +288,12 @@ Hai file trên không được đưa lên git; file service account là khóa b�
 ### Chạy kiểm thử
 
 ```bash
-cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng sức khỏe, lịch uống thuốc, theo dõi cảm biến trong nhà, SOS
-cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, lịch nhắc thuốc trên điện thoại, màn SOS
+cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng sức khỏe, lịch uống thuốc, theo dõi cảm biến trong nhà, SOS, phiên đo bằng ESP32
+cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, lịch nhắc thuốc trên điện thoại, màn SOS, màn đo bằng cảm biến
+cd esp32_firmware && pio test -e native   # tính nhịp tim và SpO2 từ tín hiệu mẫu, không cần chip
 ```
 
-[`backend/tests/e2e.py`](backend/tests/e2e.py) thử toàn bộ luồng (đăng nhập, quyền, MQTT, tự động hóa, quyền riêng tư của sổ sức khỏe, SOS, thông báo đẩy qua máy chủ Firebase giả). Script tạo dữ liệu thử, nên chỉ chạy với database và broker riêng để kiểm thử, qua các biến môi trường ghi ở đầu file.
+[`backend/tests/e2e.py`](backend/tests/e2e.py) thử toàn bộ luồng (đăng nhập, quyền, MQTT, tự động hóa, quyền riêng tư của sổ sức khỏe, đo bằng ESP32, SOS, thông báo đẩy qua máy chủ Firebase giả). Script tạo dữ liệu thử, nên chỉ chạy với database và broker riêng để kiểm thử, qua các biến môi trường ghi ở đầu file.
 
 ---
 
@@ -305,6 +330,8 @@ cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách,
 | | `GET/POST /api/v1/health/profiles/{id}/medications`, `PUT/DELETE /api/v1/health/medications/{id}` | Thuốc và lịch uống |
 | | `GET /api/v1/health/profiles/{id}/doses`, `POST /api/v1/health/medications/{id}/doses` | Các lần uống hôm nay; xác nhận, bỏ qua hoặc hoàn tác |
 | | `GET/PUT /api/v1/health/profiles/{id}/care` | Theo dõi bằng cảm biến trong nhà: cài đặt và số liệu mới nhất |
+| | `POST /api/v1/health/profiles/{id}/measure` | Bắt đầu đo bằng ESP32 (`{"chip_id"}`), trả về mã phiên |
+| | `GET/DELETE /api/v1/health/measure/{id}`, `POST /api/v1/health/measure/{id}/save` | Tiến độ và kết quả, dừng đo, lưu kết quả |
 | | `GET /api/v1/health/alerts`, `POST /api/v1/health/alerts/{id}/ack` | Cảnh báo sức khỏe và xác nhận đã biết |
 | **SOS** | `GET /api/v1/sos`, `POST /api/v1/sos/{id}/handle` | SOS trong 24 giờ qua; nhận xử lý |
 | | `POST /api/v1/push/devices` | Đăng ký điện thoại nhận thông báo đẩy |

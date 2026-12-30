@@ -92,4 +92,20 @@ extension HealthApi on ApiService {
 
   Future<void> saveCare(String profileId, JsonMap settings) =>
       _health('PUT', '/profiles/$profileId/care', settings);
+
+  /// Bắt đầu đo bằng cảm biến trên ESP32. Trả về mã phiên đo.
+  Future<String> startMeasure(String profileId, String chipId) async {
+    final data = await _health('POST', '/profiles/$profileId/measure', {
+      'chip_id': chipId,
+    });
+    return (data as Map)['id'].toString();
+  }
+
+  /// `phase`, `progress`, `simulated`, `error`, `values`.
+  Future<JsonMap> getMeasure(String id) async =>
+      JsonMap.from(await _health('GET', '/measure/$id') as Map);
+
+  Future<void> saveMeasure(String id) => _health('POST', '/measure/$id/save');
+
+  Future<void> cancelMeasure(String id) => _health('DELETE', '/measure/$id');
 }

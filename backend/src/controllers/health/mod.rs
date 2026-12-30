@@ -2,6 +2,7 @@
 
 pub mod alerts;
 pub mod care;
+pub mod measure;
 pub mod medications;
 pub mod profiles;
 pub mod readings;
@@ -37,6 +38,9 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/medications/{id}", put(medications::update).delete(medications::remove))
         .route("/medications/{id}/doses", post(medications::mark))
         .route("/profiles/{id}/care", get(care::get).put(care::save))
+        .route("/profiles/{id}/measure", post(measure::start))
+        .route("/measure/{id}", get(measure::get).delete(measure::cancel))
+        .route("/measure/{id}/save", post(measure::save))
         .route("/alerts", get(alerts::list))
         .route("/alerts/{id}/ack", post(alerts::acknowledge))
 }

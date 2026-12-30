@@ -8,7 +8,17 @@ class HealthKind {
   final IconData icon;
   final String example;
 
-  const HealthKind(this.key, this.label, this.unit, this.icon, this.example);
+  /// Chỉ đo được bằng cảm biến, không nhập tay.
+  final bool sensorOnly;
+
+  const HealthKind(
+    this.key,
+    this.label,
+    this.unit,
+    this.icon,
+    this.example, {
+    this.sensorOnly = false,
+  });
 
   bool get isPressure => key == 'blood_pressure';
 
@@ -43,8 +53,31 @@ class HealthKind {
       '5,6',
     ),
     HealthKind('weight', 'Cân nặng', 'kg', Icons.monitor_weight_outlined, '60'),
+    HealthKind(
+      'skin_temperature',
+      'Nhiệt độ da',
+      '°C',
+      Icons.back_hand_outlined,
+      '34',
+      sensorOnly: true,
+    ),
   ];
+
+  static HealthKind of(Object? key) =>
+      all.firstWhere((k) => k.key == key, orElse: () => all.first);
 }
+
+/// Ghi chú về nơi lấy số đo; số nhập tay thì không cần ghi.
+String? healthSourceText(Object? source) => switch (source) {
+  'esp32' => 'Cảm biến ESP32, chỉ tham khảo',
+  'simulated' => 'Giả lập, không phải số đo thật',
+  _ => null,
+};
+
+/// Tên cảm biến theo phòng, ví dụ "Phòng khách (QTRUNG000001)".
+String healthChipLabel(Map chip) => '${chip['rooms']}'.isEmpty
+    ? '${chip['chip_id']}'
+    : '${chip['rooms']} (${chip['chip_id']})';
 
 /// 36.8 -> "36,8"; 120.0 -> "120".
 String formatHealthNumber(num value) {

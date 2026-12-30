@@ -2,6 +2,8 @@
 
 #include <atomic>
 
+#include "config.h"
+
 namespace {
 
 enum State { IDLE, SENDING, SENT };

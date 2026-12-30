@@ -236,10 +236,14 @@ class HealthKindField extends StatelessWidget {
   final HealthKind value;
   final ValueChanged<HealthKind> onChanged;
 
+  /// Bỏ các chỉ số chỉ đo được bằng cảm biến.
+  final bool manualOnly;
+
   const HealthKindField({
     super.key,
     required this.value,
     required this.onChanged,
+    this.manualOnly = false,
   });
 
   @override
@@ -252,7 +256,8 @@ class HealthKindField extends StatelessWidget {
         decoration: const InputDecoration(labelText: 'Chỉ số'),
         items: [
           for (final k in HealthKind.all)
-            DropdownMenuItem(value: k, child: Text('${k.label} (${k.unit})')),
+            if (!manualOnly || !k.sensorOnly)
+              DropdownMenuItem(value: k, child: Text('${k.label} (${k.unit})')),
         ],
         onChanged: (k) => k == null ? null : onChanged(k),
       ),

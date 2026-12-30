@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import type { HealthReading } from '../../../types/health';
-import { errorText, formatTime, formatValue, healthApi, kindInfo } from '../../../utils/health';
+import { errorText, formatTime, formatValue, healthApi, kindInfo, sourceText } from '../../../utils/health';
 import { Button } from '../../ui';
 import { LevelBadge } from './LevelBadge';
 
@@ -33,8 +33,11 @@ export function ReadingHistory({ readings, canEdit, onChanged }: ReadingHistoryP
               {formatTime(r.measured_at)}
               {r.note && `, ${r.note}`}
             </div>
+            {r.source !== 'manual' && (
+              <div className="text-[0.8125rem] text-muted">{sourceText(r.source)}</div>
+            )}
           </div>
-          <LevelBadge level={r.level} />
+          {r.source !== 'simulated' && <LevelBadge level={r.level} />}
           {canEdit && (
             <Button
               variant="danger"

@@ -163,6 +163,11 @@ class _KindSectionState extends State<KindSection> {
 
   Widget _row(JsonMap r, bool isDark) {
     final note = r['note'] == null ? '' : ', ${r['note']}';
+    final source = healthSourceText(r['source']);
+    final small = TextStyle(
+      color: AppColors.getTextSecondary(isDark),
+      fontSize: 12,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -181,15 +186,14 @@ class _KindSectionState extends State<KindSection> {
                 ),
                 Text(
                   '${formatHealthTime(r['measured_at'].toString())}$note',
-                  style: TextStyle(
-                    color: AppColors.getTextSecondary(isDark),
-                    fontSize: 12,
-                  ),
+                  style: small,
                 ),
+                if (source != null) Text(source, style: small),
               ],
             ),
           ),
-          LevelBadge(level: r['level']?.toString(), isDark: isDark),
+          if (r['source'] != 'simulated')
+            LevelBadge(level: r['level']?.toString(), isDark: isDark),
           if (widget.profile['access'] != 'view')
             IconButton(
               tooltip: 'Xóa số đo',

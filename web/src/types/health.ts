@@ -3,6 +3,7 @@ export type HealthKind =
   | 'heart_rate'
   | 'spo2'
   | 'temperature'
+  | 'skin_temperature'
   | 'weight'
   | 'glucose';
 
@@ -15,7 +16,7 @@ export interface HealthReading {
   /** Số dưới của huyết áp. */
   value2: number | null;
   note: string | null;
-  source: string;
+  source: 'manual' | 'esp32' | 'simulated';
   measured_at: string;
   /** null khi chỉ số này chưa đặt ngưỡng. */
   level: HealthLevel | null;
@@ -105,6 +106,15 @@ export interface CareSettings {
   climate_enabled: boolean;
   max_temperature: number;
   max_humidity: number;
+}
+
+/** Một lần đo bằng cảm biến trên ESP32. Kết quả chỉ được lưu khi người dùng bấm lưu. */
+export interface Measurement {
+  phase: 'connecting' | 'waiting_finger' | 'measuring' | 'done' | 'failed';
+  progress: number;
+  simulated: boolean;
+  error: string | null;
+  values: { kind: HealthKind; value: number }[];
 }
 
 /** Theo dõi bằng cảm biến trong nhà của một hồ sơ. */

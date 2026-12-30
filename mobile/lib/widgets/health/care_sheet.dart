@@ -103,9 +103,7 @@ class _CareSheetState extends State<CareSheet> {
                 DropdownMenuItem(
                   value: c['chip_id'].toString(),
                   child: Text(
-                    '${c['rooms']}'.isEmpty
-                        ? '${c['chip_id']}'
-                        : '${c['rooms']} (${c['chip_id']})',
+                    healthChipLabel(c),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

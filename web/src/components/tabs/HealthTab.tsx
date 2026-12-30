@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Pencil, Phone, Plus, SlidersHorizontal, Trash2, UserPlus, Users } from 'lucide-react';
+import { Activity, Download, Pencil, Phone, Plus, SlidersHorizontal, Trash2, UserPlus, Users } from 'lucide-react';
 import type { HealthAlert, HealthKind, HealthProfile } from '../../types/health';
 import type { Device, UserProfile } from '../../types/smarthome';
 import { HEALTH_KINDS, errorText, formatTime, formatValue, healthApi } from '../../utils/health';
@@ -10,6 +10,7 @@ import { DosesPanel } from './health/DosesPanel';
 import { HealthAlerts } from './health/HealthAlerts';
 import { KindSection } from './health/KindSection';
 import { LevelBadge } from './health/LevelBadge';
+import { MeasureDialog } from './health/MeasureDialog';
 import { MedicationsDialog } from './health/MedicationsDialog';
 import { ProfileDialog } from './health/ProfileDialog';
 import { ReadingDialog } from './health/ReadingDialog';
@@ -21,6 +22,7 @@ type OpenDialog =
   | 'create-other'
   | 'edit'
   | 'reading'
+  | 'measure'
   | 'medications'
   | 'care'
   | 'sharing'
@@ -60,6 +62,9 @@ export function HealthTab({
   const profile = profiles?.find((p) => p.id === selectedId) ?? profiles?.[0];
   const hasOwnProfile = profiles?.some((p) => p.is_mine) ?? true;
   const canManage = profile?.access === 'manage';
+  // Chỉ số chỉ đo được bằng cảm biến thì có số đo mới hiện
+  const shownKinds = HEALTH_KINDS.filter((k) => !k.sensorOnly || profile?.latest[k.key]);
+  const shownKind = shownKinds.some((k) => k.key === kind) ? kind : 'blood_pressure';
 
   const exportData = async (p: HealthProfile) => {
     try {
@@ -177,9 +182,14 @@ export function HealthTab({
             </div>
             <div className="flex flex-wrap gap-2">
               {profile.access !== 'view' && (
-                <Button variant="primary" onClick={() => setDialog('reading')}>
-                  <Plus size={16} /> Nhập số đo
-                </Button>
+                <>
+                  <Button variant="primary" onClick={() => setDialog('reading')}>
+                    <Plus size={16} /> Nhập số đo
+                  </Button>
+                  <Button onClick={() => setDialog('measure')}>
+                    <Activity size={16} /> Đo bằng cảm biến
+                  </Button>
+                </>
               )}
               {canManage && (
                 <>
@@ -218,9 +228,9 @@ export function HealthTab({
           />
 
           <div role="group" aria-label="Chọn chỉ số" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-3">
-            {HEALTH_KINDS.map((k) => {
+            {shownKinds.map((k) => {
               const latest = profile.latest[k.key];
-              const selected = k.key === kind;
+              const selected = k.key === shownKind;
               return (
                 <button
                   key={k.key}
@@ -241,7 +251,7 @@ export function HealthTab({
                           <span className="text-sm text-muted">{k.unit}</span>
                         </span>
                         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <LevelBadge level={latest.level} />
+                          {latest.source === 'simulated' ? <Badge>Giả lập</Badge> : <LevelBadge level={latest.level} />}
                           <span className="text-xs text-muted">{formatTime(latest.measured_at)}</span>
                         </span>
                       </>
@@ -255,9 +265,9 @@ export function HealthTab({
           </div>
 
           <KindSection
-            key={`${profile.id}-${kind}`}
+            key={`${profile.id}-${shownKind}`}
             profile={profile}
-            kind={kind}
+            kind={shownKind}
             version={version}
             themeKey={themeKey}
             onChanged={onRefresh}
@@ -291,11 +301,22 @@ export function HealthTab({
         <ReadingDialog
           profileId={profile.id}
           profileName={profile.full_name}
-          initialKind={kind}
+          initialKind={shownKind}
           onClose={close}
           onSaved={(savedKind) => {
             close();
             setKind(savedKind);
+            onRefresh();
+          }}
+        />
+      )}
+      {dialog === 'measure' && profile && (
+        <MeasureDialog
+          profile={profile}
+          onClose={close}
+          onSaved={() => {
+            close();
+            setKind('heart_rate');
             onRefresh();
           }}
         />
@@ -315,7 +336,7 @@ export function HealthTab({
       )}
       {dialog === 'sharing' && profile && <SharingDialog profile={profile} onClose={close} />}
       {dialog === 'thresholds' && profile && (
-        <ThresholdsDialog profile={profile} initialKind={kind} onClose={close} onSaved={onRefresh} />
+        <ThresholdsDialog profile={profile} initialKind={shownKind} onClose={close} onSaved={onRefresh} />
       )}
     </>
   );

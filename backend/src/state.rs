@@ -11,6 +11,7 @@ use uuid::Uuid;
 use crate::automation;
 use crate::services::care_watch::CareWatch;
 use crate::services::login_guard::LoginGuard;
+use crate::services::measure::MeasureBoard;
 use crate::services::push::Push;
 
 pub type SqlPool = Pool<ConnectionManager>;
@@ -25,6 +26,7 @@ pub struct AppState {
     /// Trạng thái kích hoạt của các luật tự động hóa theo cảm biến.
     pub rule_phases: Mutex<automation::RulePhases>,
     pub care_watch: Mutex<CareWatch>,
+    pub measures: Mutex<MeasureBoard>,
     pub login_guard: LoginGuard,
     /// None khi chưa cấu hình Firebase.
     pub push: Option<Arc<Push>>,
