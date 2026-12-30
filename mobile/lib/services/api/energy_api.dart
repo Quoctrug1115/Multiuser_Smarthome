@@ -17,4 +17,29 @@ extension EnergyApi on ApiService {
     }
     return {};
   }
+
+  /// Tiền điện tháng này, dự báo và hạn mức của nhà. Khách không xem được.
+  Future<JsonMap> getEnergyBudget() async {
+    final res = await http.get(
+      Uri.parse('$_baseUrl/energy/budget'),
+      headers: _headers,
+    );
+    return JsonMap.from(_parseResponse(res) as Map);
+  }
+
+  /// [monthlyLimit] null là bỏ hạn mức.
+  Future<void> setEnergyBudget({
+    required double unitPrice,
+    required double? monthlyLimit,
+  }) async {
+    final res = await http.put(
+      Uri.parse('$_baseUrl/energy/budget'),
+      headers: _headers,
+      body: jsonEncode({
+        'unit_price': unitPrice,
+        'monthly_limit': monthlyLimit,
+      }),
+    );
+    _parseResponse(res);
+  }
 }

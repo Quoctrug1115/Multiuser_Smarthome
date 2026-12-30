@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/energy_format.dart';
 import 'device_card.dart';
 
 void showWokwiDiscoveryDialog({
@@ -275,6 +276,10 @@ void showDeviceFormDialog({
         'smarthome/devices/led_phong_khach',
   );
 
+  final wattCtrl = TextEditingController(
+    text: amountInput(existingDevice?['rated_watt'] as num?),
+  );
+
   const validTypes = ['light', 'switch', 'fan', 'ac', 'sensor'];
   final rawType = (existingDevice?['device_type'] ?? 'light')
       .toString()
@@ -396,6 +401,26 @@ void showDeviceFormDialog({
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: wattCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: TextStyle(
+                    color: AppColors.getTextPrimary(isDark),
+                    fontSize: 14,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Công suất (W), nếu biết',
+                    helperText: 'Xem trên nhãn thiết bị',
+                    prefixIcon: Icon(
+                      Icons.bolt_outlined,
+                      color: cyan,
+                      size: 18,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -416,6 +441,13 @@ void showDeviceFormDialog({
                   onSnack('Vui lòng nhập đầy đủ tên và topic!', isError: true);
                   return;
                 }
+                final double ratedWatt;
+                try {
+                  ratedWatt = parseAmount(wattCtrl.text) ?? 0;
+                } on FormatException {
+                  onSnack('Công suất phải là số, ví dụ 9,5', isError: true);
+                  return;
+                }
                 Navigator.pop(ctx);
                 try {
                   if (isEdit) {
@@ -425,6 +457,7 @@ void showDeviceFormDialog({
                       deviceType: selectedType,
                       mqttTopic: topic,
                       roomId: selectedRoom.isEmpty ? null : selectedRoom,
+                      ratedWatt: ratedWatt,
                     );
                     onLog('Cập nhật thiết bị: $name', 'DEVICE');
                     onSnack('Đã cập nhật thiết bị');
@@ -434,6 +467,7 @@ void showDeviceFormDialog({
                       deviceType: selectedType,
                       mqttTopic: topic,
                       roomId: selectedRoom.isEmpty ? null : selectedRoom,
+                      ratedWatt: ratedWatt,
                     );
                     onLog('Tạo mới thiết bị: $name', 'DEVICE');
                     onSnack('Đã thêm thiết bị mới');

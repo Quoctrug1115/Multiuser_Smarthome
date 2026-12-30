@@ -62,7 +62,8 @@ fn broadcast(state: &AppState, users: &[Uuid]) {
     let _ = state.tx.send(event.to_string());
 }
 
-async fn members_of(pool: &SqlPool, owner: Uuid) -> Result<Vec<Uuid>, String> {
+/// Mọi thành viên đang hoạt động trong nhà, trừ Khách.
+pub async fn members_of(pool: &SqlPool, owner: Uuid) -> Result<Vec<Uuid>, String> {
     let mut conn = pool.get().await.map_err(|e| e.to_string())?;
     let mut q = Query::new(
         r#"

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Device, Room } from '../../../types/smarthome';
-import { API_BASE, getAuthHeaders } from '../../../utils/api';
+import { API_BASE, errorText, getAuthHeaders } from '../../../utils/api';
 import { Button, Field } from '../../ui';
+import { readWatt } from '../../ui/energy';
 import { DeviceTypeOptions, RoomOptions } from './options';
 
 interface DeviceEditFormProps {
@@ -22,9 +23,18 @@ export function DeviceEditForm({
   appendLog,
   onRefresh,
 }: DeviceEditFormProps) {
+  const [watt, setWatt] = useState(editingDevice.rated_watt?.toLocaleString('vi-VN') ?? '');
+
   const handleUpdateDevice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingDevice.name.trim() || !editingDevice.mqtt_topic.trim()) return;
+    let ratedWatt: number;
+    try {
+      ratedWatt = readWatt(watt);
+    } catch (err) {
+      alert(errorText(err));
+      return;
+    }
 
     const res = await fetch(`${API_BASE}/devices/${editingDevice.id}`, {
       method: 'PUT',
@@ -34,6 +44,7 @@ export function DeviceEditForm({
         device_type: editingDevice.device_type,
         mqtt_topic: editingDevice.mqtt_topic.trim(),
         room_id: editingDevice.room_id || null,
+        rated_watt: ratedWatt,
       }),
     });
     if (res.ok) {
@@ -94,6 +105,16 @@ export function DeviceEditForm({
             setEditingDevice({ ...editingDevice, mqtt_topic: e.target.value })
           }
           placeholder="smarthome/devices/..."
+          className="field"
+        />
+      </Field>
+      <Field label="Công suất (W), để trống nếu không biết">
+        <input
+          type="text"
+          inputMode="decimal"
+          value={watt}
+          onChange={(e) => setWatt(e.target.value)}
+          placeholder="Xem trên nhãn thiết bị"
           className="field"
         />
       </Field>

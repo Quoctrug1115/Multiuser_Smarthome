@@ -59,6 +59,21 @@ pub async fn ensure_schema(pool: &SqlPool) {
             "IF COL_LENGTH(N'dbo.device_logs', N'user_id') IS NULL ALTER TABLE dbo.device_logs ADD user_id UNIQUEIDENTIFIER NULL",
             "IF COL_LENGTH(N'dbo.device_logs', N'owner_id') IS NULL ALTER TABLE dbo.device_logs ADD owner_id UNIQUEIDENTIFIER NULL",
             "IF INDEXPROPERTY(OBJECT_ID(N'dbo.device_logs'), N'IX_device_logs_owner_created', 'IndexID') IS NULL CREATE INDEX IX_device_logs_owner_created ON dbo.device_logs (owner_id, created_at DESC)",
+            // Trống là chưa nhập, khi đó tính theo mức thường gặp của loại thiết bị
+            "IF COL_LENGTH(N'dbo.devices', N'rated_watt') IS NULL ALTER TABLE dbo.devices ADD rated_watt FLOAT NULL",
+            // reported_month, reported_level: mức hạn mức đã báo gần nhất, để mỗi mức chỉ báo một lần
+            r#"
+            IF OBJECT_ID(N'dbo.energy_settings', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.energy_settings (
+                    owner_id UNIQUEIDENTIFIER PRIMARY KEY REFERENCES dbo.users(id) ON DELETE CASCADE,
+                    unit_price FLOAT NOT NULL,
+                    monthly_limit FLOAT NULL,
+                    reported_month CHAR(7) NULL,
+                    reported_level INT NOT NULL DEFAULT 0
+                );
+            END
+            "#,
             "IF COL_LENGTH(N'dbo.devices', N'is_online') IS NULL ALTER TABLE dbo.devices ADD is_online BIT NOT NULL DEFAULT 1",
             "IF COL_LENGTH(N'dbo.devices', N'current_state') IS NULL ALTER TABLE dbo.devices ADD current_state NVARCHAR(MAX) NULL",
             "IF COL_LENGTH(N'dbo.devices', N'last_seen') IS NULL ALTER TABLE dbo.devices ADD last_seen DATETIMEOFFSET NULL",

@@ -8,7 +8,11 @@ import '../services/api_service.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
+import '../utils/energy_format.dart';
+import '../widgets/energy/budget_card.dart';
+import '../widgets/energy/budget_sheet.dart';
 import '../widgets/glass.dart';
+import '../widgets/health/health_sheet.dart';
 
 class EnergyScreen extends StatefulWidget {
   const EnergyScreen({super.key});
@@ -25,6 +29,7 @@ class _EnergyScreenState extends State<EnergyScreen> {
   StreamSubscription<dynamic>? _deviceSub;
   StreamSubscription<dynamic>? _sensorSub;
   Timer? _syncTimer;
+  Timer? _budgetTimer;
 
   String _selectedRange = '24H'; // 24H | 7D | 30D
   bool _isLoading = true;
@@ -32,7 +37,8 @@ class _EnergyScreenState extends State<EnergyScreen> {
 
   double _totalKwh = 0.0;
   double _estimatedCost = 0.0;
-  final double _unitPriceVnd = 2500.0;
+  double _unitPriceVnd = 0.0;
+  JsonMap? _budget;
   double? _telemetryLiveWatt;
 
   List _chartBars = [];
@@ -42,10 +48,15 @@ class _EnergyScreenState extends State<EnergyScreen> {
   void initState() {
     super.initState();
     _loadEnergyData();
+    _loadBudget();
     // Tự động đồng bộ số liệu điện năng & trạng thái thiết bị mỗi 10 giây
     _syncTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       _loadEnergyData(silent: true);
     });
+    _budgetTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _loadBudget(),
+    );
   }
 
   @override
@@ -196,17 +207,15 @@ class _EnergyScreenState extends State<EnergyScreen> {
         );
       }
 
-      double cost = _toDouble(
+      final cost = _toDouble(
         map['estimated_cost'] ?? map['total_vnd'] ?? map['total_cost'],
       );
-      if (cost <= 0 && totalKwh > 0) {
-        cost = (totalKwh * _unitPriceVnd).roundToDouble();
-      }
 
       setState(() {
         _devices = devicesList;
         _totalKwh = totalKwh;
         _estimatedCost = cost;
+        _unitPriceVnd = _toDouble(map['unit_price']);
         _chartBars = bars;
         _isLoading = false;
         _errorMessage = null;
@@ -221,6 +230,23 @@ class _EnergyScreenState extends State<EnergyScreen> {
         _errorMessage = e.toString().replaceFirst('Exception: ', '');
       });
     }
+  }
+
+  Future<void> _loadBudget() async {
+    if (!_api.canUseHealth) return; // Khách không xem được tiền điện của nhà
+    try {
+      final budget = await _api.getEnergyBudget();
+      if (mounted) setState(() => _budget = budget);
+    } catch (_) {
+      // Mất kết nối thì giữ số cũ, lỗi đã hiện ở phần biểu đồ
+    }
+  }
+
+  Future<void> _editBudget() async {
+    final saved = await showHealthSheet(context, BudgetSheet(budget: _budget!));
+    if (!saved || !mounted) return;
+    _loadBudget();
+    _loadEnergyData(silent: true);
   }
 
   List _buildDefaultBars(String range) {
@@ -258,12 +284,6 @@ class _EnergyScreenState extends State<EnergyScreen> {
     return _telemetryLiveWatt ?? 0.0;
   }
 
-  String _formatKwh(double val) {
-    if (val > 0 && val < 0.01) return val.toStringAsFixed(4);
-    if (val > 0 && val < 1.0) return val.toStringAsFixed(3);
-    return val.toStringAsFixed(2);
-  }
-
   String _formatBarKwh(double val) {
     if (val <= 0) return '0.0';
     if (val < 0.1) return val.toStringAsFixed(3);
@@ -271,17 +291,12 @@ class _EnergyScreenState extends State<EnergyScreen> {
     return val.toStringAsFixed(1);
   }
 
-  String _formatVnd(double amount) {
-    final intVal = amount.round().toString();
-    final reg = RegExp(r'\B(?=(\d{3})+(?!\d))');
-    return '${intVal.replaceAllMapped(reg, (m) => '.')} đ';
-  }
-
   @override
   void dispose() {
     _deviceSub?.cancel();
     _sensorSub?.cancel();
     _syncTimer?.cancel();
+    _budgetTimer?.cancel();
     super.dispose();
   }
 
@@ -310,7 +325,7 @@ class _EnergyScreenState extends State<EnergyScreen> {
       backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: cyan,
-        onRefresh: () => _loadEnergyData(),
+        onRefresh: () => Future.wait([_loadEnergyData(), _loadBudget()]),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
           children: [
@@ -407,7 +422,7 @@ class _EnergyScreenState extends State<EnergyScreen> {
                       isDark: isDark,
                       icon: Icons.bolt,
                       color: cyan,
-                      value: '${_formatKwh(_totalKwh)} kWh',
+                      value: '${formatKwh(_totalKwh)} kWh',
                       label: 'Tổng tiêu thụ',
                     ),
                   ),
@@ -417,7 +432,7 @@ class _EnergyScreenState extends State<EnergyScreen> {
                       isDark: isDark,
                       icon: Icons.payments_outlined,
                       color: green,
-                      value: _formatVnd(_estimatedCost),
+                      value: formatVnd(_estimatedCost),
                       label: 'Chi phí ước tính',
                     ),
                   ),
@@ -435,6 +450,14 @@ class _EnergyScreenState extends State<EnergyScreen> {
               ),
             ),
             const SizedBox(height: 14),
+
+            if (_budget != null) ...[
+              BudgetCard(
+                budget: _budget!,
+                onEdit: _api.isAdmin ? _editBudget : null,
+              ),
+              const SizedBox(height: 14),
+            ],
 
             // BIỂU ĐỒ TIÊU THỤ (kWh)
             GlassCard(
@@ -461,7 +484,7 @@ class _EnergyScreenState extends State<EnergyScreen> {
                         ),
                       ),
                       Text(
-                        '${_formatVnd(_unitPriceVnd)}/kWh',
+                        '${formatVnd(_unitPriceVnd)}/kWh',
                         style: TextStyle(
                           color: green,
                           fontSize: 12,

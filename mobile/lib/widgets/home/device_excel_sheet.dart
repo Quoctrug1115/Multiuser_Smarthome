@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../models/smarthome_models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/energy_format.dart';
 import 'device_card.dart';
 
 void showDeviceExcelSheet({
@@ -206,6 +207,16 @@ void showDeviceExcelSheet({
               final rawType = readCell(row.length > 1 ? row[1] : null);
               final topic = readCell(row.length > 2 ? row[2] : null);
               final roomName = readCell(row.length > 3 ? row[3] : null);
+              double? ratedWatt;
+              try {
+                ratedWatt = parseAmount(
+                  readCell(row.length > 5 ? row[5] : null),
+                );
+              } on FormatException {
+                warnings.add(
+                  'Dòng ${i + 1} ($name): Công suất không phải là số, bỏ qua ô này.',
+                );
+              }
 
               if (name.isEmpty && topic.isEmpty) continue;
               if (name.isEmpty || topic.isEmpty) {
@@ -234,6 +245,7 @@ void showDeviceExcelSheet({
                 'mqtt_topic': topic,
                 'room_name': roomName,
                 'room_id': matchRoomIdByName(roomName) ?? '',
+                'rated_watt': ratedWatt,
               });
             }
 
@@ -257,6 +269,7 @@ void showDeviceExcelSheet({
                   deviceType: (item['device_type'] ?? 'switch').toString(),
                   mqttTopic: (item['mqtt_topic'] ?? '').toString(),
                   roomId: roomId.isEmpty ? null : roomId,
+                  ratedWatt: item['rated_watt'] as double?,
                 );
                 successCount++;
               } catch (_) {}

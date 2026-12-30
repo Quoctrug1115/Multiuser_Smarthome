@@ -25,7 +25,7 @@ pub struct AnomalyPayload {
     pub sensor_id: Option<String>,
 }
 
-async fn ensure_ai_alerts_schema(pool: &SqlPool) {
+pub async fn ensure_ai_alerts_schema(pool: &SqlPool) {
     let Ok(mut conn) = pool.get().await else {
         return;
     };
@@ -69,6 +69,9 @@ pub async fn get_alerts(
         Err(resp) => return resp,
     };
 
+    // Khách không thấy chuyện riêng của nhà như tiền điện, vắng nhà
+    let is_guest = ensure_not_guest(&state.db_pool, &claims).await.is_err();
+
     let mut conn = match state.db_pool.get().await {
         Ok(c) => c,
         Err(e) => {
@@ -89,12 +92,14 @@ pub async fn get_alerts(
             COALESCE(severity, N'high') AS severity,
             FORMAT(created_at AT TIME ZONE 'SE Asia Standard Time', 'HH:mm:ss dd/MM') AS created_at
         FROM dbo.ai_alerts
-        WHERE owner_id = @P1
-        ORDER BY created_at DESC
+        WHERE owner_id = @P1 AND (@P2 = 0 OR alert_type NOT LIKE N'HOME[_]%')
+        -- Ghi rõ tên bảng: chỉ "created_at" thì SQL Server sắp theo chuỗi giờ:phút ở trên
+        ORDER BY ai_alerts.created_at DESC
     "#;
 
     let mut query = Query::new(sql);
     query.bind(tenant_id);
+    query.bind(is_guest);
 
     let response = match query.query(&mut conn).await {
         Ok(stream) => {

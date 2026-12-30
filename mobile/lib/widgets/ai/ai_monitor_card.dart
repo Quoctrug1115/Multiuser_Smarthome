@@ -145,7 +145,6 @@ class AiMonitorCard extends StatelessWidget {
                     value: () {
                       final totalCap = devices
                           .map((e) => Device.fromJson(e))
-                          .where((d) => d.deviceType.toLowerCase() != 'sensor')
                           .fold<double>(
                             0.0,
                             (sum, d) => sum + d.ratedPowerWatt,

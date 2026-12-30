@@ -145,6 +145,9 @@ class Device {
   final String? roomId;
   final String? roomName;
   final bool isOn;
+
+  /// Công suất máy chủ đang dùng để tính điện: số người dùng nhập, hoặc mức
+  /// thường gặp của loại thiết bị.
   final double ratedPowerWatt;
 
   Device({
@@ -158,49 +161,9 @@ class Device {
     required this.ratedPowerWatt,
   });
 
-  static double defaultWattForType(String deviceType, String name) {
-    final t = deviceType.trim().toLowerCase();
-    final n = name.trim().toLowerCase();
-    if (t == 'sensor' || n.contains('cảm biến') || n.contains('dht')) {
-      return 0.0;
-    }
-    if (t == 'ac' ||
-        n.contains('điều hòa') ||
-        n.contains('máy lạnh') ||
-        n.contains('air')) {
-      return 1200.0;
-    }
-    if (t == 'fan' || n.contains('quạt')) {
-      return 45.0;
-    }
-    if (t == 'light' || n.contains('đèn') || n.contains('led')) {
-      return 15.0;
-    }
-    if (t == 'tv' || n.contains('tivi')) {
-      return 120.0;
-    }
-    if (t == 'pump' || n.contains('bơm')) {
-      return 350.0;
-    }
-    return 60.0; // Công tắc / ổ cắm mặc định
-  }
-
   factory Device.fromJson(Map<String, dynamic> json) {
     final type = (json['device_type'] ?? 'switch').toString();
     final devName = (json['name'] ?? '').toString();
-
-    final rawWatt =
-        json['rated_power_watt'] ??
-        json['power_watt'] ??
-        json['wattage'] ??
-        json['watt'] ??
-        json['power'] ??
-        0;
-    final parsedWatt = _toDouble(rawWatt, 0.0);
-    final effectiveWatt = parsedWatt > 0
-        ? parsedWatt
-        : defaultWattForType(type, devName);
-
     final status = (json['status'] ?? '').toString().trim().toUpperCase();
     final active = json['is_on'] is bool
         ? json['is_on'] as bool
@@ -214,7 +177,7 @@ class Device {
       roomId: json['room_id']?.toString(),
       roomName: json['room_name']?.toString(),
       isOn: active,
-      ratedPowerWatt: effectiveWatt,
+      ratedPowerWatt: _toDouble(json['power_watt']),
     );
   }
 
@@ -227,7 +190,7 @@ class Device {
     'room_name': roomName,
     'is_on': isOn,
     'status': isOn ? 'ON' : 'OFF',
-    'rated_power_watt': ratedPowerWatt,
+    'power_watt': ratedPowerWatt,
   };
 }
 

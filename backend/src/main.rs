@@ -33,6 +33,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db_pool = db::pool::connect().await?;
     db::schema::ensure_schema(&db_pool).await;
     db::health_schema::ensure_health_schema(&db_pool).await;
+    controllers::ai_controller::ensure_ai_alerts_schema(&db_pool).await;
     controllers::scene_controller::ensure_scene_schema(&db_pool).await;
 
     let (tx, _rx) = broadcast::channel::<String>(100);
@@ -55,6 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Các luồng chạy nền
     mqtt::worker::start(state.clone(), eventloop);
     services::energy_meter::start(state.clone());
+    services::energy_budget::start(state.clone());
     ai::service::start_ai_worker(state.clone()).await;
     automation::start_scheduler(state.clone());
     services::medication::start_scheduler(state.clone());

@@ -69,6 +69,7 @@ function SmartHomeWorkspace() {
   const [energyData, setEnergyData] = useState<EnergyState>({
     total_kwh: 0,
     estimated_cost: 0,
+    unit_price: 0,
     peak_watt: 0,
     daily: [],
   });
@@ -101,7 +102,7 @@ function SmartHomeWorkspace() {
     setAutomations([]);
     setAiAlerts([]);
     setSensorData(null);
-    setEnergyData({ total_kwh: 0, estimated_cost: 0, peak_watt: 0, daily: [] });
+    setEnergyData({ total_kwh: 0, estimated_cost: 0, unit_price: 0, peak_watt: 0, daily: [] });
     setActiveTab('overview');
     setSystemLogs(['SYSTEM: Đã đăng xuất khỏi phiên làm việc.']);
   };
@@ -180,9 +181,8 @@ function SmartHomeWorkspace() {
 
         setEnergyData({
           total_kwh: totalKwh,
-          estimated_cost: Number(
-            data?.estimated_cost ?? data?.total_vnd ?? Math.round(totalKwh * 2500)
-          ),
+          estimated_cost: Number(data?.estimated_cost ?? 0),
+          unit_price: Number(data?.unit_price ?? 0),
           peak_watt: Number(data?.peak_watt ?? 0),
           daily: normalizedDaily,
         });
@@ -375,6 +375,9 @@ function SmartHomeWorkspace() {
                 setEnergyPeriod(p);
                 fetchAllDatabaseData(p);
               }}
+              isGuest={!canUseHealth}
+              canEditBudget={isOwnerOrAdmin}
+              onRefresh={() => fetchAllDatabaseData()}
             />
           )}
 

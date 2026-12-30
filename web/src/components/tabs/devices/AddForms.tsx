@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { House, Room } from '../../../types/smarthome';
-import { API_BASE, getAuthHeaders } from '../../../utils/api';
+import { API_BASE, errorText, getAuthHeaders } from '../../../utils/api';
 import { Button, Field } from '../../ui';
+import { readWatt } from '../../ui/energy';
 import { DeviceTypeOptions, RoomOptions } from './options';
 
 interface AddFormsProps {
@@ -27,6 +28,7 @@ export function AddForms({ houses, rooms, defaultOpen, appendLog, onRefresh }: A
   const [newDeviceType, setNewDeviceType] = useState('light');
   const [newDeviceTopic, setNewDeviceTopic] = useState('');
   const [newDeviceRoomId, setNewDeviceRoomId] = useState('');
+  const [newDeviceWatt, setNewDeviceWatt] = useState('');
 
   const handleCreateHouse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,6 +80,13 @@ export function AddForms({ houses, rooms, defaultOpen, appendLog, onRefresh }: A
   const handleCreateDevice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDeviceName.trim() || !newDeviceTopic.trim()) return;
+    let ratedWatt: number;
+    try {
+      ratedWatt = readWatt(newDeviceWatt);
+    } catch (err) {
+      alert(errorText(err));
+      return;
+    }
 
     const res = await fetch(`${API_BASE}/devices`, {
       method: 'POST',
@@ -87,12 +96,14 @@ export function AddForms({ houses, rooms, defaultOpen, appendLog, onRefresh }: A
         device_type: newDeviceType,
         mqtt_topic: newDeviceTopic.trim(),
         room_id: newDeviceRoomId || null,
+        rated_watt: ratedWatt,
       }),
     });
     if (res.ok) {
       appendLog(`Đã thêm thiết bị "${newDeviceName.trim()}".`);
       setNewDeviceName('');
       setNewDeviceTopic('');
+      setNewDeviceWatt('');
       onRefresh();
     } else {
       const err = await res.json().catch(() => ({}));
@@ -212,6 +223,16 @@ export function AddForms({ houses, rooms, defaultOpen, appendLog, onRefresh }: A
               >
                 <RoomOptions rooms={rooms} />
               </select>
+            </Field>
+            <Field label="Công suất (W), nếu biết" className="col-span-2">
+              <input
+                type="text"
+                inputMode="decimal"
+                value={newDeviceWatt}
+                onChange={(e) => setNewDeviceWatt(e.target.value)}
+                placeholder="Xem trên nhãn thiết bị"
+                className="field"
+              />
             </Field>
           </div>
           <Button type="submit" className="mt-auto w-full">

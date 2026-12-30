@@ -29,11 +29,14 @@ extension DevicesApi on ApiService {
     return [];
   }
 
+  /// [ratedWatt] là công suất thật; null là không nhập, máy chủ dùng mức
+  /// thường gặp của loại thiết bị.
   Future<void> createDevice({
     required String name,
     required String deviceType,
     required String mqttTopic,
     String? roomId,
+    double? ratedWatt,
   }) async {
     final res = await http.post(
       Uri.parse('$_baseUrl/devices'),
@@ -43,17 +46,20 @@ extension DevicesApi on ApiService {
         'device_type': deviceType,
         'mqtt_topic': mqttTopic,
         if (roomId != null && roomId.isNotEmpty) 'room_id': roomId,
+        'rated_watt': ?ratedWatt,
       }),
     );
     _parseResponse(res);
   }
 
+  /// [ratedWatt] bằng 0 là bỏ công suất đã nhập, null là giữ nguyên.
   Future<void> updateDevice(
     String deviceId, {
     required String name,
     required String deviceType,
     required String mqttTopic,
     String? roomId,
+    double? ratedWatt,
   }) async {
     final res = await http.put(
       Uri.parse('$_baseUrl/devices/$deviceId'),
@@ -63,6 +69,7 @@ extension DevicesApi on ApiService {
         'device_type': deviceType,
         'mqtt_topic': mqttTopic,
         if (roomId != null && roomId.isNotEmpty) 'room_id': roomId,
+        'rated_watt': ?ratedWatt,
       }),
     );
     _parseResponse(res);

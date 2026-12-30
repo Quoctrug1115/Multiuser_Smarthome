@@ -1,7 +1,7 @@
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    response::IntoResponse,
+    response::{IntoResponse, Response},
     Json,
 };
 use rumqttc::QoS;
@@ -15,6 +15,7 @@ use uuid::Uuid;
 use crate::controllers::user_controller::{ensure_owner_or_admin, resolve_tenant_id};
 use crate::models::user::Claims;
 use crate::services::device_log::{log_device_event, MANUAL_CONTROL};
+use crate::services::energy_meter::effective_watt;
 use crate::services::rbac_service::can_control_device;
 use crate::{AppState, SqlPool};
 
@@ -24,6 +25,8 @@ pub struct CreateDevicePayload {
     pub device_type: Option<String>,
     pub mqtt_topic: String,
     pub room_id: Option<String>,
+    /// Công suất thật (W). Trống hoặc 0 là dùng mức thường gặp của loại thiết bị.
+    pub rated_watt: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +35,21 @@ pub struct UpdateDevicePayload {
     pub device_type: Option<String>,
     pub mqtt_topic: Option<String>,
     pub room_id: Option<String>,
+    /// Không gửi là giữ nguyên, 0 là bỏ công suất đã nhập.
+    pub rated_watt: Option<f64>,
+}
+
+/// None là không nhập; công suất ngoài khoảng hợp lý thì báo lỗi.
+fn check_watt(watt: Option<f64>) -> Result<Option<f64>, Response> {
+    match watt {
+        Some(w) if w == 0.0 => Ok(None),
+        Some(w) if !(0.1..=20_000.0).contains(&w) => Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Công suất phải từ 0,1 đến 20.000 W" })),
+        )
+            .into_response()),
+        other => Ok(other),
+    }
 }
 
 #[derive(Deserialize)]
@@ -93,6 +111,7 @@ pub async fn get_devices(
             d.room_id,
             r.name AS room_name,
             COALESCE(d.is_on, CAST(0 AS BIT)) AS is_on,
+            d.rated_watt,
             CASE WHEN g.is_guest = 0 OR EXISTS (
                 SELECT 1 FROM dbo.guest_access ga
                 WHERE ga.guest_id = @P2 AND ga.device_id = d.id AND ga.is_revoked = 0
@@ -131,6 +150,7 @@ pub async fn get_devices(
                     let room_id: Option<Uuid> = row.get::<Uuid, _>("room_id");
                     let room_name = row.get::<&str, _>("room_name").map(|s| s.to_string());
                     let is_on = row.get::<bool, _>("is_on").unwrap_or(false);
+                    let rated_watt: Option<f64> = row.get("rated_watt");
 
                     Some(json!({
                         "id": id.to_string(),
@@ -141,6 +161,8 @@ pub async fn get_devices(
                         "room_name": room_name,
                         "is_on": is_on,
                         "status": if is_on { "ON" } else { "OFF" },
+                        "rated_watt": rated_watt,
+                        "power_watt": effective_watt(&device_type, rated_watt),
                         "is_online": row.get::<bool, _>("is_online").unwrap_or(true),
                         "can_control": row.get::<bool, _>("can_control").unwrap_or(false),
                     }))
@@ -175,6 +197,10 @@ pub async fn create_device(
 
     ensure_device_tenant_index(&state.db_pool).await;
 
+    let rated_watt = match check_watt(payload.rated_watt) {
+        Ok(w) => w,
+        Err(resp) => return resp,
+    };
     let name = payload.name.trim().to_string();
     let mqtt_topic = payload.mqtt_topic.trim().to_string();
     if name.is_empty() || mqtt_topic.is_empty() {
@@ -256,8 +282,8 @@ pub async fn create_device(
 
     let mut insert_q = Query::new(
         r#"
-        INSERT INTO dbo.devices (id, name, device_type, mqtt_topic, room_id, owner_id, status, is_on)
-        VALUES (@P1, @P2, @P3, @P4, @P5, @P6, N'OFF', 0)
+        INSERT INTO dbo.devices (id, name, device_type, mqtt_topic, room_id, owner_id, status, is_on, rated_watt)
+        VALUES (@P1, @P2, @P3, @P4, @P5, @P6, N'OFF', 0, @P7)
         "#,
     );
     insert_q.bind(device_id);
@@ -266,6 +292,7 @@ pub async fn create_device(
     insert_q.bind(&mqtt_topic);
     insert_q.bind(room_uuid);
     insert_q.bind(tenant_id);
+    insert_q.bind(rated_watt);
 
     match insert_q.execute(&mut conn).await {
         Ok(_) => (
@@ -328,7 +355,7 @@ pub async fn update_device(
 
     let mut cur_q = Query::new(
         r#"
-        SELECT TOP 1 d.name, d.device_type, d.mqtt_topic, d.room_id
+        SELECT TOP 1 d.name, d.device_type, d.mqtt_topic, d.room_id, d.rated_watt
         FROM dbo.devices d
         LEFT JOIN dbo.rooms r ON d.room_id = r.id
         LEFT JOIN dbo.houses h ON r.house_id = h.id
@@ -393,11 +420,18 @@ pub async fn update_device(
         Some(ref s) => Uuid::parse_str(s.trim()).ok(),
         None => row.get::<Uuid, _>("room_id"),
     };
+    let new_watt = match payload.rated_watt {
+        None => row.get::<f64, _>("rated_watt"),
+        sent => match check_watt(sent) {
+            Ok(w) => w,
+            Err(resp) => return resp,
+        },
+    };
 
     let mut upd_q = Query::new(
         r#"
         UPDATE dbo.devices
-        SET name = @P1, device_type = @P2, mqtt_topic = @P3, room_id = @P4, owner_id = @P5
+        SET name = @P1, device_type = @P2, mqtt_topic = @P3, room_id = @P4, owner_id = @P5, rated_watt = @P7
         WHERE id = @P6
         "#,
     );
@@ -407,6 +441,7 @@ pub async fn update_device(
     upd_q.bind(new_room_id);
     upd_q.bind(tenant_id);
     upd_q.bind(dev_uuid);
+    upd_q.bind(new_watt);
 
     match upd_q.execute(&mut conn).await {
         Ok(_) => (

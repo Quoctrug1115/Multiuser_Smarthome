@@ -95,10 +95,13 @@ class PushService {
   }
 
   void _open(RemoteMessage message) {
-    if (message.data['kind'] == 'health') {
-      _notifications.openedHealth.value++;
-    } else {
-      SosService.instance.refresh();
+    switch (message.data['kind']) {
+      case 'health':
+        _notifications.openedHealth.value++;
+      case 'home':
+        _notifications.openedAlerts.value++;
+      default:
+        SosService.instance.refresh();
     }
   }
 }

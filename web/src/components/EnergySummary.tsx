@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Zap } from 'lucide-react';
 import type { EnergyPeriod, EnergyState } from './EnergyAnalyticsPanel';
 import { Button, EmptyState, Orb, Panel, SectionHeader } from './ui';
-import { UNIT_PRICE_VND, formatKwh } from './ui/energy';
+import { formatKwh, formatVnd } from './ui/energy';
 
 interface EnergySummaryProps {
   energyData: EnergyState;
@@ -124,7 +124,7 @@ export function EnergySummary({ energyData, period, onOpen }: EnergySummaryProps
                   <span className="block text-xs text-muted">{formatKwh(p.kwh)} kWh</span>
                 </span>
                 <span className="text-base font-semibold whitespace-nowrap">
-                  ~{Math.round(p.kwh * UNIT_PRICE_VND).toLocaleString('vi-VN')} đ
+                  ~{formatVnd(p.kwh * energyData.unit_price)}
                 </span>
               </li>
             ))}

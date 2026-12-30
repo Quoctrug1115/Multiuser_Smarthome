@@ -60,6 +60,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
     _healthSub = ws.healthStream.listen(_onHealthEvent);
     // Lịch thuốc có thể đã đổi ở máy khác trong lúc app này đóng
     AppNotifications.instance.openedHealth.addListener(_openHealth);
+    AppNotifications.instance.openedAlerts.addListener(_openAlerts);
     _reminders.sync();
     _statusSub = ws.statusStream.listen((connected) {
       if (connected) _reminders.sync();
@@ -68,6 +69,14 @@ class _MainTabScreenState extends State<MainTabScreen> {
 
   void _openHealth() {
     if (mounted) setState(() => _current = _Tab.health);
+  }
+
+  void _openAlerts() {
+    if (!mounted) return;
+    setState(() {
+      _current = _Tab.alerts;
+      _unreadAlerts = 0;
+    });
   }
 
   // Người khác có thể đang nhìn màn hình: không ghi tên, số đo hay tên thuốc
@@ -127,6 +136,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
     _healthSub?.cancel();
     _statusSub?.cancel();
     AppNotifications.instance.openedHealth.removeListener(_openHealth);
+    AppNotifications.instance.openedAlerts.removeListener(_openAlerts);
     super.dispose();
   }
 

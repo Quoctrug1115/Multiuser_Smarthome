@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// Thông báo của app trên điện thoại Android: khởi tạo, kênh và quyền dùng chung.
-/// Tên kênh `sos` và `health` trùng với tên máy chủ gửi kèm thông báo đẩy.
+/// Tên kênh `sos`, `health` và `home` trùng với tên máy chủ gửi kèm thông báo đẩy.
 class AppNotifications {
   AppNotifications._();
   static final instance = AppNotifications._();
@@ -23,6 +23,13 @@ class AppNotifications {
     importance: Importance.high,
   );
 
+  static const _homeChannel = AndroidNotificationChannel(
+    'home',
+    'Thông báo trong nhà',
+    description: 'Báo khi sắp vượt hạn mức tiền điện',
+    importance: Importance.high,
+  );
+
   final plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _ready;
   Future<bool>? _asking;
@@ -32,6 +39,9 @@ class AppNotifications {
 
   /// Đổi giá trị mỗi khi người dùng bấm vào một thông báo sức khỏe hoặc nhắc thuốc.
   final openedHealth = ValueNotifier(0);
+
+  /// Đổi giá trị mỗi khi người dùng bấm vào một thông báo chung của nhà.
+  final openedAlerts = ValueNotifier(0);
 
   bool get isSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -59,6 +69,7 @@ class AppNotifications {
     );
     await android?.createNotificationChannel(_sosChannel);
     await android?.createNotificationChannel(_healthChannel);
+    await android?.createNotificationChannel(_homeChannel);
     final launch = await plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp ?? false) {
       _onTap(launch?.notificationResponse);

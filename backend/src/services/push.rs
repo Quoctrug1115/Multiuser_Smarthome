@@ -19,6 +19,8 @@ const SCOPE: &str = "https://www.googleapis.com/auth/firebase.messaging";
 pub enum PushKind {
     Sos,
     Health,
+    /// Chuyện chung của cả nhà: tiền điện, vắng nhà.
+    Home,
 }
 
 impl PushKind {
@@ -27,13 +29,14 @@ impl PushKind {
         match self {
             PushKind::Sos => "sos",
             PushKind::Health => "health",
+            PushKind::Home => "home",
         }
     }
 
     fn title(self) -> &'static str {
         match self {
             PushKind::Sos => "Khẩn cấp",
-            PushKind::Health => "Smarthome",
+            PushKind::Health | PushKind::Home => "Smarthome",
         }
     }
 }

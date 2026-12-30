@@ -851,6 +851,63 @@ tr = trend_of()
 check("so tuần này với mức thường ngày", set(saved) == {201} and (tr["blood_pressure"]["direction"], tr["blood_pressure"]["recent"], tr["blood_pressure"]["usual"]) == ("higher", {"value": 133.0, "value2": 79.0, "days": 3}, {"value": 122.0, "value2": 78.0, "days": 6}), tr)
 check("ít số đo thì không kết luận", tr["weight"]["direction"] == "not_enough" and tr["weight"]["usual"] is None, tr)
 
+print("\n-- Tiền điện")
+devs = lambda token: {d["id"]: d for d in call("GET", "/devices", token=token)[1]}
+put_dev = lambda body, token: call("PUT", f"/devices/{a_dev['light']}", body, token)[0]
+check("chưa nhập công suất thì dùng mức của loại", (devs(a)[a_dev["light"]]["rated_watt"], devs(a)[a_dev["light"]]["power_watt"], devs(a)[a_dev["fan"]]["power_watt"]) == (None, 15, 45), devs(a))
+check("nhập công suất thật", put_dev({"rated_watt": 9.5}, a) == 200 and devs(a)[a_dev["light"]]["power_watt"] == 9.5)
+check("sửa tên không làm mất công suất", put_dev({"name": "Đèn thử"}, a) == 200 and devs(a)[a_dev["light"]]["rated_watt"] == 9.5)
+check("từ chối công suất vô lý", [put_dev({"rated_watt": w}, a) for w in (-5, 0.01, 50000)] == [400] * 3)
+check("xóa công suất đã nhập", put_dev({"rated_watt": 0}, a) == 200 and devs(a)[a_dev["light"]]["rated_watt"] is None)
+budget = lambda token: call("GET", "/energy/budget", token=token)
+set_budget = lambda price, limit, token: call("PUT", "/energy/budget", {"unit_price": price, "monthly_limit": limit}, token)
+m3_mail = f"xemtien_{RUN}@test.vn"
+call("POST", "/users", {"name": "Xem tiền", "email": m3_mail, "password": "matkhau1", "role": "Member"}, a)
+m3 = login(m3_mail)[1]["token"]
+status, body = budget(m3)
+check("thành viên xem được, chưa đặt hạn mức", status == 200 and (body["unit_price"], body["monthly_limit"], body["status"], body["forecast_cost"]) == (2500, None, "none", None), body)
+check("Khách không xem được", budget(v)[0] == 403)
+check("thành viên và Khách không sửa được", [set_budget(3000, 100000, t)[0] for t in (m3, v)] == [403, 403])
+check("từ chối đơn giá và hạn mức vô lý", [set_budget(p, l, a)[0] for p, l in ((0, None), (-1, None), (2500, 0), (2500, -9))] == [400] * 4)
+if SQL_CONTAINER:
+    vn = timezone(timedelta(hours=7))
+    today = datetime.now(vn)
+    owner_a = call("GET", "/auth/me", token=a)[1]["id"]
+    used = lambda days, kwh: sql(f"INSERT INTO dbo.energy_logs (device_id, owner_id, power_watt, kwh_consumed, kwh, [time], recorded_at) VALUES ('{a_dev['fan']}', '{owner_a}', 45, {kwh}, {kwh}, DATEADD(DAY, -{days}, SYSDATETIMEOFFSET()), DATEADD(DAY, -{days}, SYSDATETIMEOFFSET()))")
+    near = lambda got, want: got is not None and abs(got - want) < 100
+    used(0, 20)
+    used(1, 2), used(2, 4)
+    check("chưa đủ 3 ngày thì chưa dự báo", budget(a)[1]["forecast_cost"] is None, budget(a))
+    used(3, 6)
+    month_kwh = 20 + sum(k for d, k in ((1, 2), (2, 4), (3, 6)) if (today - timedelta(days=d)).month == today.month)
+    days_after = ((today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)).day - today.day
+    m3_phone = f"may-tien-{RUN}"
+    call("POST", "/push/devices", {"token": m3_phone}, m3)
+    ws_m3 = Ws(m3)
+    time.sleep(0.5)
+    FakeFirebase.sent.clear()
+    status, body = set_budget(3000, round(month_kwh * 3000 / 0.9), ad)
+    check("Admin đặt được đơn giá và hạn mức", status == 200 and near(body["used_cost"], month_kwh * 3000) and body["status"] == "near", body)
+    check("dự báo cuối tháng", near(body["forecast_cost"], (month_kwh + 4 * days_after) * 3000), body)
+    check("biểu đồ dùng đơn giá đã đặt", call("GET", "/energy/analytics?period=day", token=v)[1]["unit_price"] == 3000)
+    notices = lambda ws: [e["data"] for e in ws.events if e["type"] == "AI_ALERT" and e["data"].get("alert_type") == "HOME_ENERGY"]
+    check("báo khi quá 80%", wait_for(lambda: len(notices(ws_m3)) == 1 and len(notices(sockets["Chủ nhà"])) == 1) and "hạn mức" in notices(ws_m3)[0]["message"], ws_m3.events[-3:])
+    set_budget(3000, round(month_kwh * 3000 / 0.9), a)
+    time.sleep(0.5)
+    check("lưu lại không báo lần nữa", len(notices(ws_m3)) == 1)
+    status, body = set_budget(3000, round(month_kwh * 3000 / 1.2), a)
+    check("vượt hạn mức thì báo", body["status"] == "over" and wait_for(lambda: len(notices(ws_m3)) == 2) and "vượt" in notices(ws_m3)[1]["title"], notices(ws_m3))
+    check("Khách và hộ khác không nhận", not notices(sockets["Khách"]) and not notices(sockets["hộ khác"]))
+    listed = lambda token: [x["alert_type"] for x in call("GET", "/ai/alerts", token=token)[1]]
+    check("nằm trong danh sách cảnh báo, ẩn với Khách", listed(m3)[:2] == ["HOME_ENERGY"] * 2 and "HOME_ENERGY" not in listed(v), (listed(m3), listed(v)))
+    # 23:59 hôm qua đứng sau giờ hiện tại nếu sắp theo chữ
+    sql(f"INSERT INTO dbo.ai_alerts (id, owner_id, alert_type, severity, message, created_at) VALUES (NEWID(), '{owner_a}', 'CU', 'LOW', 'cu', DATEADD(SECOND, -1, CAST(CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'SE Asia Standard Time' AS DATE) AS DATETIME2) AT TIME ZONE 'SE Asia Standard Time'))")
+    check("cảnh báo mới nhất đứng đầu", listed(m3)[0] == "HOME_ENERGY" and "CU" in listed(m3), listed(m3))
+    if FCM_PORT:
+        check("đẩy tới điện thoại, không kèm số tiền", wait_for(lambda: len(FakeFirebase.sent) == 2) and all(m["fid"] == m3_phone and m["data"] == {"kind": "home"} and m["notification"]["body"] == "Có cảnh báo mới, mở app để xem" for _, _, m in FakeFirebase.sent), FakeFirebase.sent)
+check("bỏ hạn mức", set_budget(2500, None, a)[1]["status"] == "none")
+check("mỗi hộ một cài đặt riêng", budget(b)[1]["unit_price"] == 2500 and budget(b)[1]["used_kwh"] < 1, budget(b))
+
 print("\n-- Tự động hóa theo giờ")
 check("tạo luật theo giờ", timer_status == 201 and timer["condition_type"] == "schedule", timer)
 early = [t for t in a_esp.times if t < due]

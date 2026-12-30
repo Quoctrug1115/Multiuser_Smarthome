@@ -60,6 +60,10 @@ export interface Device {
   room_name?: string | null;
   is_on: boolean;
   is_online?: boolean;
+  /** Công suất người dùng đã nhập (W), null là chưa nhập. */
+  rated_watt?: number | null;
+  /** Công suất đang dùng để tính điện (W). */
+  power_watt?: number;
   /** false khi tài khoản Khách chưa được cấp quyền hoặc đã hết hạn. */
   can_control?: boolean;
 }
@@ -101,8 +105,24 @@ export interface EnergyPoint {
 export interface EnergyState {
   total_kwh: number;
   estimated_cost: number;
+  /** Đơn giá của nhà (đ/kWh). */
+  unit_price: number;
   peak_watt?: number;
   daily: EnergyPoint[];
+}
+
+/** Tiền điện tháng này so với hạn mức của nhà. */
+export interface EnergyBudget {
+  month: string;
+  unit_price: number;
+  default_unit_price: number;
+  monthly_limit: number | null;
+  used_kwh: number;
+  used_cost: number;
+  /** null khi chưa đủ dữ liệu. */
+  forecast_cost: number | null;
+  percent: number | null;
+  status: 'none' | 'ok' | 'near' | 'over';
 }
 
 export interface SensorData {

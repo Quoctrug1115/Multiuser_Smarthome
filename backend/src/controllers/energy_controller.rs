@@ -10,6 +10,7 @@ use tiberius::Query as TSqlQuery;
 
 use crate::controllers::user_controller::resolve_tenant_id;
 use crate::models::user::Claims;
+use crate::services::energy_budget::{settings_of, DEFAULT_UNIT_PRICE};
 use crate::AppState;
 
 #[derive(Deserialize, Default)]
@@ -41,6 +42,8 @@ pub struct EnergyAnalyticsResponse {
     pub labels: Vec<String>,
     pub kwh_data: Vec<f64>,
     pub total_kwh: f64,
+    /// Đơn giá đang dùng (đ/kWh), để app tính tiền cho từng mốc.
+    pub unit_price: f64,
     pub total_vnd: f64,
     pub estimated_cost: f64,
     pub peak_watt: f64,
@@ -60,6 +63,14 @@ pub async fn get_analytics(
     let tenant_id = match resolve_tenant_id(&state.db_pool, claims.sub).await {
         Ok(id) => id,
         Err(resp) => return resp,
+    };
+
+    let unit_price = match settings_of(&state.db_pool, tenant_id).await {
+        Ok(settings) => settings.unit_price,
+        Err(e) => {
+            eprintln!("❌ [ENERGY] {}", e);
+            DEFAULT_UNIT_PRICE
+        }
     };
 
     let mut conn = match state.db_pool.get().await {
@@ -282,7 +293,7 @@ pub async fn get_analytics(
     }
 
     let rounded_total_kwh = (total_kwh * 10000.0).round() / 10000.0;
-    let total_vnd = (rounded_total_kwh * 2500.0).round();
+    let total_vnd = (rounded_total_kwh * unit_price).round();
 
     (
         StatusCode::OK,
@@ -290,6 +301,7 @@ pub async fn get_analytics(
             labels,
             kwh_data,
             total_kwh: rounded_total_kwh,
+            unit_price,
             total_vnd,
             estimated_cost: total_vnd,
             peak_watt,

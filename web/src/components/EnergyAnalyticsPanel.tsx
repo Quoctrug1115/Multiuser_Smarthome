@@ -1,36 +1,13 @@
 import React, { useState, useMemo } from 'react';
 import { Banknote, Gauge, TrendingUp, Zap } from 'lucide-react';
 import { Badge, EmptyState, PageHeader, Panel, SectionHeader, Segmented, StatGrid } from './ui';
-import { UNIT_PRICE_VND, formatKwh } from './ui/energy';
+import { EnergyBudgetCard } from './EnergyBudgetCard';
+import { formatKwh, formatVnd } from './ui/energy';
+import type { Device, EnergyPoint, EnergyState } from '../types/smarthome';
+
+export type { EnergyState };
 
 export type EnergyPeriod = 'day' | 'week' | 'month';
-
-export interface EnergyPoint {
-  label: string;
-  kwh: number;
-  power_watt?: number;
-}
-
-export interface EnergyState {
-  total_kwh: number;
-  estimated_cost: number;
-  peak_watt?: number;
-  daily: EnergyPoint[];
-}
-
-interface DeviceItem {
-  id: string;
-  name: string;
-  device_type: string;
-  mqtt_topic: string;
-  room_id?: string | null;
-  room_name?: string | null;
-  is_on: boolean;
-  rated_power_watt?: number | string | null;
-  power_watt?: number | string | null;
-  wattage?: number | string | null;
-  watt?: number | string | null;
-}
 
 interface RoomItem {
   id: string;
@@ -39,10 +16,13 @@ interface RoomItem {
 
 interface EnergyAnalyticsPanelProps {
   energyData: EnergyState;
-  devices: DeviceItem[];
+  devices: Device[];
   rooms: RoomItem[];
   period: EnergyPeriod;
   onPeriodChange: (period: EnergyPeriod) => void;
+  isGuest: boolean;
+  canEditBudget: boolean;
+  onRefresh: () => void;
 }
 
 const PERIOD_OPTIONS = [
@@ -56,40 +36,14 @@ const CHART_OPTIONS = [
   { key: 'line', label: 'Đường' },
 ] as const;
 
-function getDeviceWatt(dev: DeviceItem): number {
-  // 1. Ưu tiên lấy công suất định mức thật từ Database
-  const rawDbWatt =
-    dev.rated_power_watt ?? dev.power_watt ?? dev.wattage ?? dev.watt;
-  const parsedDbWatt = Number(rawDbWatt);
-  if (!Number.isNaN(parsedDbWatt) && parsedDbWatt > 0) {
-    return parsedDbWatt;
-  }
-
-  // 2. Dự phòng khi thiết bị trong DB chưa cấu hình công suất (0 hoặc NULL)
-  const t = (dev.device_type || '').toLowerCase();
-  const n = (dev.name || '').toLowerCase();
-  if (
-    t.includes('ac') ||
-    t.includes('air') ||
-    t.includes('heater') ||
-    n.includes('điều hòa') ||
-    n.includes('máy lạnh')
-  ) {
-    return 1200;
-  }
-  if (t.includes('fan') || n.includes('quạt')) return 45;
-  if (t.includes('light') || n.includes('đèn')) return 15;
-  if (t.includes('sensor') || n.includes('cảm biến') || n.includes('dht')) {
-    return 0;
-  }
-  return 25;
-}
-
 export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
   energyData,
   devices,
   period,
   onPeriodChange,
+  isGuest,
+  canEditBudget,
+  onRefresh,
 }) => {
   const [chartType, setChartType] = useState<'bar' | 'line'>('bar');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -97,7 +51,7 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
   // ==================== 1. TÍNH CÔNG SUẤT TỨC THỜI & PHÂN BỔ PHỤ TẢI ====================
   const deviceLoadBreakdown = useMemo(() => {
     const items = devices.map((dev) => {
-      const ratedWatt = getDeviceWatt(dev);
+      const ratedWatt = dev.power_watt ?? 0;
       const currentWatt = dev.is_on ? ratedWatt : 0;
       return {
         ...dev,
@@ -190,10 +144,7 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
         ? energyData.total_kwh
         : points.reduce((s, p) => s + Number(p.kwh || 0), 0);
 
-    const estimatedCost =
-      energyData.estimated_cost > 0
-        ? energyData.estimated_cost
-        : Math.round(totalKwh * UNIT_PRICE_VND);
+    const estimatedCost = energyData.estimated_cost;
 
     const avgKwh = points.length > 0 ? totalKwh / points.length : 0;
 
@@ -272,7 +223,7 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
             value: chartStats.estimatedCost.toLocaleString('vi-VN'),
             unit: 'đ',
             status: `Trung bình ~${chartStats.avgCostPerUnit.toLocaleString('vi-VN')} đ/${unitLabel}`,
-            note: '~2.500đ/kWh',
+            note: `${formatVnd(energyData.unit_price)}/kWh`,
           },
           {
             icon: Gauge,
@@ -292,6 +243,8 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
           },
         ]}
       />
+
+      {!isGuest && <EnergyBudgetCard canEdit={canEditBudget} onSaved={onRefresh} />}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Panel className="min-w-0 p-5 xl:col-span-2">
@@ -313,7 +266,7 @@ export const EnergyAnalyticsPanel: React.FC<EnergyAnalyticsPanelProps> = ({
               <span aria-live="polite">
                 <strong className="text-ink">{hovered.label}</strong> •{' '}
                 <strong className="text-ink">{formatKwh(hovered.kwh)} kWh</strong> (~
-                {Math.round(hovered.kwh * UNIT_PRICE_VND).toLocaleString('vi-VN')} đ)
+                {formatVnd(hovered.kwh * energyData.unit_price)})
               </span>
             ) : (
               <>
