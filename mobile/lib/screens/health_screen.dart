@@ -22,6 +22,7 @@ import '../widgets/health/reading_sheet.dart';
 import '../widgets/health/report_sheet.dart';
 import '../widgets/health/sharing_sheet.dart';
 import '../widgets/health/thresholds_sheet.dart';
+import '../widgets/health/trends_section.dart';
 import '../widgets/home/home_pill.dart';
 
 class HealthScreen extends StatefulWidget {
@@ -313,6 +314,12 @@ class _HealthScreenState extends State<HealthScreen> {
                 version: _version,
                 isDark: isDark,
                 onChanged: _load,
+              ),
+              TrendsSection(
+                key: ValueKey('xu-huong-${profile['id']}'),
+                profile: profile,
+                version: _version,
+                isDark: isDark,
               ),
               KindGrid(
                 profile: profile,

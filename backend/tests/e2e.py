@@ -446,7 +446,7 @@ bp = {"kind": "blood_pressure", "value": 120, "value2": 80}
 status, r1 = call("POST", f"{H}/{pid}/readings", bp, u)
 check("ghi số đo và xếp mức", status == 201 and r1["level"] == "normal", r1)
 everyone = {"Chủ nhà": a, "Admin": ad, "thành viên khác": w, "Khách": g, "hộ khác": b}
-paths = [("GET", f"{H}/{pid}/readings"), ("GET", f"{H}/{pid}/thresholds"), ("GET", f"{H}/{pid}/viewers"), ("GET", f"{H}/{pid}/export"), ("GET", f"{H}/{pid}/report"), ("DELETE", f"{H}/{pid}"), ("DELETE", f"/health/readings/{r1['id']}")]
+paths = [("GET", f"{H}/{pid}/readings"), ("GET", f"{H}/{pid}/thresholds"), ("GET", f"{H}/{pid}/viewers"), ("GET", f"{H}/{pid}/export"), ("GET", f"{H}/{pid}/report"), ("GET", f"{H}/{pid}/trends"), ("DELETE", f"{H}/{pid}"), ("DELETE", f"/health/readings/{r1['id']}")]
 writes = [("POST", f"{H}/{pid}/readings", bp), ("PUT", f"{H}/{pid}", {"full_name": "x", "birth_date": "1970-05-01"}), ("PUT", f"{H}/{pid}/viewers", [{"user_id": w_id}]), ("PUT", f"{H}/{pid}/thresholds", {"kind": "spo2", "limits": {}})]
 for who, token in everyone.items():
     leaks = [p for m, p in paths if call(m, p, token=token)[0] != 404] + [p for m, p, d in writes if call(m, p, d, token)[0] != 404]
@@ -748,6 +748,18 @@ check("chuyển thành Khách thì mất quyền ngay", call("GET", f"{H}/{pid}/
 check("xóa tài khoản xóa luôn sổ sức khỏe", call("DELETE", f"/users/{u_id}", token=a)[0] == 204)
 check("xóa được cả người đang được chia sẻ", call("DELETE", f"/users/{w_id}", token=a)[0] == 204)
 check("xóa hồ sơ của trẻ", call("DELETE", f"{H}/{na['id']}", token=a)[0] == 204 and call("GET", H, token=a)[1] == [])
+
+print("\n-- Sức khỏe: xu hướng")
+_, own = call("POST", H, {"for_self": True, "full_name": "Hộ B", "birth_date": "1970-05-01"}, b)
+trend_of = lambda: {x["kind"]: x for x in call("GET", f"{H}/{own['id']}/trends", token=b)[1]}
+check("chưa đo thì chưa có xu hướng", trend_of() == {})
+ago = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+measure = lambda kind, days, value, value2=None: call("POST", f"{H}/{own['id']}/readings", {"kind": kind, "value": value, "value2": value2, "measured_at": ago(days)}, b)
+saved = [measure("blood_pressure", d, 122, 78)[0] for d in range(10, 16)] + [measure("blood_pressure", d, 133, 79)[0] for d in (0, 1, 2)]
+measure("weight", 0, 60)
+tr = trend_of()
+check("so tuần này với mức thường ngày", set(saved) == {201} and (tr["blood_pressure"]["direction"], tr["blood_pressure"]["recent"], tr["blood_pressure"]["usual"]) == ("higher", {"value": 133.0, "value2": 79.0, "days": 3}, {"value": 122.0, "value2": 78.0, "days": 6}), tr)
+check("ít số đo thì không kết luận", tr["weight"]["direction"] == "not_enough" and tr["weight"]["usual"] is None, tr)
 
 print("\n-- Tự động hóa theo giờ")
 check("tạo luật theo giờ", timer_status == 201 and timer["condition_type"] == "schedule", timer)

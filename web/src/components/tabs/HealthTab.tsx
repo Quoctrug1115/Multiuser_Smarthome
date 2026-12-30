@@ -18,6 +18,7 @@ import { ReadingDialog } from './health/ReadingDialog';
 import { ReportDialog } from './health/ReportDialog';
 import { SharingDialog } from './health/SharingDialog';
 import { ThresholdsDialog } from './health/ThresholdsDialog';
+import { TrendsPanel } from './health/TrendsPanel';
 
 type OpenDialog =
   | 'create-self'
@@ -236,6 +237,8 @@ export function HealthTab({
             version={version}
             onEdit={() => setDialog('care')}
           />
+
+          <TrendsPanel key={`trends-${profile.id}`} profile={profile} version={version} />
 
           <div role="group" aria-label="Chọn chỉ số" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-3">
             {shownKinds.map((k) => {

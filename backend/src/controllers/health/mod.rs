@@ -10,6 +10,7 @@ pub mod readings;
 pub mod report;
 pub mod sharing;
 pub mod thresholds;
+pub mod trends;
 
 use axum::{
     extract::DefaultBodyLimit,
@@ -33,6 +34,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/profiles/{id}", put(profiles::update).delete(profiles::remove))
         .route("/profiles/{id}/export", get(profiles::export))
         .route("/profiles/{id}/report", get(report::get))
+        .route("/profiles/{id}/trends", get(trends::get))
         .route("/profiles/{id}/viewers", get(sharing::get_viewers).put(sharing::set_viewers))
         .route("/profiles/{id}/thresholds", get(thresholds::list).put(thresholds::save))
         .route("/profiles/{id}/readings", get(readings::list).post(readings::create))

@@ -81,6 +81,20 @@ class _Server {
         },
       ]),
       '/profiles/p1/readings' => send([_reading(186, 121, 'urgent')]),
+      '/profiles/p1/trends' => send([
+        {
+          'kind': 'blood_pressure',
+          'direction': 'higher',
+          'recent': {'value': 133.0, 'value2': 82.0, 'days': 3},
+          'usual': {'value': 122.0, 'value2': 78.0, 'days': 6},
+        },
+        {
+          'kind': 'weight',
+          'direction': 'not_enough',
+          'recent': {'value': 60.0, 'value2': null, 'days': 1},
+          'usual': null,
+        },
+      ]),
       '/profiles/p1/thresholds' => send([
         {
           'kind': 'blood_pressure',
@@ -173,6 +187,18 @@ void main() {
       expect(find.text('Chia sẻ'), findsNothing);
       expect(find.byTooltip('Xóa số đo'), findsNothing);
       expect(badge, 1);
+    });
+  });
+
+  testWidgets('xu hướng so với mức thường ngày', (tester) async {
+    await open(tester, _Server(access: 'view'), () async {
+      expect(find.text('Huyết áp 133/82 mmHg'), findsOneWidget);
+      expect(find.text('Thường ngày 122/78 mmHg'), findsOneWidget);
+      expect(find.text('Cao hơn thường ngày'), findsOneWidget);
+      expect(
+        find.textContaining('Chưa đủ số đo để so sánh: Cân nặng.'),
+        findsOneWidget,
+      );
     });
   });
 

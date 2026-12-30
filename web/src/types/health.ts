@@ -180,3 +180,13 @@ export interface CareInfo {
   } | null;
   chips: { chip_id: string; rooms: string }[];
 }
+
+type HealthAverage = Pick<HealthReading, 'value' | 'value2'> & { days: number };
+
+/** Tuần này so với mức thường ngày (4 tuần trước đó) của chính người đó. */
+export interface HealthTrend {
+  kind: HealthKind;
+  direction: 'higher' | 'lower' | 'steady' | 'not_enough';
+  recent: HealthAverage | null;
+  usual: HealthAverage | null;
+}

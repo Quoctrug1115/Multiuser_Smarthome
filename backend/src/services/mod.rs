@@ -6,6 +6,7 @@ pub mod energy_meter;
 pub mod health_access;
 pub mod health_alerts;
 pub mod health_rules;
+pub mod health_trend;
 pub mod login_guard;
 pub mod mailer;
 pub mod measure;

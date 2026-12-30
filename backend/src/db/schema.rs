@@ -56,6 +56,9 @@ pub async fn ensure_schema(pool: &SqlPool) {
             "IF COL_LENGTH(N'dbo.energy_logs', N'kwh') IS NULL ALTER TABLE dbo.energy_logs ADD kwh FLOAT NOT NULL DEFAULT 0",
             "IF COL_LENGTH(N'dbo.energy_logs', N'time') IS NULL ALTER TABLE dbo.energy_logs ADD [time] DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()",
             "IF COL_LENGTH(N'dbo.energy_logs', N'recorded_at') IS NULL ALTER TABLE dbo.energy_logs ADD recorded_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()",
+            "IF COL_LENGTH(N'dbo.device_logs', N'user_id') IS NULL ALTER TABLE dbo.device_logs ADD user_id UNIQUEIDENTIFIER NULL",
+            "IF COL_LENGTH(N'dbo.device_logs', N'owner_id') IS NULL ALTER TABLE dbo.device_logs ADD owner_id UNIQUEIDENTIFIER NULL",
+            "IF INDEXPROPERTY(OBJECT_ID(N'dbo.device_logs'), N'IX_device_logs_owner_created', 'IndexID') IS NULL CREATE INDEX IX_device_logs_owner_created ON dbo.device_logs (owner_id, created_at DESC)",
             "IF COL_LENGTH(N'dbo.devices', N'is_online') IS NULL ALTER TABLE dbo.devices ADD is_online BIT NOT NULL DEFAULT 1",
             "IF COL_LENGTH(N'dbo.devices', N'current_state') IS NULL ALTER TABLE dbo.devices ADD current_state NVARCHAR(MAX) NULL",
             "IF COL_LENGTH(N'dbo.devices', N'last_seen') IS NULL ALTER TABLE dbo.devices ADD last_seen DATETIMEOFFSET NULL",
@@ -64,7 +67,9 @@ pub async fn ensure_schema(pool: &SqlPool) {
         ];
 
         for q in init_queries {
-            let _ = conn.execute(q, &[]).await;
+            if let Err(e) = conn.execute(q, &[]).await {
+                eprintln!("❌ [SCHEMA] Không bổ sung được cấu trúc bảng: {}", e);
+            }
         }
     }
 }

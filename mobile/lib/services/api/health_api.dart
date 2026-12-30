@@ -93,6 +93,9 @@ extension HealthApi on ApiService {
   );
 
   /// Các lần đi khám, mới nhất trước, không kèm ảnh.
+  Future<JsonList> getHealthTrends(String profileId) async =>
+      _maps(await _health('GET', '/profiles/$profileId/trends'));
+
   Future<JsonList> getHealthDocuments(String profileId) async =>
       _maps(await _health('GET', '/profiles/$profileId/documents'));
 
