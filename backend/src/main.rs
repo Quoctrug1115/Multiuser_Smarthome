@@ -27,6 +27,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
     println!("Đang khởi động Backend SmartHome Axum Engine (SQL Server)...");
 
+    services::auth_service::init_jwt_secret()?;
     let db_pool = db::pool::connect().await?;
     db::schema::ensure_schema(&db_pool).await;
 

@@ -7,14 +7,28 @@ use axum::{
     http::{header, request::Parts, StatusCode},
 };
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
+use std::sync::OnceLock;
 use uuid::Uuid;
 
 use crate::models::user::Claims;
 
-fn jwt_secret() -> Vec<u8> {
-    std::env::var("JWT_SECRET")
-        .unwrap_or_else(|_| "SMARTHOME_RUST_AXUM_SECRET_KEY".to_string())
-        .into_bytes()
+static JWT_SECRET: OnceLock<Vec<u8>> = OnceLock::new();
+
+/// Đọc khóa ký token từ môi trường, gọi một lần khi khởi động.
+/// Không có khóa mặc định: ai biết khóa đều tự tạo được token của người khác.
+pub fn init_jwt_secret() -> Result<(), String> {
+    let secret = require_secret(std::env::var("JWT_SECRET").ok())?;
+    JWT_SECRET.get_or_init(|| secret);
+    Ok(())
+}
+
+fn require_secret(value: Option<String>) -> Result<Vec<u8>, String> {
+    value
+        .filter(|s| !s.trim().is_empty())
+        .map(String::into_bytes)
+        .ok_or_else(|| {
+            "Thiếu khóa đăng nhập: hãy thêm dòng JWT_SECRET=... vào backend/.env".to_string()
+        })
 }
 
 pub fn hash_password(password: &str) -> Result<String, String> {
@@ -53,11 +67,11 @@ pub fn create_jwt(
         exp: expiration,
     };
 
-    let secret = jwt_secret();
+    let secret = JWT_SECRET.get().ok_or("Chưa nạp JWT_SECRET")?;
     encode(
         &Header::default(),
         &claims,
-        &EncodingKey::from_secret(&secret),
+        &EncodingKey::from_secret(secret),
     )
     .map_err(|e| e.to_string())
 }
@@ -66,7 +80,7 @@ pub fn create_jwt(
 pub fn decode_jwt(token: &str) -> Option<Claims> {
     decode::<Claims>(
         token,
-        &DecodingKey::from_secret(&jwt_secret()),
+        &DecodingKey::from_secret(JWT_SECRET.get()?),
         &Validation::default(),
     )
     .ok()
@@ -110,7 +124,15 @@ mod tests {
     }
 
     #[test]
+    fn khoa_jwt_phai_lay_tu_moi_truong() {
+        assert!(require_secret(None).is_err());
+        assert!(require_secret(Some("  ".into())).is_err());
+        assert_eq!(require_secret(Some("khoa rieng".into())).unwrap(), b"khoa rieng");
+    }
+
+    #[test]
     fn token_dung_doc_duoc_token_sua_bi_tu_choi() {
+        JWT_SECRET.get_or_init(|| b"khoa-chi-dung-khi-test".to_vec());
         let user = Uuid::new_v4();
         let token = create_jwt(user, Uuid::new_v4(), "a@b.vn", "Owner").unwrap();
         assert_eq!(decode_jwt(&token).unwrap().sub, user);
