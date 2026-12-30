@@ -14,7 +14,7 @@ pub async fn connect() -> Result<SqlPool, Box<dyn std::error::Error>> {
         .parse()
         .unwrap_or(1433);
     let db_user = std::env::var("MSSQL_USER").unwrap_or_else(|_| "sa".to_string());
-    let db_pass = std::env::var("MSSQL_PASSWORD").unwrap_or_else(|_| "Quoctrung2005@".to_string());
+    let db_pass = require_password(std::env::var("MSSQL_PASSWORD").ok())?;
     let db_name = std::env::var("MSSQL_DATABASE").unwrap_or_else(|_| "smarthome".to_string());
 
     let mut config = Config::new();
@@ -37,4 +37,23 @@ pub async fn connect() -> Result<SqlPool, Box<dyn std::error::Error>> {
     );
 
     Ok(pool)
+}
+
+/// Mật khẩu không có giá trị mặc định: thiếu thì dừng ngay thay vì thử một mật khẩu ghi sẵn.
+fn require_password(value: Option<String>) -> Result<String, String> {
+    value.filter(|p| !p.trim().is_empty()).ok_or_else(|| {
+        "Thiếu mật khẩu SQL Server: hãy thêm dòng MSSQL_PASSWORD=... vào backend/.env".to_string()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::require_password;
+
+    #[test]
+    fn password_must_come_from_environment() {
+        assert!(require_password(None).is_err());
+        assert!(require_password(Some("  ".into())).is_err());
+        assert_eq!(require_password(Some("a b#1".into())).unwrap(), "a b#1");
+    }
 }
