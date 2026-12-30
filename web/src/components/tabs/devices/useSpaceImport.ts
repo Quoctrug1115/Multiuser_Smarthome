@@ -126,8 +126,20 @@ export function useSpaceImport({
     const houseNameToId = new Map<string, string>();
     houses.forEach((h) => houseNameToId.set(h.name.trim().toLowerCase(), h.id));
 
+    // Nhớ mọi phòng đã có và vừa tạo, để dòng thiết bị dùng lại thay vì tạo thêm phòng trùng.
+    // Hai nhà có thể có phòng cùng tên, nên tra theo nhà trước; chỉ tra theo tên khi dòng không ghi nhà.
+    const roomKeyToId = new Map<string, string>();
     const roomNameToId = new Map<string, string>();
-    rooms.forEach((r) => roomNameToId.set(r.name.trim().toLowerCase(), r.id));
+    rooms.forEach((r) => {
+      const name = r.name.trim().toLowerCase();
+      roomKeyToId.set(`${r.house_id}::${name}`, r.id);
+      roomNameToId.set(name, r.id);
+    });
+    const rememberRoom = (houseId: string, roomName: string, roomId: string) => {
+      const name = roomName.trim().toLowerCase();
+      roomKeyToId.set(`${houseId}::${name}`, roomId);
+      if (!roomNameToId.has(name)) roomNameToId.set(name, roomId);
+    };
 
     const ensureHouseId = async (houseTitle?: string, addr = ''): Promise<string | null> => {
       const cleanName = (houseTitle || '').trim();
@@ -188,6 +200,8 @@ export function useSpaceImport({
           }),
         });
         if (res.ok) {
+          const created = await res.json().catch(() => null);
+          if (created?.id) rememberRoom(targetHouseId, item.name, created.id);
           createdCount++;
         } else {
           const err = await res.json().catch(() => ({}));
@@ -205,22 +219,24 @@ export function useSpaceImport({
         let targetRoomId: string | null = null;
         if (item.roomName) {
           const rKey = item.roomName.trim().toLowerCase();
-          if (roomNameToId.has(rKey)) {
-            targetRoomId = roomNameToId.get(rKey)!;
-          } else {
-            const hId = await ensureHouseId(item.houseName);
-            if (hId) {
-              const roomRes = await fetch(`${API_BASE}/rooms`, {
-                method: 'POST',
-                headers: getAuthHeaders(),
-                body: JSON.stringify({ house_id: hId, name: item.roomName.trim(), floor: 1 }),
-              });
-              if (roomRes.ok) {
-                const createdRoom = await roomRes.json().catch(() => null);
-                if (createdRoom?.id) {
-                  roomNameToId.set(rKey, createdRoom.id);
-                  targetRoomId = createdRoom.id;
-                }
+          const hId =
+            item.houseName || !roomNameToId.has(rKey) ? await ensureHouseId(item.houseName) : null;
+          const knownRoomId = item.houseName
+            ? roomKeyToId.get(`${hId}::${rKey}`)
+            : roomNameToId.get(rKey);
+          if (knownRoomId) {
+            targetRoomId = knownRoomId;
+          } else if (hId) {
+            const roomRes = await fetch(`${API_BASE}/rooms`, {
+              method: 'POST',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ house_id: hId, name: item.roomName.trim(), floor: 1 }),
+            });
+            if (roomRes.ok) {
+              const createdRoom = await roomRes.json().catch(() => null);
+              if (createdRoom?.id) {
+                rememberRoom(hId, item.roomName, createdRoom.id);
+                targetRoomId = createdRoom.id;
               }
             }
           }
