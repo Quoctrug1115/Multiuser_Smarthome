@@ -46,6 +46,7 @@ Dự án gồm 4 thành phần chính:
 - **Nhắc uống thuốc**: lịch theo giờ và ngày trong tuần, ghi ai đã xác nhận, có thể bật đèn để nhắc. Quá 30 phút chưa xác nhận thì báo người được chia sẻ. Điện thoại Android vẫn nhắc khi tắt app; thông báo không ghi tên người hay tên thuốc.
 - **Theo dõi bằng cảm biến trong nhà**: tự bật cho từng người, báo khi lâu không thấy chuyển động, phòng quá nóng hoặc quá ẩm liên tục 10 phút, và báo riêng khi cảm biến mất kết nối. Cảm biến chỉ biết có người, không biết là ai.
 - **Báo cáo mang đi khám**: gom số đo, biểu đồ, các lần vượt ngưỡng và tình hình uống thuốc trong 30 ngày, 90 ngày hoặc 6 tháng. Web in ra giấy hoặc lưu PDF, mobile tạo file PDF để gửi hoặc in. Không tính số đo giả lập.
+- **Xu hướng sức khỏe**: so trung bình 7 ngày qua với mức thường ngày của **chính người đó** (4 tuần trước). Cần ít nhất 3 ngày đo trong tuần này và 5 ngày trước đó; không trộn hai cách đo, bỏ số giả lập và số chép từ giấy khám. Không chẩn đoán, không gây cảnh báo. Mức lệch tối thiểu (huyết áp và nhịp tim 5 đơn vị, SpO2 1,5%, nhiệt độ 0,3°C, cân nặng 1 kg, đường huyết 0,5 mmol/L) là **giá trị tạm, cần người có chuyên môn y tế xác nhận**.
 - **Quét giấy khám (Android)**: chụp giấy sau khi đi khám, app đọc chữ ngay trên điện thoại rồi điền sẵn ngày, nơi khám, kết luận và các chỉ số để người dùng so với giấy trước khi lưu. Ảnh gốc được lưu kèm, xem lại được trên cả web. Chữ viết tay thường không đọc được nên phải tự nhập. Ngưỡng huyết áp mặc định 135/85 dành cho số đo ở nhà; ở phòng khám thường dùng mốc 140/90.
 - **Đo bằng ESP32**: chọn người, bấm "Đo bằng cảm biến", đặt ngón tay khoảng 30 giây để đo nhịp tim và SpO2 (MAX30102), kèm nhiệt độ **da** (MLX90614). Xem kết quả rồi mới lưu. Tín hiệu kém thì báo đo lại, không đưa ra số đoán. ESP32 chỉ nhận một mã ngẫu nhiên, không biết đang đo cho ai.
   - Số đo từ cảm biến **chỉ để tham khảo**, chưa hiệu chuẩn với máy y tế. Bản mô phỏng Wokwi gửi số mẫu, luôn gắn nhãn "Giả lập" và không gây cảnh báo.
@@ -316,12 +317,21 @@ cd backend && bash backup/backup.sh
 ### Chạy kiểm thử
 
 ```bash
-cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng sức khỏe, lịch uống thuốc, theo dõi cảm biến trong nhà, SOS, phiên đo bằng ESP32
+cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng và xu hướng sức khỏe, lịch uống thuốc, theo dõi cảm biến trong nhà, SOS, phiên đo bằng ESP32
+cd web && npm test             # câu điều kiện của luật, kịch bản một chạm, đọc file Excel, định dạng số đo
 cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, quét giấy khám, kịch bản một chạm, lịch nhắc thuốc trên điện thoại, màn SOS, màn đo bằng cảm biến
 cd esp32_firmware && pio test -e native   # tính nhịp tim và SpO2 từ tín hiệu mẫu, không cần chip
 ```
 
 [`backend/tests/e2e.py`](backend/tests/e2e.py) thử toàn bộ luồng (đăng nhập, quyền, MQTT, tự động hóa, quyền riêng tư của sổ sức khỏe, đo bằng ESP32, SOS, thông báo đẩy qua máy chủ Firebase giả). Script tạo dữ liệu thử, nên chỉ chạy với database và broker riêng để kiểm thử, qua các biến môi trường ghi ở đầu file.
+
+Cách chạy dễ nhất là để [`run_e2e.sh`](backend/tests/run_e2e.sh) tự dựng SQL Server và broker tạm, chạy xong thì xóa (cần Docker và khoảng 2 GB RAM trống):
+
+```bash
+bash backend/tests/run_e2e.sh
+```
+
+**Tự kiểm thử khi push**: [`.github/workflows/test.yml`](.github/workflows/test.yml) chạy tất cả các bài trên và biên dịch thử web, firmware mỗi lần push. Xem kết quả ở tab **Actions** trên GitHub.
 
 ---
 
@@ -357,6 +367,7 @@ cd esp32_firmware && pio test -e native   # tính nhịp tim và SpO2 từ tín 
 | | `GET/PUT /api/v1/health/profiles/{id}/thresholds` | Ngưỡng nhắc nhở và ngưỡng khẩn |
 | | `GET/PUT /api/v1/health/profiles/{id}/viewers`, `GET /api/v1/health/members` | Ai được xem hoặc nhập giúp |
 | | `GET /api/v1/health/profiles/{id}/report` | Số liệu cho báo cáo mang đi khám (`?days=`) |
+| | `GET /api/v1/health/profiles/{id}/trends` | Trung bình 7 ngày qua so với 4 tuần trước đó của chính người đó |
 | | `GET/POST /api/v1/health/profiles/{id}/documents`, `GET /api/v1/health/documents/{id}/image`, `DELETE /api/v1/health/documents/{id}` | Giấy khám: danh sách, lưu ảnh kèm chỉ số, xem ảnh, xóa |
 | | `GET /api/v1/health/profiles/{id}/export` | Tải toàn bộ dữ liệu của một hồ sơ |
 | | `GET/POST /api/v1/health/profiles/{id}/medications`, `PUT/DELETE /api/v1/health/medications/{id}` | Thuốc và lịch uống |
