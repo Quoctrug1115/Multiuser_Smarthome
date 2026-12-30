@@ -87,6 +87,18 @@ export interface Scene {
   actions: { device_id: string; device: string; is_on: boolean }[];
 }
 
+/** Chế độ vắng nhà của cả hộ. */
+export interface AwayState {
+  is_on: boolean;
+  started_at: string | null;
+  started_by: string | null;
+  grace_minutes: number;
+  sensors: { rooms: string; status: 'ok' | 'offline' | 'no_motion' }[];
+  settings: { lights: string[]; lights_from: string; lights_to: string; scene_id: string | null };
+  /** Kịch bản vừa chạy khi bật. */
+  scene_run: { name: string; sent: number; missed: string[] } | null;
+}
+
 export interface AiAlert {
   id: string;
   alert_type: string;
@@ -142,7 +154,7 @@ export interface ActivityItem {
   device: string;
   room: string | null;
   is_on: boolean;
-  source: 'app' | 'button' | 'automation' | 'scene' | 'ai';
+  source: 'app' | 'button' | 'automation' | 'scene' | 'ai' | 'away';
   person: string | null;
   rule: string | null;
   reason: string | null;

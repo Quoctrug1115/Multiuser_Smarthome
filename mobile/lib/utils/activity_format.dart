@@ -5,6 +5,7 @@ const activitySources = {
   'automation': 'Luật tự động',
   'scene': 'Kịch bản một chạm',
   'ai': 'Gợi ý AI',
+  'away': 'Vắng nhà',
 };
 
 /// Một lần bật hoặc tắt thiết bị.
@@ -38,6 +39,7 @@ String _cause(Map json) {
       'Luật "${json['rule'] ?? 'không rõ'}"${reason == null ? '' : ' ($reason)'}',
     'scene' => '$person chạy "${json['rule'] ?? 'kịch bản'}"',
     'ai' => '$person áp dụng gợi ý AI',
+    'away' => 'Chế độ vắng nhà',
     _ => '$person bấm trên app',
   };
 }

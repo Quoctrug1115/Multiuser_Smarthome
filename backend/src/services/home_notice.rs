@@ -13,12 +13,14 @@ use crate::AppState;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Notice {
     Energy,
+    Away,
 }
 
 impl Notice {
     fn key(self) -> &'static str {
         match self {
             Notice::Energy => "HOME_ENERGY",
+            Notice::Away => "HOME_AWAY",
         }
     }
 }

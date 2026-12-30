@@ -22,7 +22,7 @@ const PAGE: i32 = 50;
 #[derive(Deserialize)]
 pub struct Params {
     device_id: Option<Uuid>,
-    /// app, button, automation, scene hoặc ai.
+    /// app, button, automation, scene, away hoặc ai.
     source: Option<String>,
     /// Lấy từ `next` của trang trước.
     cursor: Option<String>,
@@ -66,6 +66,7 @@ pub async fn list(
                         WHEN N'AUTOMATION' THEN N'automation'
                         WHEN N'AI_SUGGESTION' THEN N'ai'
                         WHEN N'SCENE' THEN N'scene'
+                        WHEN N'AWAY' THEN N'away'
                         ELSE COALESCE(JSON_VALUE(l.data, '$.source'), N'app') END AS source,
                    COALESCE(NULLIF(TRIM(u.full_name), N''), NULLIF(TRIM(u.name), N''), u.email) AS person
             FROM dbo.device_logs l

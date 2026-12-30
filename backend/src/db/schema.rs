@@ -74,6 +74,22 @@ pub async fn ensure_schema(pool: &SqlPool) {
                 );
             END
             "#,
+            // lights: mảng JSON mã đèn; lights_from, lights_to: phút tính từ 0 giờ Việt Nam
+            r#"
+            IF OBJECT_ID(N'dbo.away_mode', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.away_mode (
+                    owner_id UNIQUEIDENTIFIER PRIMARY KEY REFERENCES dbo.users(id) ON DELETE CASCADE,
+                    is_on BIT NOT NULL DEFAULT 0,
+                    started_at DATETIMEOFFSET NULL,
+                    started_by UNIQUEIDENTIFIER NULL,
+                    lights NVARCHAR(MAX) NOT NULL DEFAULT N'[]',
+                    lights_from INT NOT NULL,
+                    lights_to INT NOT NULL,
+                    scene_id UNIQUEIDENTIFIER NULL
+                );
+            END
+            "#,
             "IF COL_LENGTH(N'dbo.devices', N'is_online') IS NULL ALTER TABLE dbo.devices ADD is_online BIT NOT NULL DEFAULT 1",
             "IF COL_LENGTH(N'dbo.devices', N'current_state') IS NULL ALTER TABLE dbo.devices ADD current_state NVARCHAR(MAX) NULL",
             "IF COL_LENGTH(N'dbo.devices', N'last_seen') IS NULL ALTER TABLE dbo.devices ADD last_seen DATETIMEOFFSET NULL",

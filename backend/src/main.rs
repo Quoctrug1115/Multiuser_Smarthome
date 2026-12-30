@@ -47,6 +47,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         latest_sensor: RwLock::new(HashMap::new()),
         rule_memory: Mutex::default(),
         care_watch: Default::default(),
+        away_watch: Default::default(),
         measures: Default::default(),
         login_guard: Default::default(),
         push,
@@ -62,6 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     services::medication::start_scheduler(state.clone());
     services::appointment::start_scheduler(state.clone());
     services::care_watch::start(state.clone());
+    services::away::start(state.clone());
     services::backup::start();
 
     // Lắng nghe trên cổng cấu hình (mặc định 3000)

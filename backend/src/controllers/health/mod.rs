@@ -13,6 +13,8 @@ pub mod sharing;
 pub mod thresholds;
 pub mod trends;
 
+pub use care::{clock, parse_clock};
+
 use axum::{
     extract::DefaultBodyLimit,
     http::StatusCode,

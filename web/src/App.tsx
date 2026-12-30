@@ -79,6 +79,8 @@ function SmartHomeWorkspace() {
   const [healthVersion, setHealthVersion] = useState(0);
   const refreshHealth = useCallback(() => setHealthVersion((v) => v + 1), []);
   const health = useHealthData(canUseHealth ? currentUser.id : null, healthVersion);
+  const [awayVersion, setAwayVersion] = useState(0);
+  const refreshAway = useCallback(() => setAwayVersion((v) => v + 1), []);
   const sos = useSos(canUseHealth ? currentUser.id : null);
   const openHealthAlerts = health.alerts.filter((a) => !a.acked_at);
 
@@ -224,6 +226,7 @@ function SmartHomeWorkspace() {
     setAiAlerts,
     onHealthChange: refreshHealth,
     onSosChange: sos.refresh,
+    onAwayChange: refreshAway,
     appendLog,
   });
 
@@ -335,6 +338,8 @@ function SmartHomeWorkspace() {
               systemLogs={systemLogs}
               onClearLogs={() => setSystemLogs([])}
               isGuest={!canUseHealth}
+              canEditAway={isOwnerOrAdmin}
+              awayVersion={awayVersion}
               onNavigateTab={setActiveTab}
               onToggleDevice={handleToggleDevice}
             />

@@ -11,6 +11,7 @@ const SOURCES = [
   { key: 'automation', label: 'Luật tự động' },
   { key: 'scene', label: 'Kịch bản một chạm' },
   { key: 'ai', label: 'Gợi ý AI' },
+  { key: 'away', label: 'Vắng nhà' },
 ];
 
 function describe(item: ActivityItem) {
@@ -22,6 +23,8 @@ function describe(item: ActivityItem) {
       return `Luật "${item.rule ?? 'không rõ'}"${item.reason ? ` (${item.reason})` : ''}`;
     case 'scene':
       return `${person} chạy "${item.rule ?? 'kịch bản'}"`;
+    case 'away':
+      return 'Chế độ vắng nhà';
     case 'ai':
       return `${person} áp dụng gợi ý AI`;
     default:

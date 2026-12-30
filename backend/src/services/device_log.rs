@@ -13,6 +13,8 @@ pub const AI_SUGGESTION: &str = "AI_SUGGESTION";
 
 /// Người dùng bấm kịch bản một chạm. Không tính là thói quen với từng thiết bị.
 pub const SCENE: &str = "SCENE";
+/// Đèn bật/tắt như có người ở khi vắng nhà. Không phải thói quen.
+pub const AWAY: &str = "AWAY";
 
 /// Ghi một lần bật/tắt vào dbo.device_logs. `data` cần có `action` là "ON" hoặc "OFF".
 /// Lỗi ghi nhật ký chỉ in ra log, không làm hỏng lệnh điều khiển.

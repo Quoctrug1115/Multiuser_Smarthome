@@ -1,5 +1,6 @@
 pub mod appointment;
 pub mod auth_service;
+pub mod away;
 pub mod backup;
 pub mod care_watch;
 pub mod device_log;
@@ -9,6 +10,7 @@ pub mod health_access;
 pub mod health_alerts;
 pub mod health_rules;
 pub mod health_trend;
+pub mod home_chips;
 pub mod home_notice;
 pub mod login_guard;
 pub mod mailer;

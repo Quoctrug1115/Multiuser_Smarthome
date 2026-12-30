@@ -10,6 +10,7 @@ import type {
   SensorData,
 } from '../../types/smarthome';
 import { Badge, Button, EmptyState, PageHeader, Panel, SectionHeader, StatGrid } from '../ui';
+import { AwayCard } from '../AwayCard';
 import { DeviceTile } from '../DeviceTile';
 import { EnergySummary } from '../EnergySummary';
 import { RoomStage } from '../RoomStage';
@@ -27,8 +28,10 @@ interface OverviewTabProps {
   sensorData: SensorData | null;
   systemLogs: string[];
   onClearLogs: () => void;
-  /** Khách không xem được lịch sử và không dùng được kịch bản một chạm. */
+  /** Khách không xem được lịch sử, không dùng được kịch bản một chạm và chế độ vắng nhà. */
   isGuest: boolean;
+  canEditAway: boolean;
+  awayVersion: number;
   onNavigateTab: (tab: ActiveTab) => void;
   onToggleDevice: (device: Device) => void;
 }
@@ -45,6 +48,8 @@ export function OverviewTab({
   systemLogs,
   onClearLogs,
   isGuest,
+  canEditAway,
+  awayVersion,
   onNavigateTab,
   onToggleDevice,
 }: OverviewTabProps) {
@@ -57,16 +62,7 @@ export function OverviewTab({
 
   const activeDevices = useMemo(() => devices.filter((d) => d.is_on), [devices]);
 
-  const estimatedLiveWatt = useMemo(() => {
-    return activeDevices.reduce((sum, d) => {
-      const t = (d.device_type || '').toLowerCase();
-      if (t.includes('ac') || t.includes('air') || t.includes('heater')) return sum + 1200;
-      if (t.includes('fan')) return sum + 45;
-      if (t.includes('light')) return sum + 15;
-      if (t.includes('sensor')) return sum + 2;
-      return sum + 25;
-    }, 0);
-  }, [activeDevices]);
+  const estimatedLiveWatt = activeDevices.reduce((sum, d) => sum + (d.power_watt ?? 0), 0);
 
   const live = hasLiveSensor ? sensorData : null;
   const missing = live ? 'Cảm biến lỗi' : 'Chưa kết nối';
@@ -126,6 +122,10 @@ export function OverviewTab({
           />
 
           <SceneBar enabled={!isGuest} />
+
+          {!isGuest && (
+            <AwayCard devices={devices} rooms={rooms} canEdit={canEditAway} version={awayVersion} />
+          )}
 
           <section>
             <SectionHeader

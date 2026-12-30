@@ -22,6 +22,7 @@ class WebSocketService extends ChangeNotifier {
   final _aiSuggestionController = StreamController.broadcast();
   final _healthController = StreamController<Map<String, dynamic>>.broadcast();
   final _sosController = StreamController<void>.broadcast();
+  final _awayController = StreamController<void>.broadcast();
   final _statusController = StreamController<bool>.broadcast();
 
   Stream get sensorStream => _sensorController.stream;
@@ -35,6 +36,9 @@ class WebSocketService extends ChangeNotifier {
 
   /// Có SOS mới, hoặc có người vừa nhận xử lý.
   Stream<void> get sosStream => _sosController.stream;
+
+  /// Có người vừa bật, tắt hoặc đổi cài đặt vắng nhà.
+  Stream<void> get awayStream => _awayController.stream;
   Stream<bool> get statusStream => _statusController.stream;
 
   bool _isConnected = false;
@@ -130,6 +134,8 @@ class WebSocketService extends ChangeNotifier {
         }
       } else if (type == 'SOS_CHANGED') {
         _sosController.add(null);
+      } else if (type == 'AWAY_CHANGED') {
+        _awayController.add(null);
       } else if (const {
         'HEALTH_ALERT',
         'HEALTH_CHANGED',

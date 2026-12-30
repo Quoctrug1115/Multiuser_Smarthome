@@ -15,20 +15,20 @@ use uuid::Uuid;
 
 use super::{require, ApiError, ApiResult};
 use crate::models::user::Claims;
-use crate::mqtt::topic::extract_chip_id;
 use crate::services::care_watch::{CareSettings, CARE_COLUMNS};
 use crate::services::health_access::Access;
 use crate::services::health_alerts::notify_changed;
+use crate::services::home_chips;
 use crate::AppState;
 
 const DAY_MINUTES: i32 = 24 * 60;
 
-fn clock(minutes: i32) -> String {
+pub fn clock(minutes: i32) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
 /// "24:00" là hết ngày.
-fn parse_clock(text: &str) -> Result<i32, ApiError> {
+pub fn parse_clock(text: &str) -> Result<i32, ApiError> {
     if text.trim() == "24:00" {
         return Ok(DAY_MINUTES);
     }
@@ -39,38 +39,18 @@ fn parse_clock(text: &str) -> Result<i32, ApiError> {
 
 /// Các chip cảm biến trong nhà của hồ sơ này, kèm tên phòng.
 pub async fn chips_of(state: &AppState, profile_id: Uuid) -> Result<Vec<(String, String)>, ApiError> {
-    let mut conn = state.db_pool.get().await?;
-    let mut q = Query::new(
-        r#"
-        SELECT d.mqtt_topic, r.name AS room_name
-        FROM dbo.devices d
-        LEFT JOIN dbo.rooms r ON d.room_id = r.id
-        LEFT JOIN dbo.houses h ON r.house_id = h.id
-        WHERE COALESCE(d.owner_id, h.owner_id) = (SELECT owner_id FROM dbo.health_profiles WHERE id = @P1)
-        ORDER BY d.mqtt_topic
-        "#,
-    );
-    q.bind(profile_id);
-    let rows = q.query(&mut conn).await?.into_first_result().await?;
-    let mut chips: Vec<(String, Vec<String>)> = Vec::new();
-    for row in &rows {
-        let Some(chip) = extract_chip_id(row.get::<&str, _>("mqtt_topic").unwrap_or("").trim()) else {
-            continue;
-        };
-        let index = match chips.iter().position(|(c, _)| c.eq_ignore_ascii_case(&chip)) {
-            Some(i) => i,
-            None => {
-                chips.push((chip, Vec::new()));
-                chips.len() - 1
-            }
-        };
-        if let Some(room) = row.get::<&str, _>("room_name").map(str::to_string) {
-            if !chips[index].1.contains(&room) {
-                chips[index].1.push(room);
-            }
-        }
-    }
-    Ok(chips.into_iter().map(|(chip, rooms)| (chip, rooms.join(", "))).collect())
+    let owner = {
+        let mut conn = state.db_pool.get().await?;
+        let mut q = Query::new("SELECT owner_id FROM dbo.health_profiles WHERE id = @P1");
+        q.bind(profile_id);
+        let row = q.query(&mut conn).await?.into_row().await?;
+        row.and_then(|r| r.get::<Uuid, _>("owner_id"))
+    };
+    let Some(owner) = owner else {
+        return Ok(Vec::new());
+    };
+    let chips = home_chips::of_owner(&state.db_pool, owner).await?;
+    Ok(chips.into_iter().map(|c| (c.chip_id, c.rooms)).collect())
 }
 
 // GET /api/v1/health/profiles/{id}/care

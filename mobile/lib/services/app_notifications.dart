@@ -26,7 +26,8 @@ class AppNotifications {
   static const _homeChannel = AndroidNotificationChannel(
     'home',
     'Thông báo trong nhà',
-    description: 'Báo khi sắp vượt hạn mức tiền điện',
+    description:
+        'Báo chuyển động khi vắng nhà và khi sắp vượt hạn mức tiền điện',
     importance: Importance.high,
   );
 

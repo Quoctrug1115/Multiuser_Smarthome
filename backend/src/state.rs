@@ -9,6 +9,7 @@ use tokio::sync::{broadcast, Mutex, RwLock};
 use uuid::Uuid;
 
 use crate::automation;
+use crate::services::away::AwayWatch;
 use crate::services::care_watch::CareWatch;
 use crate::services::login_guard::LoginGuard;
 use crate::services::mailer::Mailer;
@@ -26,6 +27,7 @@ pub struct AppState {
     pub latest_sensor: RwLock<HashMap<Uuid, serde_json::Value>>,
     pub rule_memory: Mutex<automation::RuleMemory>,
     pub care_watch: Mutex<CareWatch>,
+    pub away_watch: Mutex<AwayWatch>,
     pub measures: Mutex<MeasureBoard>,
     pub login_guard: LoginGuard,
     /// None khi chưa cấu hình Firebase.

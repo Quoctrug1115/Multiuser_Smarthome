@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::availability::mark_chip_online;
 use super::topic::{extract_chip_id, is_allowed_chip};
+use crate::services::away;
 use crate::{automation, AppState, SqlPool};
 
 /// Phát số liệu cho đúng hộ, xét luật tự động hóa và lưu mẫu vào dbo.sensor_data.
@@ -65,6 +66,12 @@ pub async fn handle_telemetry(state: &Arc<AppState>, publish: &Publish) {
         }
 
         let _ = state.tx.send(ws_msg.to_string());
+
+        if reading.motion == Some(true) {
+            let (state, owners) = (state.clone(), sensor_owner_uuids.clone());
+            let chip = extract_chip_id(&publish.topic).unwrap_or_default();
+            tokio::spawn(async move { away::on_motion(&state, &chip, &owners).await });
+        }
 
         // Xét luật ở luồng riêng để không chặn vòng nhận MQTT
         {

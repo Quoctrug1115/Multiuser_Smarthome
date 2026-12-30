@@ -14,6 +14,7 @@ import '../widgets/home/ai_hint_banner.dart';
 import '../widgets/home/device_card.dart';
 import '../widgets/home/device_dialogs.dart';
 import '../widgets/home/device_excel_sheet.dart';
+import '../widgets/home/away_card.dart';
 import '../widgets/home/device_filter_bar.dart';
 import '../widgets/home/device_grid.dart';
 import '../widgets/home/sensor_overview_section.dart';
@@ -531,8 +532,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Khách không dùng được kịch bản một chạm
-            if (canControl) const SceneBar(),
+            // Khách không dùng được kịch bản một chạm và chế độ vắng nhà
+            if (canControl) ...[
+              const SceneBar(),
+              AwayCard(changes: _wsService.awayStream, canEdit: _api.isAdmin),
+            ],
 
             // 4. DANH SÁCH THIẾT BỊ KẾT NỐI
             Row(

@@ -205,38 +205,70 @@ pub async fn run(
         Ok(id) => id,
         Err(resp) => return Ok(resp),
     };
+    match run_scene(&state, tenant, id, claims.sub).await? {
+        Some(ran) => Ok(Json(json!({ "sent": ran.sent, "missed": ran.missed })).into_response()),
+        None => Ok(not_found()),
+    }
+}
+
+#[derive(Serialize)]
+pub struct SceneRun {
+    pub name: String,
+    pub sent: usize,
+    /// Tên các thiết bị không liên lạc được.
+    pub missed: Vec<String>,
+}
+
+pub async fn scene_exists(state: &AppState, tenant: Uuid, id: Uuid) -> Result<bool, String> {
+    let mut conn = state.db_pool.get().await.map_err(|e| e.to_string())?;
+    let mut q = Query::new("SELECT 1 AS found FROM dbo.scenes WHERE id = @P1 AND owner_id = @P2");
+    q.bind(id);
+    q.bind(tenant);
+    let stream = q.query(&mut conn).await.map_err(|e| e.to_string())?;
+    Ok(stream.into_row().await.map_err(|e| e.to_string())?.is_some())
+}
+
+/// Chạy kịch bản của nhà `tenant`. None khi không có kịch bản này.
+pub async fn run_scene(
+    state: &AppState,
+    tenant: Uuid,
+    id: Uuid,
+    user: Uuid,
+) -> Result<Option<SceneRun>, String> {
     let scene = {
-        let mut conn = state.db_pool.get().await?;
+        let mut conn = state.db_pool.get().await.map_err(|e| e.to_string())?;
         let mut q = Query::new("SELECT name, actions FROM dbo.scenes WHERE id = @P1 AND owner_id = @P2");
         q.bind(id);
         q.bind(tenant);
-        let row = q.query(&mut conn).await?.into_row().await?;
-        row
+        let stream = q.query(&mut conn).await.map_err(|e| e.to_string())?;
+        stream.into_row().await.map_err(|e| e.to_string())?
     };
     let Some(scene) = scene else {
-        return Ok(not_found());
+        return Ok(None);
     };
     let name = scene.get::<&str, _>("name").unwrap_or("").to_string();
     let actions: Vec<Action> =
         serde_json::from_str(scene.get::<&str, _>("actions").unwrap_or("[]")).unwrap_or_default();
 
-    let devices = load_targets(&state, tenant).await;
-    let mut sent = 0;
-    let mut missed: Vec<&str> = Vec::new();
+    let devices = load_targets(state, tenant).await;
+    let mut result = SceneRun { name, sent: 0, missed: Vec::new() };
     for (device, is_on) in existing(&actions, &devices) {
-        if !device.is_online || !send_power(&state, device, is_on).await {
-            missed.push(&device.name);
+        if !device.is_online || !send_power(state, device, is_on).await {
+            result.missed.push(device.name.clone());
             continue;
         }
-        sent += 1;
+        result.sent += 1;
         // Thiết bị vốn đã đúng trạng thái thì vẫn gửi cho chắc, nhưng không ghi là có thay đổi
         if device.is_on != is_on {
-            let data = json!({ "action": if is_on { "ON" } else { "OFF" }, "rule": name });
-            log_device_event(&state.db_pool, device.id, SCENE, data, Some(claims.sub)).await;
+            let data = json!({ "action": if is_on { "ON" } else { "OFF" }, "rule": result.name });
+            log_device_event(&state.db_pool, device.id, SCENE, data, Some(user)).await;
         }
     }
-    println!("🎬 [SCENE] '{}': gửi {} thiết bị, {} không liên lạc được", name, sent, missed.len());
-    Ok(Json(json!({ "sent": sent, "missed": missed })).into_response())
+    println!(
+        "🎬 [SCENE] '{}': gửi {} thiết bị, {} không liên lạc được",
+        result.name, result.sent, result.missed.len()
+    );
+    Ok(Some(result))
 }
 
 #[cfg(test)]
