@@ -56,6 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     automation::start_scheduler(state.clone());
     services::medication::start_scheduler(state.clone());
     services::care_watch::start(state.clone());
+    services::backup::start();
 
     // Lắng nghe trên cổng cấu hình (mặc định 3000)
     let port: u16 = std::env::var("PORT")

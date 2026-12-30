@@ -64,6 +64,7 @@ smarthome/
 │   ├── Cargo.toml
 │   ├── docker-compose.yml       # Broker MQTT riêng (Mosquitto, bắt buộc đăng nhập)
 │   ├── mosquitto/               # setup.sh tạo mật khẩu; config/acl phân quyền topic cho từng chip
+│   ├── backup/                  # Sao lưu và khôi phục database (file mã hóa)
 │   └── src/
 │       ├── main.rs             # Khởi động: nối các phần bên dưới lại với nhau
 │       ├── routes.rs           # Danh sách API
@@ -282,6 +283,20 @@ Chưa làm bước này thì SOS và cảnh báo vẫn hiện khi web hoặc app
 4. Chạy lại backend (log hiện `[PUSH] Đã bật thông báo đẩy`), cài lại app rồi đăng nhập và cho phép thông báo. Tab **Cài đặt** phải ghi "Nhận SOS khi app đã tắt: đang bật".
 
 Hai file trên không được đưa lên git; file service account là khóa bí mật. Điện thoại cần Android 7 trở lên và có Google Play services.
+
+---
+
+### Bước 7: Sao lưu dữ liệu
+
+```bash
+cd backend && bash backup/backup.sh
+```
+
+- Lần đầu, script tạo khóa `BACKUP_KEY` trong `backend/.env`. **Hãy chép khóa này sang nơi khác**, ví dụ trình quản lý mật khẩu: mất khóa là không mở được bản sao lưu.
+- Khởi động lại backend. Từ đó backend tự sao lưu mỗi ngày một lần khi đang chạy, giữ 14 bản mới nhất trong `~/smarthome-backups` (đổi bằng `BACKUP_DIR` và `BACKUP_KEEP` trong `.env`).
+- File đã được mã hóa nên có thể chép sang USB hoặc ổ đĩa mạng. Nên làm việc này định kỳ, vì bản sao lưu nằm cùng máy sẽ mất theo nếu ổ cứng hỏng.
+- Xem thử một bản: `bash backup/restore.sh TÊN_FILE` khôi phục vào database riêng `smarthome_restore`. Thêm `--replace` để ghi đè database đang dùng (script sẽ hỏi lại).
+- SQL Server phải chạy bằng Docker trên cùng máy. Nếu container không gắn volume, **xóa container là mất dữ liệu**, nên cần sao lưu trước khi đụng tới nó.
 
 ---
 

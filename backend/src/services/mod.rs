@@ -1,4 +1,5 @@
 pub mod auth_service;
+pub mod backup;
 pub mod care_watch;
 pub mod device_log;
 pub mod energy_meter;
