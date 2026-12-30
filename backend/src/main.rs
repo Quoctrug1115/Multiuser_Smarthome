@@ -42,6 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         discovered_devices: RwLock::new(HashMap::new()),
         latest_sensor: RwLock::new(HashMap::new()),
         rule_phases: Mutex::new(HashMap::new()),
+        care_watch: Default::default(),
         login_guard: Default::default(),
     });
 
@@ -51,6 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ai::service::start_ai_worker(state.clone()).await;
     automation::start_scheduler(state.clone());
     services::medication::start_scheduler(state.clone());
+    services::care_watch::start(state.clone());
 
     // Lắng nghe trên cổng cấu hình (mặc định 3000)
     let port: u16 = std::env::var("PORT")

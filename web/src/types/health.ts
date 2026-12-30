@@ -94,3 +94,29 @@ export interface Dose {
   marked_at: string | null;
   marked_by: string | null;
 }
+
+export interface CareSettings {
+  chip_id: string;
+  motion_enabled: boolean;
+  motion_hours: number;
+  /** "HH:MM" giờ Việt Nam; "24:00" là hết ngày. */
+  active_from: string;
+  active_to: string;
+  climate_enabled: boolean;
+  max_temperature: number;
+  max_humidity: number;
+}
+
+/** Theo dõi bằng cảm biến trong nhà của một hồ sơ. */
+export interface CareInfo {
+  settings: CareSettings | null;
+  /** null khi máy chủ chưa nhận được số liệu nào từ cảm biến đã chọn. */
+  latest: {
+    last_seen: string;
+    last_motion: string | null;
+    has_motion: boolean;
+    temperature: number | null;
+    humidity: number | null;
+  } | null;
+  chips: { chip_id: string; rooms: string }[];
+}

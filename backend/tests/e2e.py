@@ -435,6 +435,22 @@ status, na = call("POST", H, kid, a)
 check("Chủ nhà tạo hồ sơ cho trẻ", status == 201, na)
 check("Admin cùng quản lý, thành viên khác không thấy", call("GET", f"{H}/{na['id']}/viewers", token=ad)[0] == 200 and call("GET", f"{H}/{na['id']}/readings", token=w)[0] == 404)
 check("trẻ em không bị áp ngưỡng người lớn", call("POST", f"{H}/{na['id']}/readings", {"kind": "heart_rate", "value": 115}, a)[1]["level"] is None)
+care = f"{H}/{na['id']}/care"
+watch = {"chip_id": a_esp.chip, "motion_enabled": True, "motion_hours": 4, "active_from": "07:00", "active_to": "21:00", "climate_enabled": True, "max_temperature": 35, "max_humidity": 80}
+status, body = call("GET", care, token=a)
+check("chưa theo dõi cảm biến khi chưa bật", status == 200 and body["settings"] is None and [c["chip_id"] for c in body["chips"]] == [a_esp.chip], body)
+check("không chọn được cảm biến của hộ khác", call("PUT", care, {**watch, "chip_id": b_esp.chip}, a)[0] == 400)
+for name, wrong in [("khung giờ ngược", {"active_from": "21:00", "active_to": "07:00"}), ("khung giờ ngắn hơn số giờ chờ", {"active_to": "10:00"}), ("số giờ quá nhỏ", {"motion_hours": 0.1}), ("nhiệt độ vô lý", {"max_temperature": 90})]:
+    check(f"từ chối {name}", call("PUT", care, {**watch, **wrong}, a)[0] == 400)
+check("bật theo dõi cảm biến", call("PUT", care, watch, a)[0] == 204)
+a_esp.telemetry(temperature=29.5, humidity=61, lux=500, motion=True)
+b_esp.telemetry(temperature=41, humidity=90, lux=500, motion=True)
+seen = lambda: call("GET", care, token=ad)[1]
+check("thấy số liệu mới nhất của phòng", wait_for(lambda: (seen()["latest"] or {}).get("temperature") == 29.5 and seen()["latest"]["last_motion"]), seen())
+check("lưu đúng cài đặt", seen()["settings"] == watch, seen())
+check("thành viên khác không xem được cảm biến theo dõi", call("GET", care, token=w)[0] == 404)
+check("Chủ nhà không bật theo dõi được người có tài khoản", call("PUT", f"{H}/{pid}/care", watch, a)[0] == 404)
+check("người chỉ được chia sẻ không đổi được theo dõi", call("PUT", f"{H}/{pid}/care", watch, w)[0] == 403)
 check("bỏ chia sẻ thì mất quyền ngay", share([])[0] == 200 and call("GET", f"{H}/{pid}/readings", token=w)[0] == 404)
 share([{"user_id": w_id}])
 call("PUT", f"/users/{w_id}", {"role": "Guest"}, a)

@@ -33,6 +33,7 @@ pub async fn handle_telemetry(state: &Arc<AppState>, publish: &Publish) {
                 return;
             }
             mark_chip_online(state, &chip_id).await;
+            state.care_watch.lock().await.observe(&chip_id, &reading, chrono::Utc::now());
             owners
         } else {
             Vec::new()

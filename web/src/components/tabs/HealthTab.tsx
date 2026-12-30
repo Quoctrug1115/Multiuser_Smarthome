@@ -4,6 +4,8 @@ import type { HealthAlert, HealthKind, HealthProfile } from '../../types/health'
 import type { Device, UserProfile } from '../../types/smarthome';
 import { HEALTH_KINDS, errorText, formatTime, formatValue, healthApi } from '../../utils/health';
 import { Badge, Button, EmptyState, Orb, PageHeader, Panel } from '../ui';
+import { CareDialog } from './health/CareDialog';
+import { CarePanel } from './health/CarePanel';
 import { DosesPanel } from './health/DosesPanel';
 import { HealthAlerts } from './health/HealthAlerts';
 import { KindSection } from './health/KindSection';
@@ -20,6 +22,7 @@ type OpenDialog =
   | 'edit'
   | 'reading'
   | 'medications'
+  | 'care'
   | 'sharing'
   | 'thresholds'
   | null;
@@ -77,7 +80,7 @@ export function HealthTab({
   const deleteProfile = async (p: HealthProfile) => {
     if (
       !confirm(
-        `Xóa hồ sơ sức khỏe của "${p.full_name}"?\n\nToàn bộ số đo, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại được. Hãy tải dữ liệu về trước nếu cần giữ.`
+        `Xóa hồ sơ sức khỏe của "${p.full_name}"?\n\nToàn bộ số đo, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại được. Hãy tải dữ liệu về trước nếu cần giữ.`
       )
     )
       return;
@@ -207,6 +210,12 @@ export function HealthTab({
             onManage={() => setDialog('medications')}
             onChanged={onRefresh}
           />
+          <CarePanel
+            key={`care-${profile.id}`}
+            profile={profile}
+            version={version}
+            onEdit={() => setDialog('care')}
+          />
 
           <div role="group" aria-label="Chọn chỉ số" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-3">
             {HEALTH_KINDS.map((k) => {
@@ -293,6 +302,16 @@ export function HealthTab({
       )}
       {dialog === 'medications' && profile && (
         <MedicationsDialog profile={profile} devices={devices} onClose={close} onChanged={onRefresh} />
+      )}
+      {dialog === 'care' && profile && (
+        <CareDialog
+          profile={profile}
+          onClose={close}
+          onSaved={() => {
+            close();
+            onRefresh();
+          }}
+        />
       )}
       {dialog === 'sharing' && profile && <SharingDialog profile={profile} onClose={close} />}
       {dialog === 'thresholds' && profile && (

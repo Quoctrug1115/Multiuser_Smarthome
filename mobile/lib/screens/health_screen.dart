@@ -8,6 +8,7 @@ import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
 import '../utils/health_format.dart';
+import '../widgets/health/care_section.dart';
 import '../widgets/health/doses_section.dart';
 import '../widgets/health/health_alerts_section.dart';
 import '../widgets/health/health_sheet.dart';
@@ -283,6 +284,13 @@ class _HealthScreenState extends State<HealthScreen> {
                 onChanged: _load,
               ),
               const SizedBox(height: 10),
+              CareSection(
+                key: ValueKey('cam-bien-${profile['id']}'),
+                profile: profile,
+                version: _version,
+                isDark: isDark,
+                onChanged: _load,
+              ),
               KindGrid(
                 profile: profile,
                 selected: _kind,

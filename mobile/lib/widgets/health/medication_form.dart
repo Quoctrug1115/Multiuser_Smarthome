@@ -63,22 +63,11 @@ class _MedicationFormState extends State<MedicationForm> {
   }
 
   Future<void> _pickTime([int? index]) async {
-    final current = index == null ? '07:00' : _times[index];
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(
-        hour: int.parse(current.substring(0, 2)),
-        minute: int.parse(current.substring(3, 5)),
-      ),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
+    final time = await pickHealthTime(
+      context,
+      index == null ? '07:00' : _times[index],
     );
-    if (picked == null || !mounted) return;
-    final time =
-        '${'${picked.hour}'.padLeft(2, '0')}:'
-        '${'${picked.minute}'.padLeft(2, '0')}';
+    if (time == null || !mounted) return;
     setState(() {
       if (index != null) _times.removeAt(index);
       if (!_times.contains(time)) _times.add(time);

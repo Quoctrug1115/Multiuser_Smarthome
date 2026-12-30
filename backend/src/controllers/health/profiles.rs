@@ -296,6 +296,9 @@ pub async fn export(
                         (SELECT l.due_at, l.status, l.marked_at FROM dbo.medication_logs l
                          WHERE l.medication_id = m.id ORDER BY l.due_at FOR JSON PATH) AS doses
                  FROM dbo.medications m WHERE m.profile_id = p.id FOR JSON PATH) AS medications,
+                (SELECT chip_id, motion_enabled, motion_hours, active_from, active_to, climate_enabled,
+                        max_temperature, max_humidity
+                 FROM dbo.health_care WHERE profile_id = p.id FOR JSON PATH) AS care,
                 (SELECT u.email, v.can_edit FROM dbo.health_viewers v
                  INNER JOIN dbo.users u ON u.id = v.user_id
                  WHERE v.profile_id = p.id FOR JSON PATH) AS shared_with

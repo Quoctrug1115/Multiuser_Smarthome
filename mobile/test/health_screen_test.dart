@@ -24,10 +24,11 @@ JsonMap _reading(num value, num value2, String level) => {
 
 /// Máy chủ giả: một hồ sơ, một số đo. Ghi lại các yêu cầu thay đổi dữ liệu.
 class _Server {
-  _Server({required this.access, this.rejectWith});
+  _Server({required this.access, this.rejectWith, this.careSettings});
 
   final String access;
   final String? rejectWith;
+  final JsonMap? careSettings;
   final writes = <(String, String, dynamic)>[];
 
   Future<http.Response> call(http.Request req) async {
@@ -99,6 +100,19 @@ class _Server {
           'marked_by': null,
         },
       ]),
+      '/profiles/p1/care' => send({
+        'settings': careSettings,
+        'latest': {
+          'last_seen': DateTime.now().toUtc().toIso8601String(),
+          'last_motion': '2026-12-30T01:00:00Z',
+          'has_motion': true,
+          'temperature': 29.5,
+          'humidity': null,
+        },
+        'chips': [
+          {'chip_id': 'ABC', 'rooms': 'Phòng ngủ'},
+        ],
+      }),
       '/profiles/p1/medications' => send([
         {
           'id': 'm1',
@@ -260,6 +274,59 @@ void main() {
       expect(body['times'], ['07:00']);
       expect(body['days'], 21 + 64);
     }, size: const Size(320, 2800));
+  });
+
+  testWidgets('bật theo dõi cảm biến gửi đúng cài đặt', (tester) async {
+    final server = _Server(access: 'manage');
+    await open(tester, server, () async {
+      await tester.tap(find.text('Bật theo dõi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Phòng ngủ (ABC)'), findsOneWidget);
+      final hours = find.widgetWithText(TextField, 'Sau số giờ');
+      await tester.enterText(hours, '');
+      await tester.tap(find.text('Lưu cài đặt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vui lòng nhập số giờ'), findsOneWidget);
+      await tester.enterText(hours, '3,5');
+      await tester.tap(find.text('Lưu cài đặt'));
+      await tester.pumpAndSettle();
+      final (method, path, body) = server.writes.single;
+      expect((method, path), ('PUT', '/profiles/p1/care'));
+      expect((body['chip_id'], body['motion_hours']), ('ABC', 3.5));
+      expect((body['active_from'], body['active_to']), ('07:00', '21:00'));
+    }, size: const Size(320, 2800));
+  });
+
+  testWidgets('người chỉ được xem thấy tình trạng nhưng không đổi được', (
+    tester,
+  ) async {
+    final settings = {
+      'chip_id': 'ABC',
+      'motion_enabled': true,
+      'motion_hours': 4.0,
+      'active_from': '07:00',
+      'active_to': '21:00',
+      'climate_enabled': true,
+      'max_temperature': 35.0,
+      'max_humidity': 80.0,
+    };
+    await open(
+      tester,
+      _Server(access: 'view', careSettings: settings),
+      () async {
+        expect(find.text('29,5°C'), findsOneWidget);
+        expect(find.text('--'), findsOneWidget);
+        expect(find.text('Cài đặt theo dõi'), findsNothing);
+      },
+    );
+  });
+
+  testWidgets('chưa bật theo dõi thì người chỉ được xem không thấy mục này', (
+    tester,
+  ) async {
+    await open(tester, _Server(access: 'view'), () async {
+      expect(find.text('Theo dõi bằng cảm biến trong nhà'), findsNothing);
+    });
   });
 
   testWidgets('màn hình hẹp 320 không bị tràn', (tester) async {

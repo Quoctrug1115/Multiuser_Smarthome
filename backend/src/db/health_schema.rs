@@ -4,7 +4,7 @@ use crate::SqlPool;
 
 /// Liên kết tới dbo.users không tự xóa theo: xóa tài khoản phải xóa sổ sức khỏe trước
 /// (xem user_controller::delete_user), nếu không SQL Server sẽ từ chối.
-const TABLES: [(&str, &str); 7] = [
+const TABLES: [(&str, &str); 8] = [
     (
         "health_profiles",
         r#"
@@ -116,6 +116,28 @@ const TABLES: [(&str, &str); 7] = [
             marked_by UNIQUEIDENTIFIER NULL,
             marked_at DATETIMEOFFSET NULL,
             PRIMARY KEY (medication_id, due_at)
+        );
+        "#,
+    ),
+    // active_from, active_to: phút tính từ 0 giờ. *_reported: đã báo và chưa trở lại bình thường.
+    (
+        "health_care",
+        r#"
+        CREATE TABLE dbo.health_care (
+            profile_id UNIQUEIDENTIFIER PRIMARY KEY REFERENCES dbo.health_profiles(id) ON DELETE CASCADE,
+            chip_id NVARCHAR(100) NOT NULL,
+            motion_enabled BIT NOT NULL,
+            motion_hours FLOAT NOT NULL,
+            active_from INT NOT NULL,
+            active_to INT NOT NULL,
+            climate_enabled BIT NOT NULL,
+            max_temperature FLOAT NOT NULL,
+            max_humidity FLOAT NOT NULL,
+            still_reported BIT NOT NULL DEFAULT 0,
+            offline_reported BIT NOT NULL DEFAULT 0,
+            hot_reported BIT NOT NULL DEFAULT 0,
+            humid_reported BIT NOT NULL DEFAULT 0,
+            updated_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
         );
         "#,
     ),

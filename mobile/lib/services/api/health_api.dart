@@ -105,4 +105,11 @@ extension HealthApi on ApiService {
     '/medications/${dose['medication_id']}/doses',
     {'due_at': dose['due_at'], 'status': status},
   );
+
+  /// Cài đặt và số liệu của cảm biến trong nhà: `settings`, `latest`, `chips`.
+  Future<JsonMap> getCare(String profileId) async =>
+      JsonMap.from(await _health('GET', '/profiles/$profileId/care') as Map);
+
+  Future<void> saveCare(String profileId, JsonMap settings) =>
+      _health('PUT', '/profiles/$profileId/care', settings);
 }

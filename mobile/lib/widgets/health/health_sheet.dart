@@ -50,6 +50,24 @@ Future<bool> confirmHealthDelete(
   return agreed ?? false;
 }
 
+/// Chọn giờ dạng 24 giờ, nhận và trả về "HH:MM".
+Future<String?> pickHealthTime(BuildContext context, String current) async {
+  final picked = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay(
+      hour: int.parse(current.substring(0, 2)) % 24,
+      minute: int.parse(current.substring(3, 5)),
+    ),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+      child: child!,
+    ),
+  );
+  if (picked == null) return null;
+  final hour = '${picked.hour}'.padLeft(2, '0');
+  return '$hour:${'${picked.minute}'.padLeft(2, '0')}';
+}
+
 /// Khung chung của các biểu mẫu sức khỏe: tiêu đề, báo lỗi, nút Đóng và Lưu.
 class HealthSheet extends StatefulWidget {
   final String title;

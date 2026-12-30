@@ -8,6 +8,7 @@ use tokio::sync::{broadcast, Mutex, RwLock};
 use uuid::Uuid;
 
 use crate::automation;
+use crate::services::care_watch::CareWatch;
 use crate::services::login_guard::LoginGuard;
 
 pub type SqlPool = Pool<ConnectionManager>;
@@ -21,5 +22,6 @@ pub struct AppState {
     pub latest_sensor: RwLock<HashMap<Uuid, serde_json::Value>>,
     /// Trạng thái kích hoạt của các luật tự động hóa theo cảm biến.
     pub rule_phases: Mutex<automation::RulePhases>,
+    pub care_watch: Mutex<CareWatch>,
     pub login_guard: LoginGuard,
 }
