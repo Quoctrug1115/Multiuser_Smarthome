@@ -7,6 +7,7 @@ pub mod health_access;
 pub mod health_alerts;
 pub mod health_rules;
 pub mod login_guard;
+pub mod mailer;
 pub mod measure;
 pub mod medication;
 pub mod push;

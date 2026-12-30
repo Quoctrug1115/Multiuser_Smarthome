@@ -11,6 +11,7 @@ use uuid::Uuid;
 use crate::automation;
 use crate::services::care_watch::CareWatch;
 use crate::services::login_guard::LoginGuard;
+use crate::services::mailer::Mailer;
 use crate::services::measure::MeasureBoard;
 use crate::services::push::Push;
 
@@ -29,4 +30,6 @@ pub struct AppState {
     pub login_guard: LoginGuard,
     /// None khi chưa cấu hình Firebase.
     pub push: Option<Arc<Push>>,
+    /// None khi chưa cấu hình SMTP.
+    pub mailer: Option<Mailer>,
 }

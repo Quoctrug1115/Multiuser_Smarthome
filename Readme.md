@@ -22,7 +22,7 @@ Dự án gồm 4 thành phần chính:
 - **Đa hộ gia đình (Multi-tenant) & Phân quyền (RBAC)**:
   - Người dùng đăng ký mới tự động trở thành **Chủ nhà (`Owner`)** với không gian dữ liệu độc lập (`owner_id`).
   - Chủ nhà / Quản trị phụ (`Admin`) có thể tạo và quản lý tài khoản thành viên (`Admin`, `Member`, `Guest`), hỗ trợ nhập/xuất danh sách tài khoản bằng file Excel (`.xlsx`).
-  - Hỗ trợ khôi phục mật khẩu qua mã xác nhận OTP 6 chữ số (`/auth/forgot-password` & `/auth/reset-password`).
+  - Hỗ trợ khôi phục mật khẩu qua mã xác nhận OTP 6 chữ số, gửi qua email khi đã cấu hình SMTP (Bước 2).
 - **Quản lý Không gian & Thiết bị IoT**:
   - Phân cấp **Ngôi nhà (`houses`) → Phòng (`rooms`) → Thiết bị (`devices`)**.
   - **MQTT Discovery**: Tự động quét và nhận diện thiết bị ESP32 đang online qua topic `smarthome/discovery`.
@@ -176,7 +176,14 @@ smarthome/
    ALLOWED_CHIP_IDS=QTRUNG000001
    # Bật khi mở ra internet: mã OTP chỉ in ở terminal backend
    # APP_ENV=production
+
+   # Gửi mã OTP đặt lại mật khẩu qua email (tùy chọn). Có đủ thì mã chỉ đi qua email.
+   # SMTP_HOST=smtp.gmail.com
+   # SMTP_PORT=587
+   # SMTP_USER=<email dùng để gửi>
+   # SMTP_PASS='<mật khẩu ứng dụng>'
    ```
+   Với Gmail, `SMTP_PASS` là **mật khẩu ứng dụng** 16 ký tự, không phải mật khẩu đăng nhập: bật xác minh 2 bước cho tài khoản Google rồi tạo tại https://myaccount.google.com/apppasswords. Nên dùng một email riêng cho việc này. Mỗi tài khoản chỉ xin được 1 mã mỗi phút và 5 mã mỗi giờ.
 3. Tạo broker MQTT riêng (chỉ cần một lần):
    ```bash
    bash mosquitto/setup.sh

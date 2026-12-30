@@ -560,6 +560,27 @@ pub async fn forgot_password(
             .into_response();
     }
 
+    // Mỗi lần yêu cầu là một email, nên phải giới hạn để không ai dùng nó quấy rối người khác
+    if state.mailer.is_some() {
+        match recent_requests(&mut conn, user_id).await {
+            Ok((0, hour)) if hour < MAX_OTP_EMAILS_PER_HOUR => {}
+            Ok(_) => {
+                return (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    Json(json!({ "error": "Vừa gửi mã tới email này. Hãy xem hộp thư, hoặc thử lại sau ít phút." })),
+                )
+                    .into_response();
+            }
+            Err(e) => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "error": format!("Lỗi kiểm tra yêu cầu: {}", e) })),
+                )
+                    .into_response();
+            }
+        }
+    }
+
     let otp_num = (Uuid::new_v4().as_u128() % 900_000 + 100_000) as u32;
     let otp_code = format!("{:06}", otp_num);
 
@@ -605,6 +626,27 @@ pub async fn forgot_password(
             .into_response();
     }
 
+    if let Some(mailer) = &state.mailer {
+        if let Err(e) = mailer.send_otp(&email, &otp_code, 15).await {
+            eprintln!("❌ [MAIL] Không gửi được mã đặt lại mật khẩu: {}", e);
+            // Bỏ mã chưa gửi được để người dùng thử lại ngay
+            let mut q = Query::new("DELETE FROM dbo.password_resets WHERE id = @P1");
+            q.bind(reset_id);
+            let _ = q.execute(&mut conn).await;
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": "Không gửi được email. Vui lòng thử lại sau." })),
+            )
+                .into_response();
+        }
+        let body = json!({
+            "message": "Đã gửi mã OTP gồm 6 chữ số tới email này (hiệu lực 15 phút). Nếu chưa thấy, hãy xem mục thư rác.",
+            "expires_in_minutes": 15,
+            "sent_by_email": true
+        });
+        return (StatusCode::OK, Json(body)).into_response();
+    }
+
     println!(
         "🔑 [FORGOT PASSWORD] Mã OTP khôi phục cho {} là: {} (hết hạn sau 15 phút)",
         email, otp_code
@@ -627,6 +669,27 @@ pub async fn forgot_password(
     }
 
     (StatusCode::OK, Json(body)).into_response()
+}
+
+const MAX_OTP_EMAILS_PER_HOUR: i32 = 5;
+
+/// Số mã đã tạo cho một người trong một phút và trong một giờ gần đây.
+async fn recent_requests(
+    conn: &mut bb8::PooledConnection<'_, bb8_tiberius::ConnectionManager>,
+    user_id: Uuid,
+) -> Result<(i32, i32), tiberius::error::Error> {
+    let mut q = Query::new(
+        r#"
+        SELECT COUNT(CASE WHEN created_at > DATEADD(SECOND, -60, SYSDATETIMEOFFSET()) THEN 1 END) AS last_minute,
+               COUNT(*) AS last_hour
+        FROM dbo.password_resets
+        WHERE user_id = @P1 AND created_at > DATEADD(HOUR, -1, SYSDATETIMEOFFSET())
+        "#,
+    );
+    q.bind(user_id);
+    let row = q.query(conn).await?.into_row().await?;
+    let count = |name: &str| row.as_ref().and_then(|r| r.get::<i32, _>(name)).unwrap_or(0);
+    Ok((count("last_minute"), count("last_hour")))
 }
 
 // POST /api/v1/auth/reset-password

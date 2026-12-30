@@ -29,6 +29,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     services::auth_service::init_jwt_secret()?;
     let push = services::push::Push::from_env()?.map(Arc::new);
+    let mailer = services::mailer::Mailer::from_env()?;
     let db_pool = db::pool::connect().await?;
     db::schema::ensure_schema(&db_pool).await;
     db::health_schema::ensure_health_schema(&db_pool).await;
@@ -48,6 +49,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         measures: Default::default(),
         login_guard: Default::default(),
         push,
+        mailer,
     });
 
     // Các luồng chạy nền

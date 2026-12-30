@@ -43,9 +43,11 @@ export function ForgotPasswordForm({ initialEmail, onBack, onDone }: ForgotPassw
     try {
       if (step === 1) {
         const data = await post('forgot-password', { email: email.trim() });
-        // Backend chỉ trả mã khi chạy trong mạng nội bộ; còn lại xem mã ở terminal backend
+        // Chưa cấu hình email: backend trả mã khi chạy trong mạng nội bộ, còn lại xem ở terminal
         setNotice(
-          data.dev_otp
+          data.sent_by_email
+            ? data.message
+            : data.dev_otp
             ? `Mã OTP kiểm thử: ${data.dev_otp} (hiệu lực 15 phút).`
             : 'Mã OTP đã được tạo, hiệu lực 15 phút. Hãy hỏi người quản trị máy chủ để lấy mã.'
         );
