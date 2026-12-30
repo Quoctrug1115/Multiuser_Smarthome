@@ -87,15 +87,10 @@ class _HomeScreenState extends State<HomeScreen> {
       if (raw is Map) {
         final data = raw['data'] is Map ? raw['data'] as Map : raw;
         setState(() {
-          if (data['temperature'] != null) {
-            _temperature = (data['temperature'] as num).toDouble();
-          }
-          if (data['humidity'] != null) {
-            _humidity = (data['humidity'] as num).toDouble();
-          }
-          if (data['lux'] != null || data['light'] != null) {
-            _lux = ((data['lux'] ?? data['light']) as num).toDouble();
-          }
+          // Cảm biến lỗi gửi null: hiện "--" thay vì giữ số cũ
+          _temperature = (data['temperature'] as num?)?.toDouble();
+          _humidity = (data['humidity'] as num?)?.toDouble();
+          _lux = ((data['lux'] ?? data['light']) as num?)?.toDouble();
           if (data['motion'] != null || data['motion_detected'] != null) {
             final m = data['motion'] ?? data['motion_detected'];
             _motionDetected = m == true || m == 1 || m.toString() == '1';

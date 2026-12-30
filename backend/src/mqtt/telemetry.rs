@@ -26,12 +26,6 @@ pub async fn handle_telemetry(state: &Arc<AppState>, publish: &Publish) {
                 .or_else(|| raw_json.get("pir"))
                 .and_then(|v| v.as_bool().or_else(|| v.as_i64().map(|n| n > 0))),
         };
-        // Giao diện cần đủ bốn chỉ số nên điền giá trị mặc định khi thiếu
-        let temperature = reading.temperature.unwrap_or(0.0);
-        let humidity = reading.humidity.unwrap_or(0.0);
-        let lux = reading.lux.unwrap_or(450.0) as i32;
-        let motion = reading.motion.unwrap_or(false);
-
         let sensor_owners = if let Some(chip_id) = extract_chip_id(&publish.topic) {
             let owners = resolve_chip_owners(&state.db_pool, &chip_id).await;
             // Bỏ số liệu của chip lạ, không để ghi đè số liệu cảm biến của nhà mình
@@ -54,10 +48,11 @@ pub async fn handle_telemetry(state: &Arc<AppState>, publish: &Publish) {
                 "topic": publish.topic,
                 "owner_id": sensor_owners.first().cloned(),
                 "owner_ids": sensor_owners,
-                "temperature": temperature,
-                "humidity": humidity,
-                "lux": lux,
-                "motion": motion
+                // Cảm biến hỏng hoặc không có thì gửi null để giao diện hiện "--", không bịa số
+                "temperature": reading.temperature,
+                "humidity": reading.humidity,
+                "lux": reading.lux.map(|v| v as i32),
+                "motion": reading.motion
             }
         });
         // Lưu cache chỉ số gần nhất để client mới/F5 nhận được ngay lập tức
@@ -79,11 +74,13 @@ pub async fn handle_telemetry(state: &Arc<AppState>, publish: &Publish) {
             });
         }
 
-        let pool = state.db_pool.clone();
-        let topic = publish.topic.clone();
-        tokio::spawn(async move {
-            save_temperature_sample(&pool, &topic, &sensor_owner_uuids, temperature).await;
-        });
+        if let Some(temperature) = reading.temperature {
+            let pool = state.db_pool.clone();
+            let topic = publish.topic.clone();
+            tokio::spawn(async move {
+                save_temperature_sample(&pool, &topic, &sensor_owner_uuids, temperature).await;
+            });
+        }
     }
 }
 

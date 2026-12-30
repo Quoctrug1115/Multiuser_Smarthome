@@ -1,0 +1,10 @@
+# Sửa file này xong phải chạy lại mosquitto/setup.sh.
+
+# Tài khoản của backend: đọc và ghi mọi topic của dự án
+user backend
+topic readwrite smarthome/#
+
+# Mỗi ESP32 đăng nhập bằng mã chip (%u) và chỉ dùng được topic của chính nó
+pattern readwrite smarthome/%u/#
+pattern write smarthome/discovery
+pattern read smarthome/discovery/request

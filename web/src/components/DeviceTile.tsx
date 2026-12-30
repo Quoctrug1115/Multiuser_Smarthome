@@ -42,7 +42,7 @@ export function DeviceTile({ device: dev, sensorData, onToggle, detailed, action
         {dev.device_type === 'sensor' && (
           <p className="mt-2 text-[0.8125rem] font-semibold">
             {sensorData
-              ? `${sensorData.temperature.toFixed(1)}°C • ${sensorData.humidity.toFixed(0)}% • ${sensorData.lux} Lux${
+              ? `${sensorData.temperature?.toFixed(1) ?? '--'}°C • ${sensorData.humidity?.toFixed(0) ?? '--'}% • ${sensorData.lux ?? '--'} Lux${
                   detailed ? ` • ${sensorData.motion ? 'Có người' : 'Yên tĩnh'}` : ''
                 }`
               : 'Đang chờ gói tin MQTT...'}

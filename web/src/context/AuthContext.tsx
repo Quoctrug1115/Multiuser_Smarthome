@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState } from 'react';
 import type { UserProfile } from '../types/smarthome';
-import { API_BASE } from '../utils/api';
+import { API_BASE, getAuthHeaders } from '../utils/api';
 
 interface AuthContextValue {
   currentUser: UserProfile | null;
@@ -82,6 +82,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
+    // Hủy phiên ở máy chủ; mất mạng thì vẫn đăng xuất trên máy này
+    if (localStorage.getItem('token')) {
+      fetch(`${API_BASE}/auth/logout`, { method: 'POST', headers: getAuthHeaders() }).catch(() => {});
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('smarthome_user');
     setCurrentUser(null);

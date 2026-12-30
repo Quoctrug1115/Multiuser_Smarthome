@@ -91,12 +91,14 @@ export function useSmartHomeSocket({
               if (!isSameTenant(msg.data, tenantId)) {
                 return;
               }
-              setSensorData((prev) => ({
-                temperature: Number(msg.data.temperature ?? prev?.temperature ?? 0),
-                humidity: Number(msg.data.humidity ?? prev?.humidity ?? 0),
-                lux: Number(msg.data.lux ?? prev?.lux ?? 0),
-                motion: Boolean(msg.data.motion ?? prev?.motion ?? false),
-              }));
+              // Cảm biến lỗi gửi null: hiện "--" thay vì giữ số cũ
+              const reading = (value: unknown) => (typeof value === 'number' ? value : null);
+              setSensorData({
+                temperature: reading(msg.data.temperature),
+                humidity: reading(msg.data.humidity),
+                lux: reading(msg.data.lux),
+                motion: Boolean(msg.data.motion),
+              });
             } else if (msg.type === 'DEVICE_UPDATE' && msg.data) {
               if (!isSameTenant(msg.data, tenantId)) {
                 return;

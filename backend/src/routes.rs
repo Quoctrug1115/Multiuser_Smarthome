@@ -23,6 +23,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/ws", get(ws::socket::ws_handler))
         .route("/api/v1/auth/login", post(auth_controller::login))
         .route("/api/v1/auth/register", post(auth_controller::register))
+        .route("/api/v1/auth/logout", post(auth_controller::logout))
         .route("/api/v1/auth/me", get(auth_controller::me))
         .route(
             "/api/v1/auth/forgot-password",

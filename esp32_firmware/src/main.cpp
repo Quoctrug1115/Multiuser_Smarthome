@@ -4,27 +4,38 @@
 #include <DHT.h>
 #include <ArduinoJson.h>
 
+#if !__has_include("secrets.h")
+#error "Thiếu include/secrets.h: chạy `bash backend/mosquitto/setup.sh` để tạo"
+#endif
+#include "secrets.h"
+
 // ============================================================================
 // 1. CẤU HÌNH WIFI & MQTT BROKER
 // ============================================================================
-const char* WIFI_SSID     = "Wokwi-GUEST";
-const char* WIFI_PASSWORD = "";
-
-const char* MQTT_BROKER   = "broker.emqx.io";
-const int   MQTT_PORT     = 1883;
-const char* CHIP_ID       = "QTRUNG000001";
+// Mã chip và mật khẩu nằm trong include/secrets.h (không đưa lên git)
+#if REAL_HARDWARE
+const char* WIFI_NAME   = WIFI_SSID;
+const char* WIFI_PASS   = WIFI_PASSWORD;
+const char* MQTT_BROKER = MQTT_HOST_LAN;
+#else
+// Wokwi: host.wokwi.internal là máy tính đang chạy mô phỏng
+const char* WIFI_NAME   = "Wokwi-GUEST";
+const char* WIFI_PASS   = "";
+const char* MQTT_BROKER = "host.wokwi.internal";
+#endif
+const int   MQTT_PORT   = 1883;
 
 // Các topic chuẩn đồng bộ với Backend Rust (backend/src/main.rs)
-const char* TOPIC_LIGHT_BASE    = "smarthome/QTRUNG000001/light";
-const char* TOPIC_LIGHT_CTRL    = "smarthome/QTRUNG000001/light/control";
-const char* TOPIC_LIGHT_STATE   = "smarthome/QTRUNG000001/light/state";
+const char* TOPIC_LIGHT_BASE    = "smarthome/" CHIP_ID "/light";
+const char* TOPIC_LIGHT_CTRL    = "smarthome/" CHIP_ID "/light/control";
+const char* TOPIC_LIGHT_STATE   = "smarthome/" CHIP_ID "/light/state";
 
-const char* TOPIC_FAN_BASE      = "smarthome/QTRUNG000001/fan";
-const char* TOPIC_FAN_CTRL      = "smarthome/QTRUNG000001/fan/control";
-const char* TOPIC_FAN_STATE     = "smarthome/QTRUNG000001/fan/state";
+const char* TOPIC_FAN_BASE      = "smarthome/" CHIP_ID "/fan";
+const char* TOPIC_FAN_CTRL      = "smarthome/" CHIP_ID "/fan/control";
+const char* TOPIC_FAN_STATE     = "smarthome/" CHIP_ID "/fan/state";
 
-const char* TOPIC_TELEMETRY     = "smarthome/QTRUNG000001/telemetry";
-const char* TOPIC_AVAIL         = "smarthome/QTRUNG000001/availability";
+const char* TOPIC_TELEMETRY     = "smarthome/" CHIP_ID "/telemetry";
+const char* TOPIC_AVAIL         = "smarthome/" CHIP_ID "/availability";
 const char* TOPIC_DISCOVERY     = "smarthome/discovery";
 const char* TOPIC_DISCOVERY_REQ = "smarthome/discovery/request";
 
@@ -174,7 +185,7 @@ void connectWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
 
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.begin(WIFI_NAME, WIFI_PASS);
   Serial.print("Đang kết nối WiFi");
   while (WiFi.status() != WL_CONNECTED) {
     delay(300);
@@ -193,7 +204,7 @@ void ensureMqttConnected() {
   String clientId = String("esp32_") + CHIP_ID + "_" + String((uint32_t)esp_random(), HEX);
 
   // Đăng ký Last Will & Testament (LWT): tự gửi OFFLINE nếu mất kết nối đột ngột
-  if (mqttClient.connect(clientId.c_str(), nullptr, nullptr, TOPIC_AVAIL, 1, true, "OFFLINE")) {
+  if (mqttClient.connect(clientId.c_str(), CHIP_ID, MQTT_PASSWORD, TOPIC_AVAIL, 1, true, "OFFLINE")) {
     Serial.println("✅ Đã kết nối MQTT Broker!");
 
     // Báo trạng thái ONLINE (retained)
@@ -261,16 +272,15 @@ void publishTelemetry(bool motionDetected) {
 
   float temp = dht.readTemperature();
   float hum  = dht.readHumidity();
-  if (isnan(temp)) temp = 25.0;
-  if (isnan(hum))  hum  = 60.0;
 
   // Trên Wokwi photoresistor: càng sáng thì giá trị ADC càng thấp
   int rawLdr = analogRead(LDR_PIN);
   int lux    = constrain(map(rawLdr, 4095, 0, 0, 1000), 0, 1000);
 
   StaticJsonDocument<256> doc;
-  doc["temperature"] = round(temp * 10.0) / 10.0;
-  doc["humidity"]    = round(hum * 10.0) / 10.0;
+  // Cảm biến lỗi thì bỏ trống, không gửi số giả: phòng quá nóng sẽ bị bỏ sót
+  if (!isnan(temp)) doc["temperature"] = round(temp * 10.0) / 10.0;
+  if (!isnan(hum))  doc["humidity"]    = round(hum * 10.0) / 10.0;
   doc["lux"]         = lux;
   doc["motion"]      = motionDetected;
 

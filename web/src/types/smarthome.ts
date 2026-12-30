@@ -99,9 +99,10 @@ export interface EnergyState {
 }
 
 export interface SensorData {
-  temperature: number;
-  humidity: number;
-  lux: number;
+  /** null khi cảm biến lỗi hoặc không có. */
+  temperature: number | null;
+  humidity: number | null;
+  lux: number | null;
   motion: boolean;
 }
 

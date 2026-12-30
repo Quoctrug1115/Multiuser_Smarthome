@@ -1,17 +1,21 @@
 use axum::{
-    extract::State,
-    http::StatusCode,
+    extract::{ConnectInfo, State},
+    http::{HeaderMap, StatusCode},
     response::IntoResponse,
     Json,
 };
 use serde::Deserialize;
 use serde_json::json;
+use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Instant;
 use tiberius::Query;
 use uuid::Uuid;
 
 use crate::models::user::Claims;
 use crate::services::auth_service::{create_jwt, hash_password, verify_password};
+use crate::services::login_guard::client_ip;
+use crate::services::session::{create_session, delete_session};
 use crate::{AppState, SqlPool};
 
 #[derive(Deserialize)]
@@ -194,21 +198,16 @@ pub async fn register(
             .into_response();
     }
 
-    let session_id = Uuid::new_v4();
-    let session_id_str = session_id.to_string();
-
-    {
-        let mut insert_sess_q = Query::new(
-            r#"
-            INSERT INTO dbo.user_sessions (id, user_id, token_hash, expires_at, created_at)
-            VALUES (@P1, @P2, @P3, DATEADD(DAY, 7, SYSDATETIMEOFFSET()), SYSDATETIMEOFFSET())
-            "#,
-        );
-        insert_sess_q.bind(session_id);
-        insert_sess_q.bind(user_id);
-        insert_sess_q.bind(&session_id_str);
-        let _ = insert_sess_q.execute(&mut conn).await;
-    }
+    let session_id = match create_session(&state.db_pool, user_id).await {
+        Ok(id) => id,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("Lỗi tạo phiên đăng nhập: {}", e) })),
+            )
+                .into_response();
+        }
+    };
 
     let token = match create_jwt(user_id, session_id, &email, &canonical_role) {
         Ok(t) => t,
@@ -241,6 +240,8 @@ pub async fn register(
 // POST /api/v1/auth/login
 pub async fn login(
     State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Json(payload): Json<LoginPayload>,
 ) -> impl IntoResponse {
     ensure_auth_schema(&state.db_pool).await;
@@ -250,6 +251,16 @@ pub async fn login(
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Vui lòng nhập đầy đủ email và mật khẩu" })),
+        )
+            .into_response();
+    }
+
+    let ip = client_ip(peer.ip(), &headers);
+    if let Some(wait) = state.login_guard.wait_time(email, ip, Instant::now()) {
+        let minutes = wait.as_secs().div_ceil(60).max(1);
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({ "error": format!("Nhập sai quá nhiều lần. Vui lòng thử lại sau {} phút.", minutes) })),
         )
             .into_response();
     }
@@ -296,6 +307,7 @@ pub async fn login(
     let row = match user_row {
         Ok(Some(r)) => r,
         Ok(None) => {
+            state.login_guard.record_failure(email, ip, Instant::now());
             return (
                 StatusCode::UNAUTHORIZED,
                 Json(json!({ "error": "Email hoặc mật khẩu không chính xác" })),
@@ -322,12 +334,15 @@ pub async fn login(
 
     let password_hash = row.get::<&str, _>("password_hash").unwrap_or("");
     if !verify_password(&payload.password, password_hash) {
+        state.login_guard.record_failure(email, ip, Instant::now());
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({ "error": "Email hoặc mật khẩu không chính xác" })),
         )
             .into_response();
     }
+
+    state.login_guard.clear(email, ip);
 
     let Some(user_id) = row.get::<Uuid, _>("id") else {
         return (
@@ -341,21 +356,16 @@ pub async fn login(
     let owner_id: Option<Uuid> = row.get::<Uuid, _>("owner_id");
     let role_name = row.get::<&str, _>("role_name").unwrap_or("Member").to_string();
 
-    let session_id = Uuid::new_v4();
-    let session_id_str = session_id.to_string();
-
-    {
-        let mut insert_sess_q = Query::new(
-            r#"
-            INSERT INTO dbo.user_sessions (id, user_id, token_hash, expires_at, created_at)
-            VALUES (@P1, @P2, @P3, DATEADD(DAY, 7, SYSDATETIMEOFFSET()), SYSDATETIMEOFFSET())
-            "#,
-        );
-        insert_sess_q.bind(session_id);
-        insert_sess_q.bind(user_id);
-        insert_sess_q.bind(&session_id_str);
-        let _ = insert_sess_q.execute(&mut conn).await;
-    }
+    let session_id = match create_session(&state.db_pool, user_id).await {
+        Ok(id) => id,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("Lỗi tạo phiên đăng nhập: {}", e) })),
+            )
+                .into_response();
+        }
+    };
 
     let token = match create_jwt(user_id, session_id, &user_email, &role_name) {
         Ok(t) => t,
@@ -383,6 +393,19 @@ pub async fn login(
         })),
     )
         .into_response()
+}
+
+// POST /api/v1/auth/logout
+/// Hủy phiên ở máy chủ, để token còn lưu ở đâu đó cũng không dùng lại được.
+pub async fn logout(claims: Claims, State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    match delete_session(&state.db_pool, claims.session_id).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Lỗi đăng xuất: {}", e) })),
+        )
+            .into_response(),
+    }
 }
 
 // GET /api/v1/auth/me
@@ -464,7 +487,7 @@ pub async fn me(
 // POST /api/v1/auth/forgot-password
 pub async fn forgot_password(
     State(state): State<Arc<AppState>>,
-    headers: axum::http::HeaderMap,
+    headers: HeaderMap,
     Json(payload): Json<ForgotPasswordPayload>,
 ) -> impl IntoResponse {
     ensure_auth_schema(&state.db_pool).await;

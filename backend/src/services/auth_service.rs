@@ -7,10 +7,12 @@ use axum::{
     http::{header, request::Parts, StatusCode},
 };
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use uuid::Uuid;
 
 use crate::models::user::Claims;
+use crate::services::session::active_role;
+use crate::AppState;
 
 static JWT_SECRET: OnceLock<Vec<u8>> = OnceLock::new();
 
@@ -87,13 +89,14 @@ pub fn decode_jwt(token: &str) -> Option<Claims> {
     .map(|data| data.claims)
 }
 
-impl<S> FromRequestParts<S> for Claims
-where
-    S: Send + Sync,
-{
+/// Token đúng chữ ký vẫn bị từ chối khi đã đăng xuất, đổi mật khẩu, bị khóa hoặc bị xóa tài khoản.
+impl FromRequestParts<Arc<AppState>> for Claims {
     type Rejection = (StatusCode, &'static str);
 
-    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &Arc<AppState>,
+    ) -> Result<Self, Self::Rejection> {
         let auth_header = parts
             .headers
             .get(header::AUTHORIZATION)
@@ -106,7 +109,22 @@ where
             .filter(|t| !t.is_empty())
             .ok_or((StatusCode::UNAUTHORIZED, "Invalid Bearer Token"))?;
 
-        decode_jwt(token).ok_or((StatusCode::UNAUTHORIZED, "Token is invalid or expired"))
+        const EXPIRED: (StatusCode, &str) =
+            (StatusCode::UNAUTHORIZED, "Token is invalid or expired");
+        let mut claims = decode_jwt(token).ok_or(EXPIRED)?;
+        match active_role(&state.db_pool, &claims).await {
+            Ok(Some(role)) => {
+                // Vai trò có thể đã đổi sau khi cấp token
+                claims.role_name = role;
+                Ok(claims)
+            }
+            Ok(None) => Err(EXPIRED),
+            // Lỗi CSDL không phải hết phiên, để app không đăng xuất người dùng
+            Err(e) => {
+                eprintln!("❌ [AUTH] Không kiểm tra được phiên: {}", e);
+                Err((StatusCode::SERVICE_UNAVAILABLE, "Database is unavailable"))
+            }
+        }
     }
 }
 

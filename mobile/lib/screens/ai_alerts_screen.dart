@@ -113,9 +113,9 @@ class _AiAlertsScreenState extends State<AiAlertsScreen> {
       final lux = ((data['lux'] ?? data['light']) as num?)?.toDouble();
 
       setState(() {
-        if (temp != null) _liveTemp = temp;
-        if (hum != null) _liveHumidity = hum;
-        if (lux != null) _liveLux = lux;
+        _liveTemp = temp;
+        _liveHumidity = hum;
+        _liveLux = lux;
       });
 
       if (temp != null) {

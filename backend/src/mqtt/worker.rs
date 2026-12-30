@@ -9,9 +9,17 @@ use uuid::Uuid;
 use super::{availability, discovery, state_sync, telemetry};
 use crate::AppState;
 
+/// Broker không có giá trị mặc định: trên broker công cộng ai biết topic cũng bật/tắt được thiết bị.
+fn require_env(name: &str, value: Option<String>) -> Result<String, String> {
+    value.filter(|v| !v.trim().is_empty()).ok_or_else(|| {
+        format!("Thiếu {name} trong backend/.env: hãy chạy `bash mosquitto/setup.sh` trong thư mục backend để tạo broker riêng")
+    })
+}
+
 /// Tạo client theo biến môi trường MQTT_HOST, MQTT_PORT, MQTT_USER, MQTT_PASS.
-pub fn connect() -> (AsyncClient, EventLoop) {
-    let mqtt_host = std::env::var("MQTT_HOST").unwrap_or_else(|_| "broker.emqx.io".to_string());
+pub fn connect() -> Result<(AsyncClient, EventLoop), String> {
+    let env = |name: &str| require_env(name, std::env::var(name).ok());
+    let (mqtt_host, user, pass) = (env("MQTT_HOST")?, env("MQTT_USER")?, env("MQTT_PASS")?);
     let mqtt_port: u16 = std::env::var("MQTT_PORT")
         .unwrap_or_else(|_| "1883".to_string())
         .parse()
@@ -20,18 +28,14 @@ pub fn connect() -> (AsyncClient, EventLoop) {
     let client_id = format!("rust_axum_hub_{}", &Uuid::new_v4().to_string()[..8]);
     let mut mqttoptions = MqttOptions::new(client_id, &mqtt_host, mqtt_port);
     mqttoptions.set_keep_alive(Duration::from_secs(15));
-    if let (Ok(user), Ok(pass)) = (std::env::var("MQTT_USER"), std::env::var("MQTT_PASS")) {
-        if !user.is_empty() {
-            mqttoptions.set_credentials(user, pass);
-        }
-    }
+    mqttoptions.set_credentials(user, pass);
 
     // [FIX #2] KHÔNG subscribe trước vòng lặp: rumqttc (clean_session = true) sẽ mất toàn bộ
     // subscription sau mỗi lần reconnect. Việc subscribe thực hiện mỗi khi nhận ConnAck trong `start`.
     let connection = AsyncClient::new(mqttoptions, 50);
     println!("MQTT Worker sẽ kết nối tới {}:{}", mqtt_host, mqtt_port);
 
-    connection
+    Ok(connection)
 }
 
 /// Luồng MQTT Worker: state ACK, availability (LWT), discovery, telemetry.
@@ -87,4 +91,16 @@ fn subscribe_all(client: &AsyncClient) {
     }
     // [FIX #7] Yêu cầu mọi ESP32 đang online báo danh lại (discovery không retain)
     let _ = client.try_publish("smarthome/discovery/request", QoS::AtMostOnce, false, "1");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::require_env;
+
+    #[test]
+    fn thieu_cau_hinh_broker_thi_bao_loi() {
+        assert!(require_env("MQTT_USER", None).unwrap_err().contains("MQTT_USER"));
+        assert!(require_env("MQTT_PASS", Some(" ".into())).is_err());
+        assert_eq!(require_env("MQTT_HOST", Some("127.0.0.1".into())).unwrap(), "127.0.0.1");
+    }
 }

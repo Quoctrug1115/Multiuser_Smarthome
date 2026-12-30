@@ -1,12 +1,16 @@
 services:
   mosquitto:
-    image: eclipse-mosquitto:latest
+    image: eclipse-mosquitto:2
     container_name: smarthome_mqtt
+    restart: unless-stopped
     ports:
-      - "1883:1883"
-      - "9001:9001"
+      # Chỉ mở trên IPv4 của mạng nhà. Không mở cổng này ra internet: MQTT ở đây không mã hóa.
+      - "0.0.0.0:1883:1883"
     volumes:
-      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt_auth:/mosquitto/auth
 
 volumes:
-  mssqldata:
+  mqtt_auth:
+    name: smarthome_mqtt_auth
+    external: true # do mosquitto/setup.sh tạo; chưa chạy script thì broker không khởi động

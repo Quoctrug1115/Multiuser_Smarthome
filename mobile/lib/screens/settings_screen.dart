@@ -383,7 +383,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               onPressed: () {
                 wsService.disconnect();
-                apiService.logout();
+                apiService.signOut();
                 Navigator.pushNamedAndRemoveUntil(
                   context,
                   '/login',

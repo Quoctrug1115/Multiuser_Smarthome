@@ -32,7 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     db::schema::ensure_schema(&db_pool).await;
 
     let (tx, _rx) = broadcast::channel::<String>(100);
-    let (mqtt_client, eventloop) = mqtt::worker::connect();
+    let (mqtt_client, eventloop) = mqtt::worker::connect()?;
 
     let state = Arc::new(AppState {
         db_pool,
@@ -41,6 +41,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         discovered_devices: RwLock::new(HashMap::new()),
         latest_sensor: RwLock::new(HashMap::new()),
         rule_phases: Mutex::new(HashMap::new()),
+        login_guard: Default::default(),
     });
 
     // Các luồng chạy nền
@@ -58,7 +59,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Server đang lắng nghe tại http://{}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    axum::serve(listener, routes::build_router(state)).await?;
+    axum::serve(
+        listener,
+        routes::build_router(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
 
     Ok(())
 }

@@ -11,19 +11,26 @@ use axum::{
 use rumqttc::QoS;
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use crate::services::auth_service::decode_jwt;
 use crate::services::device_log::{log_device_event, MANUAL_CONTROL};
 use crate::services::rbac_service::can_control_device;
+use crate::services::session::active_role;
+use crate::models::user::Claims;
 use crate::{AppState, SqlPool};
 
+/// Kết nối đang mở cũng phải ngắt khi phiên bị hủy hoặc tài khoản bị khóa.
+const SESSION_CHECK: Duration = Duration::from_secs(60);
+
 /// Người dùng của một kết nối WebSocket.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct WsUser {
     id: Uuid,
     tenant: Uuid,
+    claims: Claims,
 }
 
 /// Tenant = owner_id của user (Owner thì tenant chính là id của mình).
@@ -36,10 +43,19 @@ async fn resolve_ws_tenant(pool: &SqlPool, user_id: Uuid) -> Option<Uuid> {
 }
 
 /// Chỉ gửi sự kiện ghi rõ thuộc hộ của người nhận. Sự kiện không ghi chủ hộ thì không gửi cho ai.
-fn event_visible_to(msg: &str, tenant: Uuid) -> bool {
+/// Sự kiện có `user_ids` là chuyện riêng (sức khỏe): chỉ những người đó nhận, kể cả khi cùng hộ.
+fn event_visible_to(msg: &str, tenant: Uuid, user_id: Uuid) -> bool {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(msg) else {
         return false;
     };
+    if let Some(users) = v.get("data").and_then(|d| d.get("user_ids")) {
+        let user_str = user_id.to_string();
+        return users.as_array().is_some_and(|list| {
+            list.iter()
+                .filter_map(|u| u.as_str())
+                .any(|u| u.eq_ignore_ascii_case(&user_str))
+        });
+    }
     let tenant_str = tenant.to_string();
     if let Some(owners) = v
         .get("data")
@@ -76,12 +92,16 @@ pub async fn ws_handler(
         )
             .into_response();
     };
+    if !matches!(active_role(&state.db_pool, &claims).await, Ok(Some(_))) {
+        return (StatusCode::UNAUTHORIZED, "Phiên đăng nhập đã hết hạn").into_response();
+    }
     let Some(tenant) = resolve_ws_tenant(&state.db_pool, claims.sub).await else {
         return (StatusCode::UNAUTHORIZED, "Tài khoản không tồn tại").into_response();
     };
     let user = WsUser {
         id: claims.sub,
         tenant,
+        claims,
     };
 
     ws.on_upgrade(move |socket| handle_socket(socket, state, user))
@@ -95,13 +115,22 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>, user: WsUser
         let _ = socket.send(Message::Text(sensor.to_string().into())).await;
     }
 
+    let mut session_check = tokio::time::interval(SESSION_CHECK);
+    session_check.tick().await; // lần đầu trả về ngay, phiên vừa được kiểm tra khi kết nối
+
     loop {
         tokio::select! {
+            _ = session_check.tick() => {
+                // Lỗi CSDL tạm thời thì giữ kết nối, lần sau kiểm tra lại
+                if matches!(active_role(&state.db_pool, &user.claims).await, Ok(None)) {
+                    break;
+                }
+            }
             // Server -> Client: chỉ gửi sự kiện thuộc đúng hộ gia đình
             res = rx.recv() => {
                 match res {
                     Ok(msg) => {
-                        if !event_visible_to(&msg, user.tenant) {
+                        if !event_visible_to(&msg, user.tenant, user.id) {
                             continue;
                         }
                         if socket.send(Message::Text(msg.into())).await.is_err() {
@@ -190,16 +219,18 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>, user: WsUser
 mod tests {
     use super::*;
 
+    const ANY: Uuid = Uuid::nil();
+
     #[test]
     fn su_kien_chi_den_dung_ho() {
         let (mine, other) = (Uuid::new_v4(), Uuid::new_v4());
         let one = serde_json::json!({ "data": { "owner_id": mine } }).to_string();
-        assert!(event_visible_to(&one, mine));
-        assert!(!event_visible_to(&one, other));
+        assert!(event_visible_to(&one, mine, ANY));
+        assert!(!event_visible_to(&one, other, ANY));
 
         let many = serde_json::json!({ "data": { "owner_ids": [mine, other] } }).to_string();
-        assert!(event_visible_to(&many, other));
-        assert!(!event_visible_to(&many, Uuid::new_v4()));
+        assert!(event_visible_to(&many, other, ANY));
+        assert!(!event_visible_to(&many, Uuid::new_v4(), ANY));
     }
 
     #[test]
@@ -210,7 +241,18 @@ mod tests {
             r#"{"type":"AI_ALERT","data":{}}"#,
             "không phải json",
         ] {
-            assert!(!event_visible_to(msg, tenant), "{msg}");
+            assert!(!event_visible_to(msg, tenant, ANY), "{msg}");
         }
+    }
+
+    #[test]
+    fn su_kien_rieng_chi_den_nguoi_duoc_xem() {
+        let (tenant, viewer) = (Uuid::new_v4(), Uuid::new_v4());
+        let msg = serde_json::json!({ "data": { "owner_id": tenant, "user_ids": [viewer] } }).to_string();
+        assert!(event_visible_to(&msg, tenant, viewer));
+        assert!(!event_visible_to(&msg, tenant, tenant));
+
+        let nobody = serde_json::json!({ "data": { "owner_id": tenant, "user_ids": [] } }).to_string();
+        assert!(!event_visible_to(&nobody, tenant, viewer));
     }
 }

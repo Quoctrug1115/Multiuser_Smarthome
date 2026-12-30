@@ -52,8 +52,8 @@ Dự án gồm 4 thành phần chính:
 smarthome/
 ├── backend/                     # Rust Axum Backend + MQTT + AI + SQL Server
 │   ├── Cargo.toml
-│   ├── docker-compose.yml       # Mosquitto MQTT Broker (tùy chọn chạy local)
-│   ├── mosquitto/config/
+│   ├── docker-compose.yml       # Broker MQTT riêng (Mosquitto, bắt buộc đăng nhập)
+│   ├── mosquitto/               # setup.sh tạo mật khẩu; config/acl phân quyền topic cho từng chip
 │   └── src/
 │       ├── main.rs             # Khởi động: nối các phần bên dưới lại với nhau
 │       ├── routes.rs           # Danh sách API
@@ -65,11 +65,12 @@ smarthome/
 │       ├── controllers/        # Auth, House, Room, Device, Automation, Energy, AI, User, Guest
 │       ├── db/                 # Kết nối (pool), bổ sung bảng/cột (schema) & smarthome.sql
 │       ├── models/             # Structs & DTOs
-│       └── services/           # JWT, Argon2, RBAC, nhật ký thiết bị, đo điện năng
+│       └── services/           # JWT, phiên đăng nhập, chặn dò mật khẩu, RBAC, nhật ký thiết bị, đo điện năng
 ├── esp32_firmware/              # Firmware ESP32 (PlatformIO + Wokwi)
 │   ├── platformio.ini
 │   ├── diagram.json             # Sơ đồ phần cứng Wokwi (ESP32, LED, Button, DHT22, LDR, PIR)
 │   ├── wokwi.toml
+│   ├── include/secrets.h        # Mật khẩu chip và Wi-Fi (setup.sh tạo, không đưa lên git)
 │   └── src/main.cpp             # Code điều khiển & telemetry MQTT
 ├── web/                         # Web Dashboard (React + TypeScript + Vite)
 │   ├── package.json
@@ -107,7 +108,7 @@ smarthome/
 - **Node.js & npm** (để chạy Web Dashboard).
 - **Flutter SDK** (`^3.13.5`, để chạy Mobile/Desktop App).
 - **PlatformIO** (VS Code extension hoặc CLI) + **Wokwi Simulator** (để biên dịch và mô phỏng ESP32).
-- **Docker & Docker Compose** *(tùy chọn, nếu muốn tự dựng Mosquitto MQTT Broker local thay vì dùng `broker.emqx.io`)*.
+- **Docker & Docker Compose** (để chạy broker MQTT riêng).
 
 ---
 
@@ -142,22 +143,20 @@ smarthome/
 
    JWT_SECRET=<CHUOI_BI_MAT_JWT>
 
-   MQTT_HOST=broker.emqx.io
-   MQTT_PORT=1883
-
    PORT=3000
 
-   # Chỉ nhận chip của mình khi dùng broker công cộng (cách nhau bằng dấu phẩy)
+   # Mã các chip ESP32 trong nhà (cách nhau bằng dấu phẩy)
    ALLOWED_CHIP_IDS=QTRUNG000001
    # Bật khi mở ra internet: mã OTP chỉ in ở terminal backend
    # APP_ENV=production
    ```
-   *(Tùy chọn)* Nếu muốn chạy MQTT Broker local bằng Docker thay vì `broker.emqx.io`:
+3. Tạo broker MQTT riêng (chỉ cần một lần):
    ```bash
-   docker compose up -d
+   bash mosquitto/setup.sh
    ```
-   Sau đó đổi `MQTT_HOST=127.0.0.1` trong `backend/.env` (và trong `esp32_firmware/src/main.cpp` nếu chạy firmware với broker local).
-3. Chạy Backend:
+   Script tạo mật khẩu ngẫu nhiên, ghi `MQTT_HOST/PORT/USER/PASS` vào `backend/.env`, ghi mật khẩu chip vào `esp32_firmware/include/secrets.h` rồi chạy Mosquitto ở cổng 1883. Mỗi chip chỉ gửi và nhận được topic của chính nó. Thêm chip khác: `bash mosquitto/setup.sh MA_CHIP`.
+   > **Không mở cổng 1883 ra internet** vì MQTT ở đây không mã hóa. Điều khiển từ xa đi qua backend.
+4. Chạy Backend:
    ```bash
    cargo run
    ```
@@ -169,7 +168,12 @@ smarthome/
 
 ### Bước 3: Biên dịch và mô phỏng ESP32 trên Wokwi
 
-Firmware ESP32 được cấu hình sẵn cho `CHIP_ID = "QTRUNG000001"` kết nối WiFi `Wokwi-GUEST` và broker `broker.emqx.io:1883`:
+Mã chip và mật khẩu nằm trong `esp32_firmware/include/secrets.h` do `backend/mosquitto/setup.sh` tạo (chưa có thì firmware không build được). Có hai bản build:
+
+| Lệnh | Dùng cho | Wi-Fi | Broker |
+|---|---|---|---|
+| `pio run -e esp32dev` | Mô phỏng Wokwi | `Wokwi-GUEST` | `host.wokwi.internal` (máy đang chạy mô phỏng) |
+| `pio run -e esp32real -t upload` | Chip thật | `WIFI_SSID`, `WIFI_PASSWORD` trong `secrets.h` | `MQTT_HOST_LAN` trong `secrets.h` |
 
 - **Sơ đồ chân (GPIO)** theo [`esp32_firmware/diagram.json`](esp32_firmware/diagram.json):
   - `GPIO 2`: Đèn LED vàng (Đèn thông minh) — `smarthome/QTRUNG000001/light`
@@ -184,7 +188,7 @@ Firmware ESP32 được cấu hình sẵn cho `CHIP_ID = "QTRUNG000001"` kết n
   2. Build firmware bằng PlatformIO (tạo `.pio/build/esp32dev/firmware.bin` và `firmware.elf`):
      ```bash
      cd esp32_firmware
-     pio run
+     pio run -e esp32dev
      ```
   3. Mở file `diagram.json` và nhấn **Start Simulation (Play)** trên Wokwi.
   4. Khi kết nối thành công, ESP32 tự gửi gói tin Discovery lên `smarthome/discovery` để Web/Mobile có thể dùng tính năng **Quét thiết bị (Wokwi)** thêm vào nhà.
@@ -233,11 +237,11 @@ Firmware ESP32 được cấu hình sẵn cho `CHIP_ID = "QTRUNG000001"` kết n
 ### Chạy kiểm thử
 
 ```bash
-cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket
+cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu
 cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách
 ```
 
-[`backend/tests/e2e.py`](backend/tests/e2e.py) thử toàn bộ luồng (đăng nhập, quyền, MQTT, tự động hóa). Script tạo dữ liệu thử, nên chỉ chạy với database và broker riêng để kiểm thử, qua hai biến `API_URL` và `MQTT_ADDR`.
+[`backend/tests/e2e.py`](backend/tests/e2e.py) thử toàn bộ luồng (đăng nhập, quyền, MQTT, tự động hóa). Script tạo dữ liệu thử, nên chỉ chạy với database và broker riêng để kiểm thử, qua các biến môi trường ghi ở đầu file.
 
 ---
 
@@ -248,6 +252,7 @@ cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách
 | **WebSocket** | `GET /ws?token=<JWT>` | Nhận sự kiện realtime `SENSOR_UPDATE`, `DEVICE_UPDATE`, `AI_ALERT`, `AI_SUGGESTION` và gửi `TOGGLE_DEVICE` |
 | **Auth** | `POST /api/v1/auth/register` | Đăng ký tài khoản Chủ nhà (`Owner`) |
 | | `POST /api/v1/auth/login` | Đăng nhập và nhận JWT token |
+| | `POST /api/v1/auth/logout` | Đăng xuất, hủy phiên ở máy chủ |
 | | `GET /api/v1/auth/me` | Lấy thông tin người dùng hiện tại |
 | | `POST /api/v1/auth/forgot-password` | Tạo mã OTP 6 chữ số khôi phục mật khẩu |
 | | `POST /api/v1/auth/reset-password` | Xác nhận OTP và đặt lại mật khẩu mới |

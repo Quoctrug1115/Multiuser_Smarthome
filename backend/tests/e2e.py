@@ -4,7 +4,10 @@
 Chỉ chạy với database và broker MQTT dành cho thử nghiệm, vì script tạo tài khoản mới
 và đóng vai một ESP32. Chỉ cần Python 3, không cần cài thêm gói.
 
-    API_URL=http://127.0.0.1:3100 MQTT_ADDR=127.0.0.1:1884 python3 backend/tests/e2e.py
+    API_URL=http://127.0.0.1:3100 MQTT_ADDR=127.0.0.1:1884 \
+        MQTT_USER=backend MQTT_PASS=... python3 backend/tests/e2e.py
+
+MQTT_USER/MQTT_PASS là tài khoản backend của broker thử; ESP32 giả dùng chung tài khoản này.
 """
 import base64
 import json
@@ -23,6 +26,7 @@ if not (os.environ.get("API_URL") and os.environ.get("MQTT_ADDR")):
     sys.exit(__doc__)
 API = os.environ["API_URL"].rstrip("/")
 MQTT_HOST, MQTT_PORT = os.environ["MQTT_ADDR"].split(":")
+MQTT_USER, MQTT_PASS = os.environ.get("MQTT_USER", ""), os.environ.get("MQTT_PASS", "")
 RUN = os.urandom(4).hex()
 failed = 0
 
@@ -70,7 +74,9 @@ class Esp32:
         self.times = []  # thời điểm nhận lệnh hẹn giờ
         self.sock = socket.create_connection((MQTT_HOST, int(MQTT_PORT)), 8)
         self.sock.settimeout(None)  # ESP32 có thể im lặng lâu giữa hai lệnh
-        self._send(0x10, self._str("MQTT") + b"\x04\x02\x00\x78" + self._str("esp_" + os.urandom(4).hex()))
+        login = self._str(MQTT_USER) + self._str(MQTT_PASS) if MQTT_USER else b""
+        flags = b"\xc2" if login else b"\x02"
+        self._send(0x10, self._str("MQTT") + b"\x04" + flags + b"\x00\x78" + self._str("esp_" + os.urandom(4).hex()) + login)
         self._send(0x82, b"\x00\x01" + self._str(f"smarthome/{chip}/+/control") + b"\x00")
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -133,7 +139,7 @@ class Esp32:
 class Ws:
     def __init__(self, token):
         url = urlparse(API)
-        self.events = []
+        self.events, self.closed = [], False
         self.sock = socket.create_connection((url.hostname, url.port), 8)
         self.sock.settimeout(None)
         key = base64.b64encode(os.urandom(16)).decode()
@@ -157,7 +163,7 @@ class Ws:
                     n = struct.unpack(">H", self.file.read(2))[0]
                 self.events.append(json.loads(self.file.read(n)))
         except (IndexError, ValueError, OSError):
-            pass
+            self.closed = True
 
     def toggle(self, device_id, is_on):
         raw = json.dumps({"action": "TOGGLE_DEVICE", "device_id": device_id, "is_on": is_on}).encode()
@@ -200,7 +206,33 @@ check("yêu cầu từ internet không nhận được mã OTP", "dev_otp" not i
 _, body = call("POST", "/auth/forgot-password", {"email": b_mail})
 status, _ = call("POST", "/auth/reset-password", {"email": b_mail, "otp": body.get("dev_otp"), "new_password": "matkhau2"})
 check("đổi mật khẩu bằng OTP", status == 200, body)
-check("đăng nhập bằng mật khẩu mới", call("POST", "/auth/login", {"email": b_mail, "password": "matkhau2"})[0] == 200)
+check("đổi mật khẩu thì token cũ hết dùng được", call("GET", "/auth/me", token=b)[0] == 401)
+check("WebSocket cũng từ chối token cũ", Ws(b).status == 401)
+status, body = call("POST", "/auth/login", {"email": b_mail, "password": "matkhau2"})
+check("đăng nhập bằng mật khẩu mới", status == 200, body)
+b = body["token"]
+
+print("\n-- Phiên đăng nhập")
+login = lambda mail, ip=None, password="matkhau1": call("POST", "/auth/login", {"email": mail, "password": password}, headers={"X-Forwarded-For": ip} if ip else None)
+m_mail = f"thanhvien_{RUN}@test.vn"
+status, member = call("POST", "/users", {"name": "Thành viên", "email": m_mail, "password": "matkhau1", "role": "Member"}, a)
+m1, m2 = login(m_mail)[1]["token"], login(m_mail)[1]["token"]
+check("đăng xuất hủy phiên ở máy chủ", call("POST", "/auth/logout", token=m1)[0] == 204 and call("GET", "/devices", token=m1)[0] == 401)
+check("phiên khác của cùng người vẫn dùng được", call("GET", "/devices", token=m2)[0] == 200)
+ws_m = Ws(m2)
+call("PUT", f"/users/{member['id']}", {"is_active": False}, a)
+check("khóa tài khoản có hiệu lực ngay", call("GET", "/devices", token=m2)[0] == 401)
+kicked_from = time.time()
+x_mail = f"sexoa_{RUN}@test.vn"
+_, gone = call("POST", "/users", {"name": "Sẽ xóa", "email": x_mail, "password": "matkhau1", "role": "Member"}, a)
+x = login(x_mail)[1]["token"]
+call("DELETE", f"/users/{gone['id']}", token=a)
+check("xóa tài khoản có hiệu lực ngay", call("GET", "/devices", token=x)[0] == 401)
+for _ in range(5):
+    login(b_mail, "9.9.9.9", "sai")
+status, body = login(b_mail, "9.9.9.9", "matkhau2")
+check("sai 5 lần thì tạm chặn, kể cả nhập đúng sau đó", status == 429 and "phút" in body["error"], body)
+check("người ở địa chỉ khác không bị vạ lây", login(b_mail, "8.8.8.8", "matkhau2")[0] == 200)
 
 print("\n-- WebSocket")
 check("không có token bị từ chối", Ws(None).status == 401)
@@ -253,8 +285,10 @@ a_esp.commands.clear()
 b_esp.telemetry(temperature=40, humidity=60, lux=500, motion=False)
 time.sleep(1)
 check("số liệu của hộ khác không kích hoạt luật", not a_esp.commands, a_esp.commands)
+ws_a.events.clear()
 a_esp.telemetry(humidity=60)
 time.sleep(1)
+check("cảm biến lỗi thì báo thiếu số, không bịa", [e["data"]["temperature"] for e in ws_a.events if e["type"] == "SENSOR_UPDATE"] == [None], ws_a.events)
 check("gói tin thiếu nhiệt độ không kích hoạt luật", not a_esp.commands, a_esp.commands)
 a_esp.telemetry(temperature=33, humidity=60, lux=500, motion=False)
 check("nóng quá ngưỡng thì quạt tự bật", wait_for(lambda: a_esp.commands == [("fan", True)]), a_esp.commands)
@@ -289,6 +323,8 @@ check("tới giờ thì đèn tự tắt", wait_for(lambda: a_esp.times, 70), a_
 check("không chạy trước giờ", not early, early)
 time.sleep(6)
 check("chỉ chạy một lần", len(a_esp.times) == 1, a_esp.times)
+
+check("tài khoản bị khóa cũng bị ngắt WebSocket", wait_for(lambda: ws_m.closed, 70 - min(60, time.time() - kicked_from)))
 
 print(f"\n{'TẤT CẢ ĐẠT' if not failed else f'{failed} MỤC HỎNG'}")
 sys.exit(bool(failed))

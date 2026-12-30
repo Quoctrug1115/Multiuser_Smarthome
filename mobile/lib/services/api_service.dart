@@ -336,6 +336,17 @@ class ApiService extends ChangeNotifier {
     return 'Đặt lại mật khẩu thành công.';
   }
 
+  /// Người dùng bấm đăng xuất: hủy phiên ở máy chủ rồi xóa trên máy.
+  /// Mất mạng thì vẫn đăng xuất trên máy này.
+  void signOut() {
+    if (_token != null) {
+      http
+          .post(Uri.parse('$_baseUrl/auth/logout'), headers: _headers)
+          .ignore();
+    }
+    logout();
+  }
+
   void logout() {
     _token = null;
     _currentUser = null;

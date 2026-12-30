@@ -65,28 +65,31 @@ export function OverviewTab({
   }, [activeDevices]);
 
   const live = hasLiveSensor ? sensorData : null;
+  const missing = live ? 'Cảm biến lỗi' : 'Chưa kết nối';
+  const temperature = live?.temperature ?? null;
+  const humidity = live?.humidity ?? null;
 
   const readings = [
     {
       icon: Thermometer,
       label: 'Nhiệt độ phòng',
-      value: live ? live.temperature.toFixed(1) : '--',
+      value: temperature?.toFixed(1) ?? '--',
       unit: '°C',
-      status: !live ? 'Chưa kết nối' : live.temperature > 31 ? 'Nóng' : live.temperature < 20 ? 'Lạnh' : 'Ổn định',
-      note: live ? 'Cảm biến DHT22 thời gian thực' : 'Chưa có dữ liệu cảm biến nhiệt độ',
+      status: temperature === null ? missing : temperature > 31 ? 'Nóng' : temperature < 20 ? 'Lạnh' : 'Ổn định',
+      note: temperature !== null ? 'Cảm biến DHT22 thời gian thực' : 'Chưa có dữ liệu cảm biến nhiệt độ',
     },
     {
       icon: Droplets,
       label: 'Độ ẩm không khí',
-      value: live ? live.humidity.toFixed(0) : '--',
+      value: humidity?.toFixed(0) ?? '--',
       unit: '%',
-      status: !live ? 'Chưa kết nối' : live.humidity > 80 ? 'Ẩm cao' : 'Thoáng',
+      status: humidity === null ? missing : humidity > 80 ? 'Ẩm cao' : 'Thoáng',
       note: 'Ngưỡng khuyến nghị: 50% – 70%',
     },
     {
       icon: Sun,
       label: 'Ánh sáng / PIR',
-      value: live ? String(live.lux) : '--',
+      value: String(live?.lux ?? '--'),
       unit: 'Lux',
       status: !live ? 'Chưa kết nối' : live.motion ? 'Phát hiện người' : 'Yên tĩnh',
       note: 'Cảm biến quang trở LDR & chuyển động',
