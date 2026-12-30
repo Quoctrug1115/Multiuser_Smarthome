@@ -242,6 +242,11 @@ a_esp.state("timer", True, "mqtt")
 at = datetime.now(timezone(timedelta(hours=7))) + timedelta(minutes=1)
 due = at.replace(second=0, microsecond=0).timestamp()
 timer_status, timer = call("POST", "/automations", {"name": "Hẹn giờ", "condition_text": f"Thời gian đạt {at:%H:%M}", "action_text": "Tắt Đèn hẹn giờ (OFF)"}, a)
+# Hộ B: cùng giờ đó nhưng kèm điều kiện cảm biến, một luật đúng và một luật sai
+b_esp.state("timer", True, "mqtt")
+b_esp.telemetry(temperature=40)
+at_rules = [call("POST", "/automations", {"name": name, "condition_text": f"Lúc {at:%H:%M} và {extra}", "action_text": action}, b)[0]
+            for name, extra, action in [("Nóng thì tắt", "Nhiệt độ > 35", "Tắt Đèn hẹn giờ (OFF)"), ("Chưa đủ nóng", "Nhiệt độ > 90", "Bật Đèn thử (ON)")]]
 
 print("\n-- Đăng nhập và mật khẩu")
 check("sai mật khẩu bị từ chối", call("POST", "/auth/login", {"email": a_mail, "password": "sai"})[0] == 401)
@@ -289,7 +294,7 @@ a_esp.telemetry(temperature=25, humidity=60, lux=500, motion=False)
 seen = wait_for(lambda: any(e["type"] == "SENSOR_UPDATE" for e in ws_a.events))
 time.sleep(0.5)
 check("chủ hộ nhận số liệu của mình", seen)
-check("hộ khác không nhận được", not ws_b.events, ws_b.events)
+check("hộ khác không nhận được", a_esp.chip not in json.dumps(ws_b.events), ws_b.events)
 ws_b.toggle(a_dev["fan"], True)
 time.sleep(1)
 check("hộ khác không bật được thiết bị", not a_esp.commands, a_esp.commands)
@@ -361,17 +366,59 @@ a_esp.telemetry(temperature=36)
 time.sleep(1)
 check("luật đã tắt thì không chạy", not a_esp.commands, a_esp.commands)
 
+print("\n-- Luật nhiều điều kiện")
+vn_now = datetime.now(timezone(timedelta(hours=7)))
+hours = lambda start, end: f"từ {vn_now + timedelta(hours=start):%H:%M} đến {vn_now + timedelta(hours=end):%H:%M}"
+multi = lambda text, action="Bật Quạt thử (ON)": call("POST", "/automations", {"name": "Nhiều điều kiện", "condition_text": text, "action_text": action}, a)
+for text in ["Nhiệt độ > 30 và", "Nhiệt độ > 30 và trời đẹp", "sau 18:00 và trước 23:00", "Nhiệt độ > 30 và " + "x" * 300]:
+    check(f"từ chối '{text[:32]}'", multi(text)[0] == 400)
+status, both = multi(f"Có chuyển động và Nhiệt độ > 30 và {hours(-1, 1)}")
+_, late = multi(f"Nhiệt độ > 30 và {hours(2, 3)}", "Bật Đèn thử (ON)")
+a_esp.state("light", False, "button")
+wait_for(lambda: not is_on(a, a_dev["light"]))
+a_esp.commands.clear()
+for values in [{"temperature": 34, "motion": False}, {"temperature": 25, "motion": True}, {"motion": True}]:
+    a_esp.telemetry(**values)
+    time.sleep(0.5)
+check("mới đúng một phần thì chưa chạy", status == 201 and not a_esp.commands, (both, a_esp.commands))
+a_esp.telemetry(temperature=34, motion=True)
+check("đúng hết thì chạy", wait_for(lambda: a_esp.commands == [("fan", True)]), a_esp.commands)
+time.sleep(0.5)
+check("ngoài khung giờ thì không chạy", a_esp.commands == [("fan", True)], a_esp.commands)
+for r in (both, late):
+    call("DELETE", f"/automations/{r['id']}", token=a)
+
+print("\n-- Kịch bản một chạm")
+act = lambda **want: [{"device_id": a_dev[k], "is_on": v} for k, v in want.items()]
+scene = lambda method, path="", body=None, token=a: call(method, "/scenes" + path, body, token)
+status, made = scene("POST", body={"name": " Đi ngủ ", "actions": act(light=False, fan=False)})
+sid = made.get("id")
+check("tạo kịch bản", status == 201, made)
+check("cả nhà xem được danh sách", [(s["name"], [(x["device"], x["is_on"]) for x in s["actions"]]) for s in scene("GET")[1]] == [("Đi ngủ", [("Đèn thử", False), ("Quạt thử", False)])], scene("GET"))
+for name, actions in [("", act(light=True)), ("Trống", []), ("Cảm biến", act(telemetry=True)), ("Nhà khác", [{"device_id": b_dev["light"], "is_on": True}])]:
+    check(f"từ chối kịch bản sai '{name}'", scene("POST", body={"name": name, "actions": actions})[0] == 400)
+check("Khách không xem, không chạy, không tạo được", [scene("GET", token=v)[0], scene("POST", f"/{sid}/run", token=v)[0], scene("POST", body={"name": "x", "actions": act(light=True)}, token=v)[0]] == [403] * 3)
+check("hộ khác không thấy, không chạy, không xóa được", [scene("GET", token=b)[1], scene("POST", f"/{sid}/run", token=b)[0], scene("DELETE", f"/{sid}", token=b)[0]] == [[], 404, 404])
+wait_for(lambda: is_on(a, a_dev["fan"]))
+a_esp.commands.clear()
+status, ran = scene("POST", f"/{sid}/run")
+check("một nút gửi lệnh tới mọi thiết bị", status == 200 and ran == {"sent": 2, "missed": []} and wait_for(lambda: sorted(a_esp.commands) == [("fan", False), ("light", False)]), (ran, a_esp.commands))
+logged = [(i["device"], i["rule"], i["is_on"], i["person"]) for i in call("GET", "/activity?source=scene", token=a)[1]["items"]]
+check("lịch sử chỉ ghi thiết bị thật sự đổi", logged == [("Quạt thử", "Đi ngủ", False, "a")], logged)
+check("sửa kịch bản", scene("PUT", f"/{sid}", {"name": "Về nhà", "actions": act(light=True)})[0] == 200 and scene("GET")[1][0]["name"] == "Về nhà")
+check("xóa kịch bản", scene("DELETE", f"/{sid}")[0] == 204 and scene("GET")[1] == [] and scene("POST", f"/{sid}/run")[0] == 404)
+
 print("\n-- Lịch sử hoạt động")
 history = lambda token, query="": call("GET", "/activity" + query, token=token)
 status, page = history(a)
 items = page["items"]
-check("ghi đủ ai, luật nào, công tắc nào", status == 200 and {i["source"] for i in items} == {"app", "button", "automation"}, page)
-ran = next(i for i in items if i["source"] == "automation")
+check("ghi đủ ai, luật nào, kịch bản nào, công tắc nào", status == 200 and {i["source"] for i in items} == {"app", "button", "automation", "scene"}, page)
+ran = next(i for i in items if i["rule"] == "Làm mát")
 check("luật tự chạy ghi tên luật và lý do", (ran["rule"], ran["is_on"], ran["device"]) == ("Làm mát", True, "Quạt thử") and "30" in ran["reason"], ran)
 check("bật trên app ghi tên người bấm", next(i for i in items if i["source"] == "app")["person"] == "Khách", items)
 check("mới nhất trước", [i["created_at"] for i in items] == sorted((i["created_at"] for i in items), reverse=True))
 check("lọc theo thiết bị và cách bật", {i["device_id"] for i in history(a, f"?device_id={a_dev['light']}")[1]["items"]} == {a_dev["light"]} and {i["source"] for i in history(a, "?source=button")[1]["items"]} == {"button"})
-check("Khách không xem được, hộ khác không thấy", history(v)[0] == 403 and history(b)[1]["items"] == [] and history(b, f"?device_id={a_dev['fan']}")[1]["items"] == [])
+check("Khách không xem được, hộ khác không thấy", history(v)[0] == 403 and not {i["device_id"] for i in history(b)[1]["items"]} & set(a_dev.values()) and history(b, f"?device_id={a_dev['fan']}")[1]["items"] == [])
 check("vị trí trang sai bị từ chối", history(a, "?cursor=abc")[0] == 400)
 for i in range(60):
     a_esp.state("fan", i % 2 == 0, "button")
@@ -707,6 +754,8 @@ check("tạo luật theo giờ", timer_status == 201 and timer["condition_type"]
 early = [t for t in a_esp.times if t < due]
 check("tới giờ thì đèn tự tắt", wait_for(lambda: a_esp.times, 70), a_esp.commands)
 check("không chạy trước giờ", not early, early)
+check("tới giờ và đủ nóng thì chạy", at_rules == [201, 201] and wait_for(lambda: len(b_esp.times) == 1), b_esp.times)
+check("tới giờ nhưng chưa đủ nóng thì không chạy", ("light", True) not in b_esp.commands, b_esp.commands)
 time.sleep(6)
 check("chỉ chạy một lần", len(a_esp.times) == 1, a_esp.times)
 

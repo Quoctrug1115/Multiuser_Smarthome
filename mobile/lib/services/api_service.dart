@@ -11,6 +11,7 @@ part 'api/spaces_api.dart';
 part 'api/devices_api.dart';
 part 'api/energy_api.dart';
 part 'api/automations_api.dart';
+part 'api/scenes_api.dart';
 part 'api/users_api.dart';
 part 'api/ai_api.dart';
 part 'api/health_api.dart';

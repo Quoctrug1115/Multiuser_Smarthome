@@ -32,6 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db_pool = db::pool::connect().await?;
     db::schema::ensure_schema(&db_pool).await;
     db::health_schema::ensure_health_schema(&db_pool).await;
+    controllers::scene_controller::ensure_scene_schema(&db_pool).await;
 
     let (tx, _rx) = broadcast::channel::<String>(100);
     let (mqtt_client, eventloop) = mqtt::worker::connect()?;
@@ -42,7 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         mqtt_client,
         discovered_devices: RwLock::new(HashMap::new()),
         latest_sensor: RwLock::new(HashMap::new()),
-        rule_phases: Mutex::new(HashMap::new()),
+        rule_memory: Mutex::default(),
         care_watch: Default::default(),
         measures: Default::default(),
         login_guard: Default::default(),

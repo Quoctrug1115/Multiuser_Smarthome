@@ -23,8 +23,7 @@ pub struct AppState {
     pub discovered_devices: RwLock<HashMap<String, serde_json::Value>>,
     /// Gói SENSOR_UPDATE gần nhất của từng chủ hộ.
     pub latest_sensor: RwLock<HashMap<Uuid, serde_json::Value>>,
-    /// Trạng thái kích hoạt của các luật tự động hóa theo cảm biến.
-    pub rule_phases: Mutex<automation::RulePhases>,
+    pub rule_memory: Mutex<automation::RuleMemory>,
     pub care_watch: Mutex<CareWatch>,
     pub measures: Mutex<MeasureBoard>,
     pub login_guard: LoginGuard,

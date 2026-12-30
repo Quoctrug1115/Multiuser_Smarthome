@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/automation/scenes_section.dart';
 import '../widgets/home/activity_log_section.dart';
 import '../widgets/home/ai_hint_banner.dart';
 import '../widgets/home/device_card.dart';
@@ -529,6 +530,9 @@ class _HomeScreenState extends State<HomeScreen> {
               lux: _lux,
             ),
             const SizedBox(height: 16),
+
+            // Khách không dùng được kịch bản một chạm
+            if (canControl) const SceneBar(),
 
             // 4. DANH SÁCH THIẾT BỊ KẾT NỐI
             Row(

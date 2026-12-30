@@ -13,6 +13,7 @@ import { Badge, Button, EmptyState, PageHeader, Panel, SectionHeader, StatGrid }
 import { DeviceTile } from '../DeviceTile';
 import { EnergySummary } from '../EnergySummary';
 import { RoomStage } from '../RoomStage';
+import { SceneBar } from '../SceneBar';
 import type { EnergyPeriod, EnergyState } from '../EnergyAnalyticsPanel';
 
 interface OverviewTabProps {
@@ -26,8 +27,8 @@ interface OverviewTabProps {
   sensorData: SensorData | null;
   systemLogs: string[];
   onClearLogs: () => void;
-  /** Khách không xem được lịch sử của cả nhà. */
-  canSeeActivity: boolean;
+  /** Khách không xem được lịch sử và không dùng được kịch bản một chạm. */
+  isGuest: boolean;
   onNavigateTab: (tab: ActiveTab) => void;
   onToggleDevice: (device: Device) => void;
 }
@@ -43,7 +44,7 @@ export function OverviewTab({
   sensorData,
   systemLogs,
   onClearLogs,
-  canSeeActivity,
+  isGuest,
   onNavigateTab,
   onToggleDevice,
 }: OverviewTabProps) {
@@ -123,6 +124,8 @@ export function OverviewTab({
             onSelect={setRoomId}
             onOpenRooms={() => onNavigateTab('devices')}
           />
+
+          <SceneBar enabled={!isGuest} />
 
           <section>
             <SectionHeader
@@ -214,7 +217,7 @@ export function OverviewTab({
           <Button variant="ghost" size="sm" onClick={onClearLogs}>
             Xóa nhật ký
           </Button>
-          {canSeeActivity && (
+          {!isGuest && (
             <Button variant="ghost" size="sm" onClick={() => onNavigateTab('activity')}>
               Lịch sử đầy đủ <ArrowRight size={16} />
             </Button>

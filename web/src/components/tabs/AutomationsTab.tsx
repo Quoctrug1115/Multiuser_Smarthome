@@ -2,32 +2,29 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { AutomationRule, Device } from '../../types/smarthome';
 import { API_BASE, getAuthHeaders } from '../../utils/api';
-import { Button, Dialog, EmptyState, Field, PageHeader, Panel, Switch } from '../ui';
+import { conditionText, newCondition } from '../../utils/condition';
+import type { Condition } from '../../utils/condition';
+import { Button, Dialog, EmptyState, Field, PageHeader, Panel, SectionHeader, Switch } from '../ui';
+import { ConditionFields } from './automations/ConditionFields';
+import { ScenesPanel } from './automations/ScenesPanel';
 
 interface AutomationsTabProps {
   automations: AutomationRule[];
   setAutomations: React.Dispatch<React.SetStateAction<AutomationRule[]>>;
   devices?: Device[];
   isOwnerOrAdmin: boolean;
+  /** Khách không dùng được kịch bản một chạm. */
+  canUseScenes: boolean;
   appendLog: (msg: string) => void;
   onRefresh: () => Promise<void>;
 }
-
-const SENSOR_OPTIONS = [
-  { label: 'Nhiệt độ', key: 'temperature', defaultOp: '>', defaultVal: '30' },
-  { label: 'Độ ẩm', key: 'humidity', defaultOp: '>', defaultVal: '80' },
-  { label: 'Ánh sáng', key: 'lux', defaultOp: '<', defaultVal: '300' },
-  { label: 'Chuyển động', key: 'motion', defaultOp: '==', defaultVal: '1' },
-];
-const TIME_LABEL = 'Giờ trong ngày';
-
-const OPERATOR_OPTIONS = ['>', '<', '>=', '<=', '=='];
 
 export function AutomationsTab({
   automations,
   setAutomations,
   devices: propDevices,
   isOwnerOrAdmin,
+  canUseScenes,
   appendLog,
   onRefresh,
 }: AutomationsTabProps) {
@@ -38,16 +35,11 @@ export function AutomationsTab({
 
   // State form giống hệt dialog TẠO KỊCH BẢN TỰ ĐỘNG trên Mobile
   const [newAutoName, setNewAutoName] = useState('');
-  const [sensorLabel, setSensorLabel] = useState('Nhiệt độ');
-  const [operator, setOperator] = useState('>');
-  const [threshold, setThreshold] = useState('30');
+  const [conditions, setConditions] = useState<Condition[]>([newCondition()]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [actionCmd, setActionCmd] = useState<'ON' | 'OFF'>('ON');
 
-  const [timeOfDay, setTimeOfDay] = useState('23:00');
-  const isTimeRule = sensorLabel === TIME_LABEL;
-
-  const [newAutoCondition, setNewAutoCondition] = useState('Nhiệt độ > 30');
+  const [newAutoCondition, setNewAutoCondition] = useState(() => conditionText([newCondition()]));
   const [newAutoAction, setNewAutoAction] = useState('');
 
   // Tự tải danh sách thiết bị nếu component cha chưa truyền prop devices
@@ -97,12 +89,11 @@ export function AutomationsTab({
     }
   }, [actuatorDevices, selectedDeviceId]);
 
-  // Tự động cập nhật chuỗi Điều kiện kích hoạt (IF)
-  useEffect(() => {
-    setNewAutoCondition(
-      isTimeRule ? `Thời gian đạt ${timeOfDay}` : `${sensorLabel} ${operator} ${threshold}`.trim()
-    );
-  }, [isTimeRule, timeOfDay, sensorLabel, operator, threshold]);
+  // Đổi các ô chọn thì viết lại câu điều kiện (IF); người dùng vẫn sửa tay được câu đó
+  const changeConditions = (next: Condition[]) => {
+    setConditions(next);
+    setNewAutoCondition(conditionText(next));
+  };
 
   // Tự động cập nhật chuỗi Hành động thực thi (THEN)
   useEffect(() => {
@@ -126,25 +117,19 @@ export function AutomationsTab({
     if (preset === 'HOT_FAN') {
       const fan = findDeviceByKeyword(['quạt', 'fan']);
       setNewAutoName('Tự động làm mát khi nóng');
-      setSensorLabel('Nhiệt độ');
-      setOperator('>');
-      setThreshold('30');
+      changeConditions([newCondition('Nhiệt độ')]);
       if (fan) setSelectedDeviceId(String(fan.id));
       setActionCmd('ON');
     } else if (preset === 'DARK_LIGHT') {
       const light = findDeviceByKeyword(['đèn', 'light', 'led']);
       setNewAutoName('Bật đèn khi trời tối');
-      setSensorLabel('Ánh sáng');
-      setOperator('<');
-      setThreshold('300');
+      changeConditions([newCondition('Ánh sáng')]);
       if (light) setSelectedDeviceId(String(light.id));
       setActionCmd('ON');
     } else if (preset === 'PIR_LIGHT') {
       const light = findDeviceByKeyword(['đèn', 'light', 'led']);
       setNewAutoName('Cảnh báo chuyển động PIR');
-      setSensorLabel('Chuyển động');
-      setOperator('==');
-      setThreshold('1');
+      changeConditions([newCondition('Chuyển động')]);
       if (light) setSelectedDeviceId(String(light.id));
       setActionCmd('ON');
     }
@@ -152,9 +137,7 @@ export function AutomationsTab({
 
   const openCreateModal = () => {
     setNewAutoName('');
-    setSensorLabel('Nhiệt độ');
-    setOperator('>');
-    setThreshold('30');
+    changeConditions([newCondition()]);
     setActionCmd('ON');
     setFormError('');
     if (actuatorDevices.length > 0) {
@@ -224,7 +207,11 @@ export function AutomationsTab({
 
   return (
     <>
-      <PageHeader
+      <PageHeader title="Tự động hóa" />
+
+      {canUseScenes && <ScenesPanel devices={allDevices} canEdit={isOwnerOrAdmin} />}
+
+      <SectionHeader
         title="Kịch bản tự động hóa (IF - THEN)"
         hint="Tự động điều khiển thiết bị theo giờ hoặc theo ngưỡng cảm biến nhiệt độ, độ ẩm, ánh sáng và chuyển động."
       >
@@ -233,7 +220,7 @@ export function AutomationsTab({
             <Plus size={16} /> Thêm luật
           </Button>
         )}
-      </PageHeader>
+      </SectionHeader>
 
       {automations.length === 0 ? (
         <EmptyState>Chưa có kịch bản tự động hóa nào trong ngôi nhà của bạn.</EmptyState>
@@ -245,7 +232,7 @@ export function AutomationsTab({
               className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4 sm:px-5"
             >
               <div className="min-w-0 flex-1 basis-60">
-                <h2 className="font-semibold">{rule.name}</h2>
+                <h3 className="font-semibold">{rule.name}</h3>
                 <p className="mt-0.5 text-muted">
                   IF <span className="font-medium text-ink">{rule.condition_text}</span> → THEN{' '}
                   <span className="font-medium text-ink">{rule.action_text}</span>
@@ -304,68 +291,7 @@ export function AutomationsTab({
               />
             </Field>
 
-            <div className="grid grid-cols-12 gap-3">
-              <Field label="Theo" className="col-span-5">
-                <select
-                  value={sensorLabel}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setSensorLabel(next);
-                    const found = SENSOR_OPTIONS.find((s) => s.label === next);
-                    if (found) {
-                      setOperator(found.defaultOp);
-                      setThreshold(found.defaultVal);
-                    }
-                  }}
-                  className="field"
-                >
-                  {SENSOR_OPTIONS.map((s) => (
-                    <option key={s.key} value={s.label}>
-                      {s.label}
-                    </option>
-                  ))}
-                  <option value={TIME_LABEL}>{TIME_LABEL}</option>
-                </select>
-              </Field>
-              {isTimeRule && (
-                <Field label="Lúc (hằng ngày)" className="col-span-7">
-                  <input
-                    type="time"
-                    required
-                    value={timeOfDay}
-                    onChange={(e) => setTimeOfDay(e.target.value)}
-                    className="field"
-                  />
-                </Field>
-              )}
-              {!isTimeRule && (
-                <>
-                  <Field label="So sánh" className="col-span-3">
-                    <select
-                      value={operator}
-                      onChange={(e) => setOperator(e.target.value)}
-                      className="field"
-                    >
-                      {OPERATOR_OPTIONS.map((op) => (
-                        <option key={op} value={op}>
-                          {op}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Ngưỡng" className="col-span-4">
-                    <input
-                      type="number"
-                      step="any"
-                      required
-                      value={threshold}
-                      onChange={(e) => setThreshold(e.target.value)}
-                      className="field"
-                    />
-                  </Field>
-                </>
-              )}
-            </div>
+            <ConditionFields value={conditions} onChange={changeConditions} />
 
             <div className="grid grid-cols-12 gap-3">
               <Field label="Thiết bị thực thi" className="col-span-8">

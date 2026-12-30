@@ -70,8 +70,9 @@ pub async fn handle_telemetry(state: &Arc<AppState>, publish: &Publish) {
         {
             let state = state.clone();
             let owners = sensor_owner_uuids.clone();
+            let chip = extract_chip_id(&publish.topic).unwrap_or_default();
             tokio::spawn(async move {
-                automation::on_telemetry(&state, &owners, reading).await;
+                automation::on_telemetry(&state, &chip, &owners, reading).await;
             });
         }
 

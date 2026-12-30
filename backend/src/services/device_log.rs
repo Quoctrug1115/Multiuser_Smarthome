@@ -11,6 +11,9 @@ pub const AUTOMATION: &str = "AUTOMATION";
 /// Người dùng bấm áp dụng gợi ý của AI. Không tính là thói quen để AI khỏi tự học chính nó.
 pub const AI_SUGGESTION: &str = "AI_SUGGESTION";
 
+/// Người dùng bấm kịch bản một chạm. Không tính là thói quen với từng thiết bị.
+pub const SCENE: &str = "SCENE";
+
 /// Ghi một lần bật/tắt vào dbo.device_logs. `data` cần có `action` là "ON" hoặc "OFF".
 /// Lỗi ghi nhật ký chỉ in ra log, không làm hỏng lệnh điều khiển.
 pub async fn log_device_event(

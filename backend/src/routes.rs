@@ -9,7 +9,7 @@ use tower_http::cors::{Any, CorsLayer};
 
 use crate::controllers::{
     activity_controller, ai_controller, auth_controller, automation_controller, device_controller, energy_controller,
-    guest_controller, health, house_controller, room_controller, sos_controller, user_controller,
+    guest_controller, health, house_controller, room_controller, scene_controller, sos_controller, user_controller,
 };
 use crate::{ws, AppState};
 
@@ -52,6 +52,15 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             post(device_controller::control_device),
         )
         .route("/api/v1/activity", get(activity_controller::list))
+        .route(
+            "/api/v1/scenes",
+            get(scene_controller::list).post(scene_controller::create),
+        )
+        .route(
+            "/api/v1/scenes/{id}",
+            put(scene_controller::update).delete(scene_controller::remove),
+        )
+        .route("/api/v1/scenes/{id}/run", post(scene_controller::run))
         .route(
             "/api/v1/automations",
             get(automation_controller::get_automations),

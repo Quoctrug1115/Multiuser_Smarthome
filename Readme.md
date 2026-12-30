@@ -34,8 +34,10 @@ Dự án gồm 4 thành phần chính:
 - **Kịch bản Tự động hóa (IF–THEN)**:
   - Thiết lập luật tự động theo ngưỡng cảm biến (`temperature`, `humidity`, `lux`, `motion`) với các toán tử `>`, `>=`, `<`, `<=`, `==` và các mẫu kích hoạt nhanh cho Wokwi.
   - Luật theo giờ, chạy hằng ngày theo giờ Việt Nam: `Thời gian đạt 23:00`.
+  - Luật nhiều điều kiện (tối đa 4), nối bằng chữ "và", phải đúng cùng lúc mới chạy: `Chuyển động == 1 và Ánh sáng < 300 và từ 18:00 đến 23:00`. Các số liệu phải đến từ cùng một ESP32. Luật có cả giờ chạy lẫn cảm biến thì tới giờ mới xét số liệu của 2 phút gần nhất.
   - Luật cảm biến chạy một lần mỗi khi điều kiện chuyển từ sai sang đúng, nên không giành quyền với người vừa tắt thiết bị bằng tay.
-- **Lịch sử hoạt động**: ai, luật nào hay công tắc nào đã bật/tắt thiết bị và lúc nào, lọc được theo thiết bị và cách bật. Khách không xem được.
+- **Kịch bản một chạm**: một nút bật/tắt nhiều thiết bị, có sẵn mẫu "Đi ngủ", "Ra khỏi nhà", "Về nhà". Chủ nhà và Admin tạo, mọi thành viên trừ Khách chạy được. Thiết bị mất kết nối được báo lại.
+- **Lịch sử hoạt động**: ai, luật nào, kịch bản nào hay công tắc nào đã bật/tắt thiết bị và lúc nào, lọc được theo thiết bị và cách bật. Khách không xem được.
 - **Khách có thời hạn (`Guest`)**: mặc định chỉ được xem; chủ nhà cấp quyền điều khiển trong một số giờ và thu hồi bất cứ lúc nào.
 - **Sổ sức khỏe gia đình**: huyết áp, nhịp tim, SpO2, nhiệt độ, đường huyết, cân nặng, kèm biểu đồ 7/30/90 ngày và cảnh báo khi vượt ngưỡng.
   - Riêng tư mặc định: chỉ chính người đó xem được, kể cả Chủ nhà cũng không, cho tới khi người đó chia sẻ (chỉ xem hoặc nhập giúp). Khách không bao giờ xem được.
@@ -72,11 +74,11 @@ smarthome/
 │       ├── main.rs             # Khởi động: nối các phần bên dưới lại với nhau
 │       ├── routes.rs           # Danh sách API
 │       ├── state.rs            # Trạng thái dùng chung (AppState)
-│       ├── automation.rs       # Luật tự động hóa theo cảm biến và theo giờ
+│       ├── automation/         # Luật tự động hóa: condition (hiểu câu điều kiện), mod (xét luật và gửi lệnh)
 │       ├── mqtt/               # worker (kết nối, phân loại gói tin), state_sync, availability, telemetry, discovery, sos, measure (đo sức khỏe)
 │       ├── ws/socket.rs        # WebSocket realtime
 │       ├── ai/                 # Phát hiện bất thường Z-Score & khai phá thói quen
-│       ├── controllers/        # Auth, House, Room, Device, Automation, Activity (lịch sử bật/tắt), Energy, AI, User, Guest, health/ (sổ sức khỏe)
+│       ├── controllers/        # Auth, House, Room, Device, Automation, Scene (kịch bản một chạm), Activity (lịch sử bật/tắt), Energy, AI, User, Guest, health/ (sổ sức khỏe)
 │       ├── db/                 # Kết nối (pool), bổ sung bảng/cột (schema) & smarthome.sql
 │       ├── models/             # Structs & DTOs
 │       └── services/           # JWT, phiên đăng nhập, chặn dò mật khẩu, RBAC, nhật ký thiết bị, đo điện năng, health_* (quyền xem, ngưỡng, cảnh báo sức khỏe), hẹn giờ nhắc thuốc, theo dõi cảm biến trong nhà, SOS, thông báo đẩy, phiên đo bằng ESP32
@@ -103,6 +105,7 @@ smarthome/
 │       ├── hooks/useSmartHomeSocket.ts
 │       ├── components/          # AuthScreen, Sidebar, TopHeader, EnergyAnalyticsPanel & các tab
 │       │   └── tabs/devices/    # Các phần của tab Thiết bị: form thêm, bộ lọc, nhập Excel
+│       │   ├── tabs/automations/ # Kịch bản một chạm và các ô chọn điều kiện
 │       │   └── tabs/health/     # Các phần của tab Sức khỏe: nhập số đo, thuốc, cảm biến trong nhà, biểu đồ, chia sẻ, ngưỡng, báo cáo
 │       └── utils/               # API helper & Excel helper
 ├── mobile/                      # Ứng dụng Flutter
@@ -114,7 +117,7 @@ smarthome/
 │       ├── services/            # ApiService (services/api/ chia theo nhóm API) & WebSocketService
 │       ├── theme/
 │       ├── utils/
-│       └── widgets/             # home/, spaces/, ai/, users/, health/: các phần của từng màn hình
+│       └── widgets/             # home/, spaces/, automation/, ai/, users/, health/: các phần của từng màn hình
 ├── data/                        # File Excel mẫu (Nhà/Phòng, Thiết bị, Tài khoản)
 ├── commands/
 ├── sensors/
@@ -307,7 +310,7 @@ cd backend && bash backup/backup.sh
 
 ```bash
 cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng sức khỏe, lịch uống thuốc, theo dõi cảm biến trong nhà, SOS, phiên đo bằng ESP32
-cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, lịch nhắc thuốc trên điện thoại, màn SOS, màn đo bằng cảm biến
+cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, quét giấy khám, kịch bản một chạm, lịch nhắc thuốc trên điện thoại, màn SOS, màn đo bằng cảm biến
 cd esp32_firmware && pio test -e native   # tính nhịp tim và SpO2 từ tín hiệu mẫu, không cần chip
 ```
 
@@ -333,6 +336,8 @@ cd esp32_firmware && pio test -e native   # tính nhịp tim và SpO2 từ tín 
 | | `POST /api/v1/devices/{id}/control` | Bật/tắt thiết bị (gửi lệnh MQTT & broadcast WebSocket) |
 | **Tự động hóa** | `GET/POST /api/v1/automations`, `DELETE /api/v1/automations/{id}` | Quản lý kịch bản IF–THEN |
 | | `POST /api/v1/automations/{id}/toggle` | Bật/tắt kịch bản tự động hóa |
+| | `GET/POST /api/v1/scenes`, `PUT/DELETE /api/v1/scenes/{id}` | Kịch bản một chạm: `{"name", "actions": [{"device_id", "is_on"}]}` |
+| | `POST /api/v1/scenes/{id}/run` | Chạy kịch bản, trả về số thiết bị đã gửi lệnh và tên thiết bị mất kết nối |
 | **Điện năng** | `GET /api/v1/energy/analytics?period=day\|week\|month` | Thống kê sản lượng (kWh), chi phí và công suất đỉnh |
 | **AI** | `GET /api/v1/ai/alerts` | Danh sách cảnh báo bất thường Z-Score |
 | | `POST /api/v1/ai/simulate-anomaly` | Kiểm thử phát hiện bất thường trên cảm biến thật |

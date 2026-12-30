@@ -76,6 +76,13 @@ export interface AutomationRule {
   is_active: boolean;
 }
 
+/** Kịch bản một chạm: một nút bật/tắt nhiều thiết bị. */
+export interface Scene {
+  id: string;
+  name: string;
+  actions: { device_id: string; device: string; is_on: boolean }[];
+}
+
 export interface AiAlert {
   id: string;
   alert_type: string;

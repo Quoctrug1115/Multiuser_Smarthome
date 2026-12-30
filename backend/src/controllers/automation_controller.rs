@@ -9,7 +9,7 @@ use std::sync::Arc;
 use tiberius::Query;
 use uuid::Uuid;
 
-use crate::automation::parse_condition;
+use crate::automation::parse_conditions;
 use crate::controllers::user_controller::{
     ensure_not_guest, ensure_owner_or_admin, resolve_tenant_id,
 };
@@ -269,8 +269,14 @@ pub async fn create_automation(
         .trim()
         .to_string();
 
-    let (parsed_type, parsed_op, parsed_val) = match parse_condition(&condition_text) {
-        Ok(condition) => condition.to_columns(),
+    if condition_text.chars().count() > 255 {
+        let error = "Phần điều kiện quá dài, tối đa 255 ký tự";
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": error }))).into_response();
+    }
+    let (parsed_type, parsed_op, parsed_val) = match parse_conditions(&condition_text) {
+        Ok(conditions) if conditions.len() == 1 => conditions[0].to_columns(),
+        // Các cột này chỉ chứa được một điều kiện; bộ máy đọc lại từ condition_text
+        Ok(_) => ("multi", "==", 0.0),
         Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))).into_response(),
     };
     let action_upper = if action_is_off(&action_text) { "OFF" } else { "ON" };

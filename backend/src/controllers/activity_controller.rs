@@ -65,6 +65,7 @@ pub async fn list(
                    CASE l.event_type
                         WHEN N'AUTOMATION' THEN N'automation'
                         WHEN N'AI_SUGGESTION' THEN N'ai'
+                        WHEN N'SCENE' THEN N'scene'
                         ELSE COALESCE(JSON_VALUE(l.data, '$.source'), N'app') END AS source,
                    COALESCE(NULLIF(TRIM(u.full_name), N''), NULLIF(TRIM(u.name), N''), u.email) AS person
             FROM dbo.device_logs l

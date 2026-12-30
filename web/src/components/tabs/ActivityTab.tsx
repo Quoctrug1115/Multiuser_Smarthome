@@ -9,6 +9,7 @@ const SOURCES = [
   { key: 'app', label: 'Bấm trên app' },
   { key: 'button', label: 'Công tắc tại chỗ' },
   { key: 'automation', label: 'Luật tự động' },
+  { key: 'scene', label: 'Kịch bản một chạm' },
   { key: 'ai', label: 'Gợi ý AI' },
 ];
 

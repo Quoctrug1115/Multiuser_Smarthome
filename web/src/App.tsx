@@ -334,7 +334,7 @@ function SmartHomeWorkspace() {
               sensorData={sensorData}
               systemLogs={systemLogs}
               onClearLogs={() => setSystemLogs([])}
-              canSeeActivity={canUseHealth}
+              isGuest={!canUseHealth}
               onNavigateTab={setActiveTab}
               onToggleDevice={handleToggleDevice}
             />
@@ -359,6 +359,7 @@ function SmartHomeWorkspace() {
               setAutomations={setAutomations}
               devices={devices}
               isOwnerOrAdmin={isOwnerOrAdmin}
+              canUseScenes={canUseHealth}
               appendLog={appendLog}
               onRefresh={() => fetchAllDatabaseData()}
             />

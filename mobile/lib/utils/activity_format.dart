@@ -3,6 +3,7 @@ const activitySources = {
   'app': 'Bấm trên app',
   'button': 'Công tắc tại chỗ',
   'automation': 'Luật tự động',
+  'scene': 'Kịch bản một chạm',
   'ai': 'Gợi ý AI',
 };
 
