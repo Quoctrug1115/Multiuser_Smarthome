@@ -222,6 +222,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 16),
           ],
 
+          if (apiService.currentUserRole.toLowerCase() != 'guest') ...[
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pushNamed(context, '/activity'),
+              icon: const Icon(Icons.history),
+              label: const Text('Lịch sử hoạt động'),
+            ),
+            const SizedBox(height: 16),
+          ],
+
           // 2. GIAO DIỆN HIỂN THỊ
           GlassBlur(
             borderRadius: BorderRadius.circular(22),

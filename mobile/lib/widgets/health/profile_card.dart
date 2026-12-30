@@ -6,7 +6,15 @@ import '../../theme/app_colors.dart';
 import '../../utils/health_format.dart';
 import '../glass.dart';
 
-enum ProfileAction { addReading, measure, share, thresholds, edit, delete }
+enum ProfileAction {
+  addReading,
+  measure,
+  report,
+  share,
+  thresholds,
+  edit,
+  delete,
+}
 
 /// Thông tin của người đang xem và các thao tác họ cho phép.
 class ProfileCard extends StatelessWidget {
@@ -27,17 +35,19 @@ class ProfileCard extends StatelessWidget {
     final muted = AppColors.getTextSecondary(isDark);
     final access = profile['access'];
     final phone = profile['emergency_phone']?.toString();
-    final sex = const {
-      'male': 'Nam',
-      'female': 'Nữ',
-      'other': 'Khác',
-    }[profile['sex']];
+    final sex = healthSexLabels[profile['sex']];
     final height = profile['height_cm'];
     final facts = [
       '${profile['age']} tuổi',
       ?sex,
       if (height is num) 'cao ${formatHealthNumber(height)} cm',
     ].join(', ');
+
+    final report = OutlinedButton.icon(
+      onPressed: () => onAction(ProfileAction.report),
+      icon: const Icon(Icons.description_outlined, size: 18),
+      label: const Text('Báo cáo'),
+    );
 
     return GlassCard(
       padding: const EdgeInsets.all(16),
@@ -108,12 +118,14 @@ class ProfileCard extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 10),
-          if (access == 'view')
+          if (access == 'view') ...[
             Text(
               'Bạn được chia sẻ quyền xem hồ sơ này.',
               style: TextStyle(color: muted, fontSize: 13),
-            )
-          else
+            ),
+            const SizedBox(height: 8),
+            report,
+          ] else
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -128,6 +140,7 @@ class ProfileCard extends StatelessWidget {
                   icon: const Icon(Icons.sensors, size: 18),
                   label: const Text('Đo bằng cảm biến'),
                 ),
+                report,
                 if (access == 'manage') ...[
                   OutlinedButton(
                     onPressed: () => onAction(ProfileAction.share),

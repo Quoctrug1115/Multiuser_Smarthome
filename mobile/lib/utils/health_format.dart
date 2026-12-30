@@ -74,6 +74,8 @@ String? healthSourceText(Object? source) => switch (source) {
   _ => null,
 };
 
+const healthSexLabels = {'male': 'Nam', 'female': 'Nữ', 'other': 'Khác'};
+
 /// Tên cảm biến theo phòng, ví dụ "Phòng khách (QTRUNG000001)".
 String healthChipLabel(Map chip) => '${chip['rooms']}'.isEmpty
     ? '${chip['chip_id']}'

@@ -15,6 +15,7 @@ part 'api/users_api.dart';
 part 'api/ai_api.dart';
 part 'api/health_api.dart';
 part 'api/sos_api.dart';
+part 'api/activity_api.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 typedef JsonList = List<JsonMap>;

@@ -35,6 +35,7 @@ Dự án gồm 4 thành phần chính:
   - Thiết lập luật tự động theo ngưỡng cảm biến (`temperature`, `humidity`, `lux`, `motion`) với các toán tử `>`, `>=`, `<`, `<=`, `==` và các mẫu kích hoạt nhanh cho Wokwi.
   - Luật theo giờ, chạy hằng ngày theo giờ Việt Nam: `Thời gian đạt 23:00`.
   - Luật cảm biến chạy một lần mỗi khi điều kiện chuyển từ sai sang đúng, nên không giành quyền với người vừa tắt thiết bị bằng tay.
+- **Lịch sử hoạt động**: ai, luật nào hay công tắc nào đã bật/tắt thiết bị và lúc nào, lọc được theo thiết bị và cách bật. Khách không xem được.
 - **Khách có thời hạn (`Guest`)**: mặc định chỉ được xem; chủ nhà cấp quyền điều khiển trong một số giờ và thu hồi bất cứ lúc nào.
 - **Sổ sức khỏe gia đình**: huyết áp, nhịp tim, SpO2, nhiệt độ, đường huyết, cân nặng, kèm biểu đồ 7/30/90 ngày và cảnh báo khi vượt ngưỡng.
   - Riêng tư mặc định: chỉ chính người đó xem được, kể cả Chủ nhà cũng không, cho tới khi người đó chia sẻ (chỉ xem hoặc nhập giúp). Khách không bao giờ xem được.
@@ -42,6 +43,7 @@ Dự án gồm 4 thành phần chính:
   - Chỉ để theo dõi, không chẩn đoán và không thay thế bác sĩ. Ngưỡng mặc định dành cho người từ 18 tuổi và sửa được cho từng người. Ngưỡng SpO2, nhịp tim và nhiệt độ là **giá trị tạm, cần người có chuyên môn y tế xác nhận**.
 - **Nhắc uống thuốc**: lịch theo giờ và ngày trong tuần, ghi ai đã xác nhận, có thể bật đèn để nhắc. Quá 30 phút chưa xác nhận thì báo người được chia sẻ. Điện thoại Android vẫn nhắc khi tắt app; thông báo không ghi tên người hay tên thuốc.
 - **Theo dõi bằng cảm biến trong nhà**: tự bật cho từng người, báo khi lâu không thấy chuyển động, phòng quá nóng hoặc quá ẩm liên tục 10 phút, và báo riêng khi cảm biến mất kết nối. Cảm biến chỉ biết có người, không biết là ai.
+- **Báo cáo mang đi khám**: gom số đo, biểu đồ, các lần vượt ngưỡng và tình hình uống thuốc trong 30 ngày, 90 ngày hoặc 6 tháng. Web in ra giấy hoặc lưu PDF, mobile tạo file PDF để gửi hoặc in. Không tính số đo giả lập.
 - **Đo bằng ESP32**: chọn người, bấm "Đo bằng cảm biến", đặt ngón tay khoảng 30 giây để đo nhịp tim và SpO2 (MAX30102), kèm nhiệt độ **da** (MLX90614). Xem kết quả rồi mới lưu. Tín hiệu kém thì báo đo lại, không đưa ra số đoán. ESP32 chỉ nhận một mã ngẫu nhiên, không biết đang đo cho ai.
   - Số đo từ cảm biến **chỉ để tham khảo**, chưa hiệu chuẩn với máy y tế. Bản mô phỏng Wokwi gửi số mẫu, luôn gắn nhãn "Giả lập" và không gây cảnh báo.
 - **Nút SOS**: giữ nút trên ESP32 1,5 giây để báo cho cả nhà (trừ Khách). Web và mobile hiện cảnh báo phủ kín màn hình, kèm số liên hệ khẩn cấp và nút "Tôi đang xử lý". Đèn SOS nhấp nháy khi đang gửi, sáng liền khi máy chủ đã nhận. **SOS chỉ báo người nhà, không tự gọi 115.**
@@ -73,7 +75,7 @@ smarthome/
 │       ├── mqtt/               # worker (kết nối, phân loại gói tin), state_sync, availability, telemetry, discovery, sos, measure (đo sức khỏe)
 │       ├── ws/socket.rs        # WebSocket realtime
 │       ├── ai/                 # Phát hiện bất thường Z-Score & khai phá thói quen
-│       ├── controllers/        # Auth, House, Room, Device, Automation, Energy, AI, User, Guest, health/ (sổ sức khỏe)
+│       ├── controllers/        # Auth, House, Room, Device, Automation, Activity (lịch sử bật/tắt), Energy, AI, User, Guest, health/ (sổ sức khỏe)
 │       ├── db/                 # Kết nối (pool), bổ sung bảng/cột (schema) & smarthome.sql
 │       ├── models/             # Structs & DTOs
 │       └── services/           # JWT, phiên đăng nhập, chặn dò mật khẩu, RBAC, nhật ký thiết bị, đo điện năng, health_* (quyền xem, ngưỡng, cảnh báo sức khỏe), hẹn giờ nhắc thuốc, theo dõi cảm biến trong nhà, SOS, thông báo đẩy, phiên đo bằng ESP32
@@ -100,14 +102,14 @@ smarthome/
 │       ├── hooks/useSmartHomeSocket.ts
 │       ├── components/          # AuthScreen, Sidebar, TopHeader, EnergyAnalyticsPanel & các tab
 │       │   └── tabs/devices/    # Các phần của tab Thiết bị: form thêm, bộ lọc, nhập Excel
-│       │   └── tabs/health/     # Các phần của tab Sức khỏe: nhập số đo, thuốc, cảm biến trong nhà, biểu đồ, chia sẻ, ngưỡng
+│       │   └── tabs/health/     # Các phần của tab Sức khỏe: nhập số đo, thuốc, cảm biến trong nhà, biểu đồ, chia sẻ, ngưỡng, báo cáo
 │       └── utils/               # API helper & Excel helper
 ├── mobile/                      # Ứng dụng Flutter
 │   ├── pubspec.yaml
 │   └── lib/
 │       ├── main.dart
 │       ├── models/
-│       ├── screens/             # Login, MainTab, Home, SpaceDeviceManagement, Energy, Automation, AiAlerts, Health, UserManagement, Settings
+│       ├── screens/             # Login, MainTab, Home, SpaceDeviceManagement, Energy, Automation, AiAlerts, Health, Activity, UserManagement, Settings
 │       ├── services/            # ApiService (services/api/ chia theo nhóm API) & WebSocketService
 │       ├── theme/
 │       ├── utils/
@@ -341,6 +343,7 @@ cd esp32_firmware && pio test -e native   # tính nhịp tim và SpO2 từ tín 
 | | `GET/POST /api/v1/health/profiles/{id}/readings`, `DELETE /api/v1/health/readings/{id}` | Số đo (`?kind=&days=`) |
 | | `GET/PUT /api/v1/health/profiles/{id}/thresholds` | Ngưỡng nhắc nhở và ngưỡng khẩn |
 | | `GET/PUT /api/v1/health/profiles/{id}/viewers`, `GET /api/v1/health/members` | Ai được xem hoặc nhập giúp |
+| | `GET /api/v1/health/profiles/{id}/report` | Số liệu cho báo cáo mang đi khám (`?days=`) |
 | | `GET /api/v1/health/profiles/{id}/export` | Tải toàn bộ dữ liệu của một hồ sơ |
 | | `GET/POST /api/v1/health/profiles/{id}/medications`, `PUT/DELETE /api/v1/health/medications/{id}` | Thuốc và lịch uống |
 | | `GET /api/v1/health/profiles/{id}/doses`, `POST /api/v1/health/medications/{id}/doses` | Các lần uống hôm nay; xác nhận, bỏ qua hoặc hoàn tác |
@@ -348,6 +351,7 @@ cd esp32_firmware && pio test -e native   # tính nhịp tim và SpO2 từ tín 
 | | `POST /api/v1/health/profiles/{id}/measure` | Bắt đầu đo bằng ESP32 (`{"chip_id"}`), trả về mã phiên |
 | | `GET/DELETE /api/v1/health/measure/{id}`, `POST /api/v1/health/measure/{id}/save` | Tiến độ và kết quả, dừng đo, lưu kết quả |
 | | `GET /api/v1/health/alerts`, `POST /api/v1/health/alerts/{id}/ack` | Cảnh báo sức khỏe và xác nhận đã biết |
+| **Lịch sử** | `GET /api/v1/activity` | Các lần bật/tắt thiết bị (`?device_id=&source=&cursor=`) |
 | **SOS** | `GET /api/v1/sos`, `POST /api/v1/sos/{id}/handle` | SOS trong 24 giờ qua; nhận xử lý |
 | | `POST /api/v1/push/devices` | Đăng ký điện thoại nhận thông báo đẩy |
 | **Người dùng** | `GET/POST /api/v1/users`, `PUT/DELETE /api/v1/users/{id}` | Quản lý tài khoản phụ (`Admin`, `Member`, `Guest`) |

@@ -33,6 +33,12 @@ extension HealthApi on ApiService {
   Future<void> deleteHealthReading(String id) =>
       _health('DELETE', '/readings/$id');
 
+  /// Số liệu cho báo cáo mang đi khám; không gồm số đo giả lập.
+  Future<JsonMap> getHealthReport(String profileId, int days) async =>
+      JsonMap.from(
+        await _health('GET', '/profiles/$profileId/report?days=$days') as Map,
+      );
+
   Future<JsonList> getHealthThresholds(String profileId) async =>
       _maps(await _health('GET', '/profiles/$profileId/thresholds'));
 

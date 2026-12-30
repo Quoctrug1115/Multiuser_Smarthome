@@ -73,6 +73,7 @@ class HealthSheet extends StatefulWidget {
   final String title;
   final String? hint;
   final String submitLabel;
+  final String savingLabel;
 
   /// Lưu lên máy chủ. Ném lỗi thì lỗi hiện ngay trên biểu mẫu.
   final Future<void> Function() onSubmit;
@@ -84,6 +85,7 @@ class HealthSheet extends StatefulWidget {
     required this.title,
     this.hint,
     required this.submitLabel,
+    this.savingLabel = 'Đang lưu...',
     required this.onSubmit,
     this.enabled = true,
     required this.children,
@@ -172,7 +174,9 @@ class _HealthSheetState extends State<HealthSheet> {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: _saving || !widget.enabled ? null : _submit,
-                    child: Text(_saving ? 'Đang lưu...' : widget.submitLabel),
+                    child: Text(
+                      _saving ? widget.savingLabel : widget.submitLabel,
+                    ),
                   ),
                 ),
               ],

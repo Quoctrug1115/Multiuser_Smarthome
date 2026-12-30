@@ -18,6 +18,7 @@ import '../widgets/health/measure_sheet.dart';
 import '../widgets/health/profile_card.dart';
 import '../widgets/health/profile_sheet.dart';
 import '../widgets/health/reading_sheet.dart';
+import '../widgets/health/report_sheet.dart';
 import '../widgets/health/sharing_sheet.dart';
 import '../widgets/health/thresholds_sheet.dart';
 import '../widgets/home/home_pill.dart';
@@ -142,6 +143,8 @@ class _HealthScreenState extends State<HealthScreen> {
             onSaved: () => _kind = HealthKind.of('heart_rate'),
           ),
         );
+      case ProfileAction.report:
+        await showHealthSheet(context, ReportSheet(profile: profile));
       case ProfileAction.share:
         await _open(SharingSheet(profile: profile));
       case ProfileAction.thresholds:

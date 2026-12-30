@@ -9,6 +9,7 @@ import 'services/websocket_service.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_provider.dart';
+import 'screens/activity_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_tab_screen.dart';
 import 'screens/user_management_screen.dart';
@@ -120,6 +121,7 @@ class _SmartHomeAppState extends State<SmartHomeApp>
       '/login': (context) => page(const LoginScreen()),
       '/main': (context) => page(const MainTabScreen()),
       '/users': (context) => page(const UserManagementScreen()),
+      '/activity': (context) => page(const ActivityScreen()),
     };
     final firstRoute = widget.startOnMain ? '/main' : '/login';
 
