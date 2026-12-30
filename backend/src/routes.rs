@@ -8,7 +8,7 @@ use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 
 use crate::controllers::{
-    ai_controller, auth_controller, automation_controller, device_controller, energy_controller,
+    activity_controller, ai_controller, auth_controller, automation_controller, device_controller, energy_controller,
     guest_controller, health, house_controller, room_controller, sos_controller, user_controller,
 };
 use crate::{ws, AppState};
@@ -51,6 +51,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             "/api/v1/devices/{id}/control",
             post(device_controller::control_device),
         )
+        .route("/api/v1/activity", get(activity_controller::list))
         .route(
             "/api/v1/automations",
             get(automation_controller::get_automations),

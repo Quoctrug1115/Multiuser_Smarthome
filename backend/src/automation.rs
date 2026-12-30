@@ -321,7 +321,11 @@ async fn load_active_rules(state: &AppState, owners: Option<&[Uuid]>) -> Vec<Rul
         )
         .await;
     let rows = match result {
-        Ok(stream) => stream.into_first_result().await.unwrap_or_default(),
+        Ok(stream) => stream.into_first_result().await,
+        Err(e) => Err(e),
+    };
+    let rows = match rows {
+        Ok(rows) => rows,
         Err(e) => {
             eprintln!("❌ [AUTOMATION] Lỗi truy vấn dbo.automations: {}", e);
             return Vec::new();
@@ -393,9 +397,13 @@ async fn load_targets(state: &AppState, owner_id: Uuid) -> Vec<Target> {
     );
     q.bind(owner_id);
     let rows = match q.query(&mut conn).await {
-        Ok(stream) => stream.into_first_result().await.unwrap_or_default(),
-        Err(_) => Vec::new(),
-    };
+        Ok(stream) => stream.into_first_result().await,
+        Err(e) => Err(e),
+    }
+    .unwrap_or_else(|e| {
+        eprintln!("❌ [AUTOMATION] Lỗi truy vấn thiết bị: {}", e);
+        Vec::new()
+    });
     rows.iter()
         .filter_map(|row| {
             Some(Target {

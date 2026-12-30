@@ -106,4 +106,18 @@ export interface SensorData {
   motion: boolean;
 }
 
-export type ActiveTab = 'overview' | 'devices' | 'automations' | 'energy' | 'health' | 'ai' | 'accounts';
+export type ActiveTab = 'overview' | 'devices' | 'automations' | 'energy' | 'health' | 'ai' | 'activity' | 'accounts';
+
+/** Một lần bật/tắt thiết bị đã được máy chủ ghi lại. */
+export interface ActivityItem {
+  id: string;
+  device_id: string;
+  device: string;
+  room: string | null;
+  is_on: boolean;
+  source: 'app' | 'button' | 'automation' | 'scene' | 'ai';
+  person: string | null;
+  rule: string | null;
+  reason: string | null;
+  created_at: string;
+}

@@ -251,10 +251,12 @@ export function Segmented<T extends string>({
 /** Hộp thoại dùng <dialog> của trình duyệt: có sẵn giữ focus và phím Esc. */
 export function Dialog({
   title,
+  size = 'md',
   onClose,
   children,
 }: {
   title: string;
+  size?: 'md' | 'lg';
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -274,7 +276,7 @@ export function Dialog({
         e.preventDefault();
         onClose();
       }}
-      className="m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-3xl border border-line glass-sheet p-6 text-ink shadow-pop backdrop:bg-black/55"
+      className={`m-auto max-h-[92dvh] w-[calc(100%-2rem)] ${size === 'lg' ? 'max-w-4xl' : 'max-w-lg'} overflow-y-auto rounded-3xl border border-line glass-sheet p-6 text-ink shadow-pop backdrop:bg-black/55`}
     >
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}

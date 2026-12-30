@@ -5,6 +5,7 @@ import { SosOverlay } from './components/SosOverlay';
 import { EnergyAnalyticsPanel, type EnergyPeriod } from './components/EnergyAnalyticsPanel';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
+import { ActivityTab } from './components/tabs/ActivityTab';
 import { AccountsTab } from './components/tabs/AccountsTab';
 import { AiAlertsTab } from './components/tabs/AiAlertsTab';
 import { AutomationsTab } from './components/tabs/AutomationsTab';
@@ -333,6 +334,7 @@ function SmartHomeWorkspace() {
               sensorData={sensorData}
               systemLogs={systemLogs}
               onClearLogs={() => setSystemLogs([])}
+              canSeeActivity={canUseHealth}
               onNavigateTab={setActiveTab}
               onToggleDevice={handleToggleDevice}
             />
@@ -397,6 +399,8 @@ function SmartHomeWorkspace() {
               onRefresh={() => fetchAllDatabaseData()}
             />
           )}
+
+          {activeTab === 'activity' && canUseHealth && <ActivityTab devices={devices} />}
 
           {activeTab === 'accounts' && isOwnerOrAdmin && (
             <AccountsTab

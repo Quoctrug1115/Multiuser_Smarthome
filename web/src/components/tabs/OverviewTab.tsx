@@ -26,6 +26,8 @@ interface OverviewTabProps {
   sensorData: SensorData | null;
   systemLogs: string[];
   onClearLogs: () => void;
+  /** Khách không xem được lịch sử của cả nhà. */
+  canSeeActivity: boolean;
   onNavigateTab: (tab: ActiveTab) => void;
   onToggleDevice: (device: Device) => void;
 }
@@ -41,6 +43,7 @@ export function OverviewTab({
   sensorData,
   systemLogs,
   onClearLogs,
+  canSeeActivity,
   onNavigateTab,
   onToggleDevice,
 }: OverviewTabProps) {
@@ -211,6 +214,11 @@ export function OverviewTab({
           <Button variant="ghost" size="sm" onClick={onClearLogs}>
             Xóa nhật ký
           </Button>
+          {canSeeActivity && (
+            <Button variant="ghost" size="sm" onClick={() => onNavigateTab('activity')}>
+              Lịch sử đầy đủ <ArrowRight size={16} />
+            </Button>
+          )}
         </SectionHeader>
         <div className="mt-2 max-h-36 space-y-1 overflow-y-auto text-[0.8125rem] text-muted" tabIndex={0} role="log" aria-label="Nhật ký hoạt động">
           {systemLogs.length === 0 ? (

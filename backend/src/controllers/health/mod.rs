@@ -6,6 +6,7 @@ pub mod measure;
 pub mod medications;
 pub mod profiles;
 pub mod readings;
+pub mod report;
 pub mod sharing;
 pub mod thresholds;
 
@@ -29,6 +30,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/profiles", get(profiles::list).post(profiles::create))
         .route("/profiles/{id}", put(profiles::update).delete(profiles::remove))
         .route("/profiles/{id}/export", get(profiles::export))
+        .route("/profiles/{id}/report", get(report::get))
         .route("/profiles/{id}/viewers", get(sharing::get_viewers).put(sharing::set_viewers))
         .route("/profiles/{id}/thresholds", get(thresholds::list).put(thresholds::save))
         .route("/profiles/{id}/readings", get(readings::list).post(readings::create))

@@ -108,6 +108,45 @@ export interface CareSettings {
   max_humidity: number;
 }
 
+interface ReportStats {
+  min: number;
+  max: number;
+  avg: number;
+}
+
+export interface ReportKind {
+  kind: HealthKind;
+  limits: HealthLimits | null;
+  stats: ReportStats;
+  /** Số dưới của huyết áp. */
+  stats2: ReportStats | null;
+  notice: number;
+  urgent: number;
+  /** Mới nhất trước. */
+  readings: Pick<HealthReading, 'measured_at' | 'value' | 'value2' | 'source' | 'level'>[];
+}
+
+/** Báo cáo để in ra mang đi khám. Không có số giả lập. */
+export interface HealthReport {
+  from: string;
+  to: string;
+  profile: Pick<HealthProfile, 'full_name' | 'birth_date' | 'age' | 'sex' | 'height_cm' | 'conditions'>;
+  kinds: ReportKind[];
+  medications: {
+    id: string;
+    name: string;
+    dose: string | null;
+    note: string | null;
+    times: string[] | null;
+    days: number;
+    is_active: boolean;
+    due: number;
+    taken: number;
+    skipped: number;
+    missed: number;
+  }[];
+}
+
 /** Một lần đo bằng cảm biến trên ESP32. Kết quả chỉ được lưu khi người dùng bấm lưu. */
 export interface Measurement {
   phase: 'connecting' | 'waiting_finger' | 'measuring' | 'done' | 'failed';

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import {
   HeartPulse,
+  History,
   LayoutDashboard,
   LogOut,
   ShieldAlert,
@@ -24,7 +25,7 @@ interface SidebarProps {
   devicesCount: number;
   automationsCount: number;
   aiAlertsCount: number;
-  /** null khi tài khoản không được dùng sổ sức khỏe (Khách). */
+  /** null khi tài khoản là Khách: không có sổ sức khỏe và lịch sử hoạt động. */
   healthAlertsCount: number | null;
   usersCount: number;
   /** Trạng thái ngăn kéo trên màn hình hẹp (dưới 1024px). */
@@ -91,6 +92,9 @@ export function Sidebar({
       count: healthAlertsCount > 0 ? String(healthAlertsCount) : undefined,
       alert: healthAlertsCount > 0,
     });
+  }
+  if (healthAlertsCount !== null) {
+    items.push({ tab: 'activity', label: 'Lịch sử hoạt động', icon: History });
   }
   if (isOwnerOrAdmin) {
     items.push({

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Activity, Download, Pencil, Phone, Plus, SlidersHorizontal, Trash2, UserPlus, Users } from 'lucide-react';
+import { Activity, Download, FileText, Pencil, Phone, Plus, SlidersHorizontal, Trash2, UserPlus, Users } from 'lucide-react';
 import type { HealthAlert, HealthKind, HealthProfile } from '../../types/health';
 import type { Device, UserProfile } from '../../types/smarthome';
-import { HEALTH_KINDS, errorText, formatTime, formatValue, healthApi } from '../../utils/health';
+import { HEALTH_KINDS, SEX_LABEL, errorText, formatTime, formatValue, healthApi } from '../../utils/health';
 import { Badge, Button, EmptyState, Orb, PageHeader, Panel } from '../ui';
 import { CareDialog } from './health/CareDialog';
 import { CarePanel } from './health/CarePanel';
@@ -14,6 +14,7 @@ import { MeasureDialog } from './health/MeasureDialog';
 import { MedicationsDialog } from './health/MedicationsDialog';
 import { ProfileDialog } from './health/ProfileDialog';
 import { ReadingDialog } from './health/ReadingDialog';
+import { ReportDialog } from './health/ReportDialog';
 import { SharingDialog } from './health/SharingDialog';
 import { ThresholdsDialog } from './health/ThresholdsDialog';
 
@@ -23,6 +24,7 @@ type OpenDialog =
   | 'edit'
   | 'reading'
   | 'measure'
+  | 'report'
   | 'medications'
   | 'care'
   | 'sharing'
@@ -40,8 +42,6 @@ interface HealthTabProps {
   themeKey: string;
   onRefresh: () => void;
 }
-
-const SEX_LABEL = { male: 'Nam', female: 'Nữ', other: 'Khác' };
 
 export function HealthTab({
   currentUser,
@@ -191,6 +191,9 @@ export function HealthTab({
                   </Button>
                 </>
               )}
+              <Button onClick={() => setDialog('report')}>
+                <FileText size={16} /> Báo cáo
+              </Button>
               {canManage && (
                 <>
                   <Button onClick={() => setDialog('sharing')}>
@@ -321,6 +324,7 @@ export function HealthTab({
           }}
         />
       )}
+      {dialog === 'report' && profile && <ReportDialog profile={profile} onClose={close} />}
       {dialog === 'medications' && profile && (
         <MedicationsDialog profile={profile} devices={devices} onClose={close} onChanged={onRefresh} />
       )}

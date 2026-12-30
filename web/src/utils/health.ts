@@ -1,7 +1,7 @@
 import { Activity, Droplet, Hand, HeartPulse, Scale, Thermometer, Wind } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { CareInfo, HealthKind, HealthReading } from '../types/health';
-import { API_BASE, getAuthHeaders } from './api';
+import { api } from './api';
 
 export interface KindInfo {
   key: HealthKind;
@@ -52,6 +52,8 @@ export const formatTime = (iso: string) =>
     year: 'numeric',
   });
 
+export const SEX_LABEL = { male: 'Nam', female: 'Nữ', other: 'Khác' };
+
 export const formatClock = (iso: string) =>
   new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -67,23 +69,8 @@ export function parseNumber(text: string): number | null {
   return trimmed === '' ? null : Number(trimmed.replace(',', '.'));
 }
 
-/** Gọi API sức khỏe; lỗi thì ném ra câu báo dành cho người dùng. */
-export async function healthApi<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}/health${path}`, {
-      method,
-      headers: getAuthHeaders(),
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new Error('Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.');
-  }
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    throw new Error(data?.error || 'Không thực hiện được, vui lòng thử lại.');
-  }
-  return res.status === 204 ? (undefined as T) : res.json();
-}
+/** Như `api`, cho các đường dẫn dưới /health. */
+export const healthApi = <T>(path: string, method = 'GET', body?: unknown) =>
+  api<T>(`/health${path}`, method, body);
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export { errorText } from './api';

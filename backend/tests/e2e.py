@@ -361,6 +361,32 @@ a_esp.telemetry(temperature=36)
 time.sleep(1)
 check("luật đã tắt thì không chạy", not a_esp.commands, a_esp.commands)
 
+print("\n-- Lịch sử hoạt động")
+history = lambda token, query="": call("GET", "/activity" + query, token=token)
+status, page = history(a)
+items = page["items"]
+check("ghi đủ ai, luật nào, công tắc nào", status == 200 and {i["source"] for i in items} == {"app", "button", "automation"}, page)
+ran = next(i for i in items if i["source"] == "automation")
+check("luật tự chạy ghi tên luật và lý do", (ran["rule"], ran["is_on"], ran["device"]) == ("Làm mát", True, "Quạt thử") and "30" in ran["reason"], ran)
+check("bật trên app ghi tên người bấm", next(i for i in items if i["source"] == "app")["person"] == "Khách", items)
+check("mới nhất trước", [i["created_at"] for i in items] == sorted((i["created_at"] for i in items), reverse=True))
+check("lọc theo thiết bị và cách bật", {i["device_id"] for i in history(a, f"?device_id={a_dev['light']}")[1]["items"]} == {a_dev["light"]} and {i["source"] for i in history(a, "?source=button")[1]["items"]} == {"button"})
+check("Khách không xem được, hộ khác không thấy", history(v)[0] == 403 and history(b)[1]["items"] == [] and history(b, f"?device_id={a_dev['fan']}")[1]["items"] == [])
+check("vị trí trang sai bị từ chối", history(a, "?cursor=abc")[0] == 400)
+for i in range(60):
+    a_esp.state("fan", i % 2 == 0, "button")
+total = len(items) + 60
+seen_ids, cursor, pages = [], "", 0
+wait_for(lambda: len(history(a, "?source=button")[1]["items"]) == 50)
+time.sleep(1)
+while cursor is not None and pages < 5:
+    page = history(a, f"?cursor={cursor}" if cursor else "")[1]
+    seen_ids += [i["id"] for i in page["items"]]
+    cursor, pages = page["next"], pages + 1
+check("xem hết các trang, không sót không trùng", len(seen_ids) == len(set(seen_ids)) == total and pages == 2, (len(seen_ids), total, pages))
+a_esp.state("fan", False, "button")
+wait_for(lambda: not is_on(a, a_dev["fan"]))
+
 print("\n-- Sức khỏe: quyền riêng tư")
 H = "/health/profiles"
 member = lambda name, role="Member": (call("POST", "/users", {"name": name, "email": f"{name}_{RUN}@test.vn", "password": "matkhau1", "role": role}, a)[1]["id"], login(f"{name}_{RUN}@test.vn")[1]["token"])
@@ -373,7 +399,7 @@ bp = {"kind": "blood_pressure", "value": 120, "value2": 80}
 status, r1 = call("POST", f"{H}/{pid}/readings", bp, u)
 check("ghi số đo và xếp mức", status == 201 and r1["level"] == "normal", r1)
 everyone = {"Chủ nhà": a, "Admin": ad, "thành viên khác": w, "Khách": g, "hộ khác": b}
-paths = [("GET", f"{H}/{pid}/readings"), ("GET", f"{H}/{pid}/thresholds"), ("GET", f"{H}/{pid}/viewers"), ("GET", f"{H}/{pid}/export"), ("DELETE", f"{H}/{pid}"), ("DELETE", f"/health/readings/{r1['id']}")]
+paths = [("GET", f"{H}/{pid}/readings"), ("GET", f"{H}/{pid}/thresholds"), ("GET", f"{H}/{pid}/viewers"), ("GET", f"{H}/{pid}/export"), ("GET", f"{H}/{pid}/report"), ("DELETE", f"{H}/{pid}"), ("DELETE", f"/health/readings/{r1['id']}")]
 writes = [("POST", f"{H}/{pid}/readings", bp), ("PUT", f"{H}/{pid}", {"full_name": "x", "birth_date": "1970-05-01"}), ("PUT", f"{H}/{pid}/viewers", [{"user_id": w_id}]), ("PUT", f"{H}/{pid}/thresholds", {"kind": "spo2", "limits": {}})]
 for who, token in everyone.items():
     leaks = [p for m, p in paths if call(m, p, token=token)[0] != 404] + [p for m, p, d in writes if call(m, p, d, token)[0] != 404]
@@ -429,6 +455,12 @@ check("số mới nhất của từng chỉ số", latest["blood_pressure"]["val
 data = call("GET", f"{H}/{pid}/export", token=u)[1]
 check("xuất toàn bộ dữ liệu của mình", len(data["readings"]) >= 8 and data["shared_with"], data)
 
+status, report = call("GET", f"{H}/{pid}/report?days=30", token=w)
+section = next(k for k in report["kinds"] if k["kind"] == "blood_pressure")
+check("người được chia sẻ xem được báo cáo", status == 200 and report["profile"]["full_name"] == "Mẹ", report)
+check("báo cáo tóm tắt đúng", section["stats"]["max"] == 185 and section["stats"]["min"] == 120 and section["urgent"] == 1 and section["stats2"]["max"] == 121, section)
+check("báo cáo theo đúng khoảng thời gian", "spo2" in str(report["kinds"]) and "spo2" not in str(call("GET", f"{H}/{pid}/report?days=2", token=u)[1]["kinds"]))
+
 print("\n-- Sức khỏe: nhắc uống thuốc")
 VN = timezone(timedelta(hours=7))
 M = f"{H}/{pid}/medications"
@@ -468,6 +500,11 @@ check("đèn nhắc tự bật", wait_for(lambda: is_on("light")))
 check("người khác không nhận báo giờ thuốc", not any(got(who) for who in ("Chủ nhà", "Khách", "hộ khác")))
 check("lời báo không có tên thuốc", "Vitamin" not in str([e for e in sockets["me"].events if e["type"] == "MEDICATION_DUE"]))
 check("lần uống đang chờ xác nhận", next(p for p in call("GET", H, token=u)[1] if p["id"] == pid)["waiting_doses"] == 1 and any(d["status"] == "due" for d in doses()))
+taken = lambda: next(m for m in call("GET", f"{H}/{pid}/report", token=u)[1]["medications"] if m["id"] == med2["id"])
+check("vừa tới giờ thì báo cáo chưa tính là quên", (taken()["due"], taken()["missed"]) == (0, 0), taken())
+mark("taken", next(d["due_at"] for d in doses() if d["name"] == "Vitamin D"), m=med2["id"])
+check("báo cáo đếm lần đã uống", (taken()["due"], taken()["taken"], taken()["missed"]) == (1, 1, 0), taken())
+mark("pending", next(d["due_at"] for d in doses() if d["name"] == "Vitamin D"), m=med2["id"])
 check("ngừng thuốc thì hết nhắc", call("PUT", f"/health/medications/{med2['id']}", {**body, "name": "Vitamin D", "times": [soon.strftime("%H:%M")], "is_active": False}, u)[0] == 200 and all(d["name"] != "Vitamin D" for d in doses()))
 check("xóa thuốc", call("DELETE", f"/health/medications/{med2['id']}", token=u)[0] == 204 and len(call("GET", M, token=u)[1]) == 1)
 
