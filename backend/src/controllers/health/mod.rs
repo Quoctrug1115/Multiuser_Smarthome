@@ -2,6 +2,7 @@
 
 pub mod alerts;
 pub mod care;
+pub mod documents;
 pub mod measure;
 pub mod medications;
 pub mod profiles;
@@ -11,6 +12,7 @@ pub mod sharing;
 pub mod thresholds;
 
 use axum::{
+    extract::DefaultBodyLimit,
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{delete, get, post, put},
@@ -39,6 +41,14 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/profiles/{id}/doses", get(medications::today))
         .route("/medications/{id}", put(medications::update).delete(medications::remove))
         .route("/medications/{id}/doses", post(medications::mark))
+        .route(
+            "/profiles/{id}/documents",
+            get(documents::list)
+                .post(documents::create)
+                .layer(DefaultBodyLimit::max(documents::MAX_BODY_BYTES)),
+        )
+        .route("/documents/{id}", delete(documents::remove))
+        .route("/documents/{id}/image", get(documents::image))
         .route("/profiles/{id}/care", get(care::get).put(care::save))
         .route("/profiles/{id}/measure", post(measure::start))
         .route("/measure/{id}", get(measure::get).delete(measure::cancel))

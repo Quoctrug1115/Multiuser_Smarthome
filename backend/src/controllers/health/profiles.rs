@@ -275,6 +275,7 @@ pub async fn remove(
 
 // GET /api/v1/health/profiles/{id}/export
 /// Toàn bộ dữ liệu của một người, để họ tự lưu giữ hoặc đưa cho bác sĩ.
+/// Ảnh giấy khám không nằm trong file này, tải riêng ở /documents/{id}/image.
 pub async fn export(
     claims: Claims,
     Path(id): Path<String>,
@@ -296,6 +297,8 @@ pub async fn export(
                         (SELECT l.due_at, l.status, l.marked_at FROM dbo.medication_logs l
                          WHERE l.medication_id = m.id ORDER BY l.due_at FOR JSON PATH) AS doses
                  FROM dbo.medications m WHERE m.profile_id = p.id FOR JSON PATH) AS medications,
+                (SELECT examined_on, place, conclusion FROM dbo.health_documents
+                 WHERE profile_id = p.id ORDER BY examined_on FOR JSON PATH) AS documents,
                 (SELECT chip_id, motion_enabled, motion_hours, active_from, active_to, climate_enabled,
                         max_temperature, max_humidity
                  FROM dbo.health_care WHERE profile_id = p.id FOR JSON PATH) AS care,

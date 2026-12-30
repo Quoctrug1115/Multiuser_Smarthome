@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::care::chips_of;
-use super::readings::store;
+use super::readings::{store, Batch};
 use super::{require, ApiError, ApiResult};
 use crate::models::user::Claims;
 use crate::mqtt::measure::send_command;
@@ -79,7 +79,17 @@ pub async fn save(
     let readings: Vec<_> = session.values.iter().map(|(kind, v)| (*kind, *v, None)).collect();
     // Số giả lập không được báo động cho người nhà
     let with_alerts = !session.simulated;
-    let saved = store(&state, profile_id, claims.sub, &readings, None, session.source(), Utc::now(), with_alerts).await;
+    let batch = Batch {
+        profile_id,
+        user_id: claims.sub,
+        readings: &readings,
+        note: None,
+        source: session.source(),
+        document_id: None,
+        measured_at: Utc::now(),
+        with_alerts,
+    };
+    let saved = store(&state, batch).await;
     if let Err(e) = saved {
         state.measures.lock().await.put_back(&id, session);
         return Err(e);

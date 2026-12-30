@@ -34,14 +34,18 @@ export const formatValue = (r: Pick<HealthReading, 'value' | 'value2'>) =>
 
 /** Ghi chú về nơi lấy số đo; số nhập tay thì không cần ghi. */
 export const sourceText = (source: HealthReading['source']) =>
-  source === 'simulated'
-    ? 'Giả lập, không phải số đo thật'
-    : source === 'esp32'
-      ? 'Cảm biến ESP32, chỉ tham khảo'
-      : '';
+  ({
+    simulated: 'Giả lập, không phải số đo thật',
+    esp32: 'Cảm biến ESP32, chỉ tham khảo',
+    document: 'Chép từ giấy khám',
+    manual: '',
+  })[source];
 
 export const chipLabel = (chip: CareInfo['chips'][number]) =>
   chip.rooms ? `${chip.rooms} (${chip.chip_id})` : chip.chip_id;
+
+/** "2026-12-21" -> "21/12/2026", không đổi múi giờ. */
+export const formatDay = (day: string) => day.split('-').reverse().join('/');
 
 export const formatTime = (iso: string) =>
   new Date(iso).toLocaleString('vi-VN', {

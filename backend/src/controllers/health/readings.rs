@@ -107,24 +107,41 @@ pub async fn create(
     // Số đo cũ nhập bù thì không báo động nữa
     let is_recent = now - measured_at < Duration::hours(24);
     let reading = [(body.kind, body.value, body.value2)];
-    let saved = store(&state, id, claims.sub, &reading, note, "manual", measured_at, is_recent).await?;
+    let batch = Batch {
+        profile_id: id,
+        user_id: claims.sub,
+        readings: &reading,
+        note,
+        source: "manual",
+        document_id: None,
+        measured_at,
+        with_alerts: is_recent,
+    };
+    let saved = store(&state, batch).await?;
     notify_changed(&state, id).await;
     let (reading_id, level) = saved[0];
     Ok((StatusCode::CREATED, Json(json!({ "id": reading_id, "level": level }))).into_response())
 }
 
-/// Lưu các số của một lần đo: được cả hoặc không lưu gì. Vượt ngưỡng thì báo nếu `with_alerts`.
-#[allow(clippy::too_many_arguments)]
+/// Các số của cùng một lần đo.
+pub struct Batch<'a> {
+    pub profile_id: Uuid,
+    pub user_id: Uuid,
+    pub readings: &'a [(Kind, f64, Option<f64>)],
+    pub note: Option<String>,
+    pub source: &'a str,
+    /// Tờ giấy khám mà các số này được chép từ đó.
+    pub document_id: Option<Uuid>,
+    pub measured_at: DateTime<Utc>,
+    pub with_alerts: bool,
+}
+
+/// Lưu một lần đo: được cả hoặc không lưu gì. Vượt ngưỡng thì báo nếu `with_alerts`.
 pub async fn store(
     state: &AppState,
-    profile_id: Uuid,
-    user_id: Uuid,
-    readings: &[(Kind, f64, Option<f64>)],
-    note: Option<String>,
-    source: &str,
-    measured_at: DateTime<Utc>,
-    with_alerts: bool,
+    batch: Batch<'_>,
 ) -> Result<Vec<(Uuid, Option<Level>)>, ApiError> {
+    let Batch { profile_id, readings, with_alerts, .. } = batch;
     let ids: Vec<Uuid> = readings.iter().map(|_| Uuid::new_v4()).collect();
     let rows: Vec<Value> = readings
         .iter()
@@ -136,17 +153,18 @@ pub async fn store(
     let mut conn = state.db_pool.get().await?;
     let mut q = Query::new(
         r#"
-        INSERT INTO dbo.health_readings (id, profile_id, kind, [value], value2, note, source, measured_at, created_by)
-        SELECT id, @P1, kind, [value], value2, @P2, @P3, @P4, @P5
+        INSERT INTO dbo.health_readings (id, profile_id, kind, [value], value2, note, source, measured_at, created_by, document_id)
+        SELECT id, @P1, kind, [value], value2, @P2, @P3, @P4, @P5, @P7
         FROM OPENJSON(@P6) WITH (id UNIQUEIDENTIFIER, kind NVARCHAR(30), [value] FLOAT, value2 FLOAT)
         "#,
     );
     q.bind(profile_id);
-    q.bind(note);
-    q.bind(source);
-    q.bind(measured_at);
-    q.bind(user_id);
+    q.bind(batch.note);
+    q.bind(batch.source);
+    q.bind(batch.measured_at);
+    q.bind(batch.user_id);
     q.bind(Value::from(rows).to_string());
+    q.bind(batch.document_id);
     q.execute(&mut conn).await?;
     drop(conn);
 

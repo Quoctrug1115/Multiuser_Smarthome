@@ -44,6 +44,7 @@ Dự án gồm 4 thành phần chính:
 - **Nhắc uống thuốc**: lịch theo giờ và ngày trong tuần, ghi ai đã xác nhận, có thể bật đèn để nhắc. Quá 30 phút chưa xác nhận thì báo người được chia sẻ. Điện thoại Android vẫn nhắc khi tắt app; thông báo không ghi tên người hay tên thuốc.
 - **Theo dõi bằng cảm biến trong nhà**: tự bật cho từng người, báo khi lâu không thấy chuyển động, phòng quá nóng hoặc quá ẩm liên tục 10 phút, và báo riêng khi cảm biến mất kết nối. Cảm biến chỉ biết có người, không biết là ai.
 - **Báo cáo mang đi khám**: gom số đo, biểu đồ, các lần vượt ngưỡng và tình hình uống thuốc trong 30 ngày, 90 ngày hoặc 6 tháng. Web in ra giấy hoặc lưu PDF, mobile tạo file PDF để gửi hoặc in. Không tính số đo giả lập.
+- **Quét giấy khám (Android)**: chụp giấy sau khi đi khám, app đọc chữ ngay trên điện thoại rồi điền sẵn ngày, nơi khám, kết luận và các chỉ số để người dùng so với giấy trước khi lưu. Ảnh gốc được lưu kèm, xem lại được trên cả web. Chữ viết tay thường không đọc được nên phải tự nhập. Ngưỡng huyết áp mặc định 135/85 dành cho số đo ở nhà; ở phòng khám thường dùng mốc 140/90.
 - **Đo bằng ESP32**: chọn người, bấm "Đo bằng cảm biến", đặt ngón tay khoảng 30 giây để đo nhịp tim và SpO2 (MAX30102), kèm nhiệt độ **da** (MLX90614). Xem kết quả rồi mới lưu. Tín hiệu kém thì báo đo lại, không đưa ra số đoán. ESP32 chỉ nhận một mã ngẫu nhiên, không biết đang đo cho ai.
   - Số đo từ cảm biến **chỉ để tham khảo**, chưa hiệu chuẩn với máy y tế. Bản mô phỏng Wokwi gửi số mẫu, luôn gắn nhãn "Giả lập" và không gây cảnh báo.
 - **Nút SOS**: giữ nút trên ESP32 1,5 giây để báo cho cả nhà (trừ Khách). Web và mobile hiện cảnh báo phủ kín màn hình, kèm số liên hệ khẩn cấp và nút "Tôi đang xử lý". Đèn SOS nhấp nháy khi đang gửi, sáng liền khi máy chủ đã nhận. **SOS chỉ báo người nhà, không tự gọi 115.**
@@ -344,6 +345,7 @@ cd esp32_firmware && pio test -e native   # tính nhịp tim và SpO2 từ tín 
 | | `GET/PUT /api/v1/health/profiles/{id}/thresholds` | Ngưỡng nhắc nhở và ngưỡng khẩn |
 | | `GET/PUT /api/v1/health/profiles/{id}/viewers`, `GET /api/v1/health/members` | Ai được xem hoặc nhập giúp |
 | | `GET /api/v1/health/profiles/{id}/report` | Số liệu cho báo cáo mang đi khám (`?days=`) |
+| | `GET/POST /api/v1/health/profiles/{id}/documents`, `GET /api/v1/health/documents/{id}/image`, `DELETE /api/v1/health/documents/{id}` | Giấy khám: danh sách, lưu ảnh kèm chỉ số, xem ảnh, xóa |
 | | `GET /api/v1/health/profiles/{id}/export` | Tải toàn bộ dữ liệu của một hồ sơ |
 | | `GET/POST /api/v1/health/profiles/{id}/medications`, `PUT/DELETE /api/v1/health/medications/{id}` | Thuốc và lịch uống |
 | | `GET /api/v1/health/profiles/{id}/doses`, `POST /api/v1/health/medications/{id}/doses` | Các lần uống hôm nay; xác nhận, bỏ qua hoặc hoàn tác |

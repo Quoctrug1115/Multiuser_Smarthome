@@ -16,7 +16,7 @@ export interface HealthReading {
   /** Số dưới của huyết áp. */
   value2: number | null;
   note: string | null;
-  source: 'manual' | 'esp32' | 'simulated';
+  source: 'manual' | 'esp32' | 'simulated' | 'document';
   measured_at: string;
   /** null khi chỉ số này chưa đặt ngưỡng. */
   level: HealthLevel | null;
@@ -126,6 +126,16 @@ export interface ReportKind {
   readings: Pick<HealthReading, 'measured_at' | 'value' | 'value2' | 'source' | 'level'>[];
 }
 
+/** Một tờ giấy khám đã quét bằng app; ảnh tải riêng. */
+export interface HealthDocument {
+  id: string;
+  /** "YYYY-MM-DD" */
+  examined_on: string;
+  place: string | null;
+  conclusion: string | null;
+  readings: { kind: HealthKind; value: number; value2?: number }[];
+}
+
 /** Báo cáo để in ra mang đi khám. Không có số giả lập. */
 export interface HealthReport {
   from: string;
@@ -145,6 +155,7 @@ export interface HealthReport {
     skipped: number;
     missed: number;
   }[];
+  documents: HealthDocument[];
 }
 
 /** Một lần đo bằng cảm biến trên ESP32. Kết quả chỉ được lưu khi người dùng bấm lưu. */

@@ -461,6 +461,49 @@ check("người được chia sẻ xem được báo cáo", status == 200 and re
 check("báo cáo tóm tắt đúng", section["stats"]["max"] == 185 and section["stats"]["min"] == 120 and section["urgent"] == 1 and section["stats2"]["max"] == 121, section)
 check("báo cáo theo đúng khoảng thời gian", "spo2" in str(report["kinds"]) and "spo2" not in str(call("GET", f"{H}/{pid}/report?days=2", token=u)[1]["kinds"]))
 
+print("\n-- Sức khỏe: giấy khám")
+D = f"{H}/{pid}/documents"
+photo = b"\xff\xd8\xff\xe0" + os.urandom(1_500_000)
+last_week = (datetime.now(timezone(timedelta(hours=7))) - timedelta(days=7)).strftime("%Y-%m-%d")
+paper = {"examined_on": last_week, "place": "Bệnh viện Quận 1", "conclusion": "Tăng huyết áp độ 1", "image": base64.b64encode(photo).decode(),
+         "readings": [{"kind": "blood_pressure", "value": 145, "value2": 92}, {"kind": "weight", "value": 58.5}]}
+
+
+def raw_image(doc, token):
+    req = urllib.request.Request(f"{API}/api/v1/health/documents/{doc}/image", headers={"Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as res:
+            return res.status, res.read(), dict(res.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), {}
+
+
+alerts_before = len(call("GET", "/health/alerts", token=u)[1])
+readings_before = len(call("GET", f"{H}/{pid}/readings?days=30", token=u)[1])
+status, doc = call("POST", D, paper, w)
+check("người nhập giúp lưu được giấy khám", status == 201, doc)
+status, docs = call("GET", D, token=u)
+check("giấy khám đủ thông tin, không kèm ảnh", status == 200 and docs[0]["place"] == "Bệnh viện Quận 1" and docs[0]["examined_on"] == last_week and [r["value"] for r in docs[0]["readings"]] == [145, 58.5] and "image" not in docs[0], docs)
+status, got_photo, headers = raw_image(doc["id"], u)
+check("ảnh gốc tải về đúng từng byte", status == 200 and got_photo == photo and headers.get("content-type") == "image/jpeg" and headers.get("cache-control") == "no-store", (status, len(got_photo), headers))
+from_paper = [r for r in call("GET", f"{H}/{pid}/readings?days=30", token=u)[1] if r["source"] == "document"]
+check("số trên giấy vào sổ đúng ngày khám", len(from_paper) == 2 and all(r["measured_at"].startswith(last_week) for r in from_paper), from_paper)
+check("giấy cũ không gây báo động", len(call("GET", "/health/alerts", token=u)[1]) == alerts_before)
+leaks = [who for who, t in {"Chủ nhà": a, "Khách": v, "hộ khác": b}.items() if [call("GET", D, token=t)[0], raw_image(doc["id"], t)[0], call("POST", D, paper, t)[0], call("DELETE", f"/health/documents/{doc['id']}", token=t)[0]] != [404] * 4]
+check("người không được chia sẻ không thấy giấy khám", not leaks, leaks)
+share([{"user_id": w_id, "can_edit": False}])
+check("người chỉ xem không thêm, không xóa được", raw_image(doc["id"], w)[0] == 200 and call("POST", D, paper, w)[0] == 403 and call("DELETE", f"/health/documents/{doc['id']}", token=w)[0] == 403)
+share([{"user_id": w_id, "can_edit": True}])
+tomorrow = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%d")
+bad = [call("POST", D, {**paper, **x}, u)[0] for x in ({"examined_on": tomorrow}, {"image": base64.b64encode(b"<svg/>").decode()}, {"image": "???"}, {"readings": [{"kind": "weight", "value": 5850}]}, {"readings": paper["readings"] + [{"kind": "weight", "value": 60}]}, {"image": base64.b64encode(photo[:4] + bytes(5 * 1024 * 1024)).decode()})]
+check("giấy sai bị từ chối, không lưu dở dang", bad == [400] * 6 and len(call("GET", D, token=u)[1]) == 1, bad)
+report = call("GET", f"{H}/{pid}/report?days=30", token=u)[1]
+check("báo cáo có lần đi khám", [d["conclusion"] for d in report["documents"]] == ["Tăng huyết áp độ 1"] and call("GET", f"{H}/{pid}/report?days=2", token=u)[1]["documents"] == [], report["documents"])
+check("bản xuất có giấy khám", call("GET", f"{H}/{pid}/export", token=u)[1]["documents"][0]["place"] == "Bệnh viện Quận 1")
+status, _ = call("DELETE", f"/health/documents/{doc['id']}", token=u)
+check("xóa giấy khám xóa cả ảnh và số đo của nó", status == 204 and raw_image(doc["id"], u)[0] == 404 and len(call("GET", f"{H}/{pid}/readings?days=30", token=u)[1]) == readings_before)
+check("để lại một tờ để thử xóa cả hồ sơ", call("POST", D, paper, u)[0] == 201)
+
 print("\n-- Sức khỏe: nhắc uống thuốc")
 VN = timezone(timedelta(hours=7))
 M = f"{H}/{pid}/medications"

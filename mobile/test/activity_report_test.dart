@@ -83,6 +83,14 @@ JsonMap _report({int readings = 40}) => {
         ],
       },
   ],
+  'documents': [
+    if (readings > 0)
+      {
+        'examined_on': '2026-12-21',
+        'place': 'Bệnh viện Quận 1',
+        'conclusion': 'Tăng huyết áp độ 1.\nTái khám sau một tháng.',
+      },
+  ],
   'medications': [
     if (readings > 0)
       {

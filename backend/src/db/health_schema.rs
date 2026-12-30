@@ -4,7 +4,7 @@ use crate::SqlPool;
 
 /// Liên kết tới dbo.users không tự xóa theo: xóa tài khoản phải xóa sổ sức khỏe trước
 /// (xem user_controller::delete_user), nếu không SQL Server sẽ từ chối.
-const TABLES: [(&str, &str); 8] = [
+const TABLES: [(&str, &str); 9] = [
     (
         "health_profiles",
         r#"
@@ -119,6 +119,23 @@ const TABLES: [(&str, &str); 8] = [
         );
         "#,
     ),
+    (
+        "health_documents",
+        r#"
+        CREATE TABLE dbo.health_documents (
+            id UNIQUEIDENTIFIER PRIMARY KEY,
+            profile_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.health_profiles(id) ON DELETE CASCADE,
+            examined_on DATE NOT NULL,
+            place NVARCHAR(200) NULL,
+            conclusion NVARCHAR(2000) NULL,
+            image VARBINARY(MAX) NOT NULL,
+            image_type NVARCHAR(20) NOT NULL,
+            created_by UNIQUEIDENTIFIER NULL,
+            created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+        );
+        CREATE INDEX idx_health_documents_profile ON dbo.health_documents(profile_id, examined_on DESC);
+        "#,
+    ),
     // active_from, active_to: phút tính từ 0 giờ. *_reported: đã báo và chưa trở lại bình thường.
     (
         "health_care",
@@ -156,5 +173,11 @@ pub async fn ensure_health_schema(pool: &SqlPool) {
         if let Err(e) = conn.execute(sql, &[]).await {
             eprintln!("❌ [HEALTH] Không tạo được bảng {}: {}", name, e);
         }
+    }
+    // Không đặt khóa ngoại: SQL Server không cho hai đường xóa dây chuyền tới cùng một bảng
+    let column = "IF COL_LENGTH(N'dbo.health_readings', N'document_id') IS NULL \
+                  ALTER TABLE dbo.health_readings ADD document_id UNIQUEIDENTIFIER NULL";
+    if let Err(e) = conn.execute(column, &[]).await {
+        eprintln!("❌ [HEALTH] Không thêm được cột document_id: {}", e);
     }
 }

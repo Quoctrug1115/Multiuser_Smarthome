@@ -1,5 +1,5 @@
 import type { HealthReport, ReportKind } from '../../../types/health';
-import { SEX_LABEL, formatDays, formatNumber, formatTime, formatValue, kindInfo } from '../../../utils/health';
+import { SEX_LABEL, formatDay, formatDays, formatNumber, formatTime, formatValue, kindInfo } from '../../../utils/health';
 import './report.css';
 
 /** Nhiều hơn số này thì chỉ liệt kê các lần gần nhất, để báo cáo không dài hàng chục trang. */
@@ -9,8 +9,12 @@ const formatDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN');
 
 /** Trang giấy của báo cáo. Màu và cỡ chữ cố định để in ra giống nhau ở mọi giao diện. */
 export function ReportSheet({ report }: { report: HealthReport }) {
-  const { profile, kinds, medications } = report;
-  const sensorCount = kinds.flatMap((k) => k.readings).filter((r) => r.source === 'esp32').length;
+  const { profile, kinds, medications, documents } = report;
+  const count = (source: string) => kinds.flatMap((k) => k.readings).filter((r) => r.source === source).length;
+  const origins = [
+    count('document') > 0 && `${count('document')} số đo chép từ giấy khám`,
+    count('esp32') > 0 && `${count('esp32')} số đo từ cảm biến ESP32 chỉ có giá trị tham khảo`,
+  ].filter(Boolean);
   return (
     <article className="report" lang="vi">
       <header>
@@ -111,13 +115,37 @@ export function ReportSheet({ report }: { report: HealthReport }) {
         </section>
       )}
 
+      {documents.length > 0 && (
+        <section>
+          <h2>Các lần đi khám</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Ngày khám</th>
+                <th>Nơi khám</th>
+                <th>Kết luận trên giấy</th>
+              </tr>
+            </thead>
+            <tbody>
+              {documents.map((d) => (
+                <tr key={d.id}>
+                  <td>{formatDay(d.examined_on)}</td>
+                  <td>{d.place}</td>
+                  <td style={{ whiteSpace: 'pre-line' }}>{d.conclusion}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
       {kinds.filter((k) => k.readings.length > 1 || k.notice + k.urgent > 0).map((k) => (
         <KindReport key={k.kind} data={k} from={Date.parse(report.from)} to={Date.parse(report.to)} />
       ))}
 
       <footer>
         Số liệu do người dùng tự đo và nhập tại nhà
-        {sensorCount > 0 && `, trong đó ${sensorCount} số đo từ cảm biến ESP32 chỉ có giá trị tham khảo`}. Báo cáo chỉ
+        {origins.length > 0 && `, trong đó có ${origins.join(' và ')}`}. Báo cáo chỉ
         để theo dõi, không phải kết quả chẩn đoán.
       </footer>
     </article>
@@ -159,6 +187,7 @@ function KindReport({ data, from, to }: { data: ReportKind; from: number; to: nu
                 <td>
                   {formatValue(r)}
                   {r.source === 'esp32' && ' (cảm biến)'}
+                  {r.source === 'document' && ' (giấy khám)'}
                 </td>
                 <td>{r.level === 'urgent' ? 'Khẩn' : 'Nhắc nhở'}</td>
               </tr>

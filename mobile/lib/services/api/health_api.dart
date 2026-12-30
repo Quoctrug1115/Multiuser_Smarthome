@@ -92,6 +92,22 @@ extension HealthApi on ApiService {
     {'due_at': dose['due_at'], 'status': status},
   );
 
+  /// Các lần đi khám, mới nhất trước, không kèm ảnh.
+  Future<JsonList> getHealthDocuments(String profileId) async =>
+      _maps(await _health('GET', '/profiles/$profileId/documents'));
+
+  Future<void> addHealthDocument(String profileId, JsonMap document) =>
+      _health('POST', '/profiles/$profileId/documents', document);
+
+  Future<Uint8List> getHealthDocumentImage(String id) async {
+    final res = await _send('GET', '/health/documents/$id/image');
+    if (res.statusCode != 200) _parseResponse(res);
+    return res.bodyBytes;
+  }
+
+  Future<void> deleteHealthDocument(String id) =>
+      _health('DELETE', '/documents/$id');
+
   /// Cài đặt và số liệu của cảm biến trong nhà: `settings`, `latest`, `chips`.
   Future<JsonMap> getCare(String profileId) async =>
       JsonMap.from(await _health('GET', '/profiles/$profileId/care') as Map);

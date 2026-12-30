@@ -29,6 +29,9 @@ chrono = { version = "0.4", features = ["serde"] }
 jsonwebtoken = "9"
 bcrypt = "0.15"
 
+# Ảnh giấy khám sức khỏe gửi từ app
+base64 = "0.22"
+
 # Thông báo đẩy (FCM)
 reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls"] }
 

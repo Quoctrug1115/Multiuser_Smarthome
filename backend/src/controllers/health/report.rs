@@ -13,7 +13,7 @@ use tiberius::Query;
 use uuid::Uuid;
 
 use super::thresholds::{birth_date, effective, load_custom};
-use super::{require, ApiError, ApiResult};
+use super::{documents, require, ApiError, ApiResult};
 use crate::automation::vietnam_now;
 use crate::models::user::Claims;
 use crate::services::health_access::Access;
@@ -123,6 +123,9 @@ pub async fn get(
     let medications = q.query(&mut conn).await?.into_first_result().await?;
     drop(conn);
 
+    let since = from.with_timezone(&vietnam_now().timezone()).date_naive();
+    let documents = documents::load(&state.db_pool, id, Some(since)).await?;
+
     let kinds: Vec<Value> = Kind::ALL
         .into_iter()
         .filter_map(|kind| {
@@ -178,6 +181,7 @@ pub async fn get(
         },
         "kinds": kinds,
         "medications": medications,
+        "documents": documents,
     }))
     .into_response())
 }

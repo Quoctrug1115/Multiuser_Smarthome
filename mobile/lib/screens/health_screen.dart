@@ -9,6 +9,7 @@ import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
 import '../utils/health_format.dart';
 import '../widgets/health/care_section.dart';
+import '../widgets/health/documents_section.dart';
 import '../widgets/health/doses_section.dart';
 import '../widgets/health/health_alerts_section.dart';
 import '../widgets/health/health_sheet.dart';
@@ -155,7 +156,7 @@ class _HealthScreenState extends State<HealthScreen> {
         final agreed = await confirmHealthDelete(
           context,
           'Xóa hồ sơ của ${profile['full_name']}?',
-          'Toàn bộ số đo, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại '
+          'Toàn bộ số đo, giấy khám, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại '
               'được. Nếu cần giữ, hãy tải dữ liệu về trên bản web trước.',
         );
         if (agreed) {
@@ -299,6 +300,13 @@ class _HealthScreenState extends State<HealthScreen> {
                 onChanged: _load,
               ),
               const SizedBox(height: 10),
+              DocumentsSection(
+                key: ValueKey('giay-kham-${profile['id']}'),
+                profile: profile,
+                version: _version,
+                isDark: isDark,
+                onChanged: _load,
+              ),
               CareSection(
                 key: ValueKey('cam-bien-${profile['id']}'),
                 profile: profile,

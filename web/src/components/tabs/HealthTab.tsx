@@ -6,6 +6,7 @@ import { HEALTH_KINDS, SEX_LABEL, errorText, formatTime, formatValue, healthApi 
 import { Badge, Button, EmptyState, Orb, PageHeader, Panel } from '../ui';
 import { CareDialog } from './health/CareDialog';
 import { CarePanel } from './health/CarePanel';
+import { DocumentsPanel } from './health/DocumentsPanel';
 import { DosesPanel } from './health/DosesPanel';
 import { HealthAlerts } from './health/HealthAlerts';
 import { KindSection } from './health/KindSection';
@@ -85,7 +86,7 @@ export function HealthTab({
   const deleteProfile = async (p: HealthProfile) => {
     if (
       !confirm(
-        `Xóa hồ sơ sức khỏe của "${p.full_name}"?\n\nToàn bộ số đo, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại được. Hãy tải dữ liệu về trước nếu cần giữ.`
+        `Xóa hồ sơ sức khỏe của "${p.full_name}"?\n\nToàn bộ số đo, giấy khám, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại được. Hãy tải dữ liệu về trước nếu cần giữ; ảnh giấy khám phải tải riêng từng tờ.`
       )
     )
       return;
@@ -221,6 +222,12 @@ export function HealthTab({
             profile={profile}
             version={version}
             onManage={() => setDialog('medications')}
+            onChanged={onRefresh}
+          />
+          <DocumentsPanel
+            key={`documents-${profile.id}`}
+            profile={profile}
+            version={version}
             onChanged={onRefresh}
           />
           <CarePanel

@@ -70,6 +70,7 @@ class HealthKind {
 /// Ghi chú về nơi lấy số đo; số nhập tay thì không cần ghi.
 String? healthSourceText(Object? source) => switch (source) {
   'esp32' => 'Cảm biến ESP32, chỉ tham khảo',
+  'document' => 'Chép từ giấy khám',
   'simulated' => 'Giả lập, không phải số đo thật',
   _ => null,
 };

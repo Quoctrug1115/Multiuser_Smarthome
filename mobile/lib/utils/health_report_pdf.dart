@@ -39,6 +39,7 @@ Future<Uint8List> buildHealthReportPdf(Map report) async {
   );
   final kinds = (report['kinds'] as List).cast<Map>();
   final medications = (report['medications'] as List).cast<Map>();
+  final documents = (report['documents'] as List).cast<Map>();
   final from = DateTime.parse(report['from'].toString()).toLocal();
   final to = DateTime.parse(report['to'].toString()).toLocal();
 
@@ -58,6 +59,7 @@ Future<Uint8List> buildHealthReportPdf(Map report) async {
         ..._header(report['profile'] as Map, from, to),
         ..._summary(kinds),
         if (medications.isNotEmpty) ..._medications(medications),
+        if (documents.isNotEmpty) ..._documents(documents),
         for (final kind in kinds) ..._kind(kind, from, to),
         pw.SizedBox(height: 14),
         pw.Text(_closing(kinds), style: _note),
@@ -210,6 +212,22 @@ List<pw.Widget> _medications(List<Map> medications) {
   ];
 }
 
+List<pw.Widget> _documents(List<Map> documents) => [
+  _title('Các lần đi khám'),
+  _table(
+    ['Ngày khám', 'Nơi khám', 'Kết luận trên giấy'],
+    [
+      for (final d in documents)
+        [
+          formatHealthDate(DateTime.parse(d['examined_on'].toString())),
+          '${d['place'] ?? ''}',
+          '${d['conclusion'] ?? ''}',
+        ],
+    ],
+    [1, 2, 4],
+  ),
+];
+
 List<pw.Widget> _kind(Map kind, DateTime from, DateTime to) {
   final info = HealthKind.of(kind['kind']);
   final readings = (kind['readings'] as List).cast<Map>();
@@ -251,7 +269,11 @@ List<pw.Widget> _kind(Map kind, DateTime from, DateTime to) {
             [
               formatHealthTime(r['measured_at'].toString()),
               '${formatHealthReading(r)}'
-                  '${r['source'] == 'esp32' ? ' (cảm biến)' : ''}',
+                  '${switch (r['source']) {
+                    'esp32' => ' (cảm biến)',
+                    'document' => ' (giấy khám)',
+                    _ => '',
+                  }}',
               r['level'] == 'urgent' ? 'Khẩn' : 'Nhắc nhở',
             ],
         ],
@@ -395,10 +417,16 @@ pw.Widget _chart(Map kind, List<Map> readings, DateTime from, DateTime to) {
 String _dayMonth(DateTime d) => '${d.day}/${d.month}';
 
 String _closing(List<Map> kinds) {
-  final sensors = [
-    for (final kind in kinds) ...(kind['readings'] as List).cast<Map>(),
-  ].where((r) => r['source'] == 'esp32').length;
+  int count(String source) =>
+      [for (final kind in kinds) ...(kind['readings'] as List).cast<Map>()]
+          .where((r) => r['source'] == source)
+          .length;
+  final parts = [
+    if (count('document') > 0) '${count('document')} số đo chép từ giấy khám',
+    if (count('esp32') > 0)
+      '${count('esp32')} số đo từ cảm biến ESP32 chỉ có giá trị tham khảo',
+  ];
   return 'Số liệu do người dùng tự đo và nhập tại nhà'
-      '${sensors > 0 ? ', trong đó $sensors số đo từ cảm biến ESP32 chỉ có giá trị tham khảo' : ''}'
+      '${parts.isEmpty ? '' : ', trong đó có ${parts.join(' và ')}'}'
       '. Báo cáo chỉ để theo dõi, không phải kết quả chẩn đoán.';
 }
