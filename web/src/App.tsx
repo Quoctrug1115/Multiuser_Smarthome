@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { Pill, TriangleAlert } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
 import { EnergyAnalyticsPanel, type EnergyPeriod } from './components/EnergyAnalyticsPanel';
 import { Sidebar } from './components/layout/Sidebar';
@@ -76,6 +76,11 @@ function SmartHomeWorkspace() {
   const refreshHealth = useCallback(() => setHealthVersion((v) => v + 1), []);
   const health = useHealthData(canUseHealth ? currentUser.id : null, healthVersion);
   const openHealthAlerts = health.alerts.filter((a) => !a.acked_at);
+
+  // Chỉ nhắc thuốc của mình và của người không có tài khoản; người khác đã tự được nhắc
+  const isDoseWaiting = !!health.profiles?.some(
+    (p) => p.waiting_doses > 0 && (p.is_mine || (!p.has_account && p.access !== 'view'))
+  );
 
   const appendLog = (msg: string) => {
     const time = new Date().toLocaleTimeString('vi-VN', { hour12: false });
@@ -293,6 +298,16 @@ function SmartHomeWorkspace() {
             </Panel>
           )}
 
+          {activeTab !== 'health' && isDoseWaiting && (
+            <Panel role="status" className="flex flex-wrap items-center gap-3 border-accent! p-4 sm:px-5">
+              <Pill size={20} className="shrink-0 text-accent" aria-hidden="true" />
+              <span className="min-w-0 flex-1 font-semibold">Đến giờ uống thuốc</span>
+              <Button variant="primary" onClick={() => setActiveTab('health')}>
+                Mở lịch thuốc
+              </Button>
+            </Panel>
+          )}
+
           {activeTab === 'overview' && (
             <OverviewTab
               houses={houses}
@@ -351,6 +366,7 @@ function SmartHomeWorkspace() {
             <HealthTab
               currentUser={currentUser}
               isOwnerOrAdmin={isOwnerOrAdmin}
+              devices={devices}
               profiles={health.profiles}
               alerts={health.alerts}
               error={health.error}

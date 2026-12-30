@@ -69,6 +69,21 @@ String formatHealthTime(String iso) {
   return '${_two(t.hour)}:${_two(t.minute)} ${formatHealthDate(t)}';
 }
 
+String formatHealthClock(String iso) {
+  final t = DateTime.parse(iso).toLocal();
+  return '${_two(t.hour)}:${_two(t.minute)}';
+}
+
+/// Thứ tự khớp với các bit trong `days` của thuốc: bit 0 là thứ Hai.
+const weekdayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+String formatWeekdays(int days) => days == 127
+    ? 'Hằng ngày'
+    : [
+        for (final (i, label) in weekdayLabels.indexed)
+          if (days & (1 << i) != 0) label,
+      ].join(', ');
+
 /// Đọc số người dùng gõ, nhận cả dấu phẩy lẫn dấu chấm.
 /// Trống trả về null, không phải số thì ném [FormatException].
 double? parseHealthNumber(String text) {

@@ -35,7 +35,11 @@ pub async fn list(claims: Claims, State(state): State<Arc<AppState>>) -> ApiResu
         SELECT p.*, x.level,
                (SELECT COUNT(*) FROM dbo.health_alerts a
                 WHERE a.profile_id = p.id AND a.acked_at IS NULL
-                  AND a.created_at > DATEADD(DAY, -30, SYSDATETIMEOFFSET())) AS open_alerts
+                  AND a.created_at > DATEADD(DAY, -30, SYSDATETIMEOFFSET())) AS open_alerts,
+               (SELECT COUNT(*) FROM dbo.medication_logs l
+                INNER JOIN dbo.medications m ON m.id = l.medication_id
+                WHERE m.profile_id = p.id AND m.is_active = 1 AND l.status = N'pending'
+                  AND l.due_at > DATEADD(HOUR, -3, SYSDATETIMEOFFSET())) AS waiting_doses
         FROM dbo.health_profiles p
         INNER JOIN access x ON x.profile_id = p.id AND x.user_id = @P1
         ORDER BY CASE WHEN p.user_id = @P1 THEN 0 ELSE 1 END, p.full_name
@@ -101,6 +105,7 @@ pub async fn list(claims: Claims, State(state): State<Arc<AppState>>) -> ApiResu
                 "has_account": account.is_some(),
                 "access": Access::from_level(r.get::<i32, _>("level")?)?.key(),
                 "open_alerts": r.get::<i32, _>("open_alerts"),
+                "waiting_doses": r.get::<i32, _>("waiting_doses"),
                 "latest": latest.remove(&id).unwrap_or_default(),
             }))
         })
@@ -287,6 +292,10 @@ pub async fn export(
                  FROM dbo.health_thresholds WHERE profile_id = p.id FOR JSON PATH) AS thresholds,
                 (SELECT kind, severity, message, created_at, acked_at FROM dbo.health_alerts
                  WHERE profile_id = p.id ORDER BY created_at FOR JSON PATH) AS alerts,
+                (SELECT m.name, m.dose, m.note, m.times, m.days, m.is_active,
+                        (SELECT l.due_at, l.status, l.marked_at FROM dbo.medication_logs l
+                         WHERE l.medication_id = m.id ORDER BY l.due_at FOR JSON PATH) AS doses
+                 FROM dbo.medications m WHERE m.profile_id = p.id FOR JSON PATH) AS medications,
                 (SELECT u.email, v.can_edit FROM dbo.health_viewers v
                  INNER JOIN dbo.users u ON u.id = v.user_id
                  WHERE v.profile_id = p.id FOR JSON PATH) AS shared_with

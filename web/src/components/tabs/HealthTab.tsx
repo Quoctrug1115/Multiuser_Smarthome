@@ -1,22 +1,33 @@
 import { useState } from 'react';
 import { Download, Pencil, Phone, Plus, SlidersHorizontal, Trash2, UserPlus, Users } from 'lucide-react';
 import type { HealthAlert, HealthKind, HealthProfile } from '../../types/health';
-import type { UserProfile } from '../../types/smarthome';
+import type { Device, UserProfile } from '../../types/smarthome';
 import { HEALTH_KINDS, errorText, formatTime, formatValue, healthApi } from '../../utils/health';
 import { Badge, Button, EmptyState, Orb, PageHeader, Panel } from '../ui';
+import { DosesPanel } from './health/DosesPanel';
 import { HealthAlerts } from './health/HealthAlerts';
 import { KindSection } from './health/KindSection';
 import { LevelBadge } from './health/LevelBadge';
+import { MedicationsDialog } from './health/MedicationsDialog';
 import { ProfileDialog } from './health/ProfileDialog';
 import { ReadingDialog } from './health/ReadingDialog';
 import { SharingDialog } from './health/SharingDialog';
 import { ThresholdsDialog } from './health/ThresholdsDialog';
 
-type OpenDialog = 'create-self' | 'create-other' | 'edit' | 'reading' | 'sharing' | 'thresholds' | null;
+type OpenDialog =
+  | 'create-self'
+  | 'create-other'
+  | 'edit'
+  | 'reading'
+  | 'medications'
+  | 'sharing'
+  | 'thresholds'
+  | null;
 
 interface HealthTabProps {
   currentUser: UserProfile;
   isOwnerOrAdmin: boolean;
+  devices: Device[];
   profiles: HealthProfile[] | null;
   alerts: HealthAlert[];
   error: string;
@@ -30,6 +41,7 @@ const SEX_LABEL = { male: 'Nam', female: 'Nữ', other: 'Khác' };
 export function HealthTab({
   currentUser,
   isOwnerOrAdmin,
+  devices,
   profiles,
   alerts,
   error,
@@ -188,6 +200,14 @@ export function HealthTab({
             </div>
           </Panel>
 
+          <DosesPanel
+            key={profile.id}
+            profile={profile}
+            version={version}
+            onManage={() => setDialog('medications')}
+            onChanged={onRefresh}
+          />
+
           <div role="group" aria-label="Chọn chỉ số" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-3">
             {HEALTH_KINDS.map((k) => {
               const latest = profile.latest[k.key];
@@ -270,6 +290,9 @@ export function HealthTab({
             onRefresh();
           }}
         />
+      )}
+      {dialog === 'medications' && profile && (
+        <MedicationsDialog profile={profile} devices={devices} onClose={close} onChanged={onRefresh} />
       )}
       {dialog === 'sharing' && profile && <SharingDialog profile={profile} onClose={close} />}
       {dialog === 'thresholds' && profile && (

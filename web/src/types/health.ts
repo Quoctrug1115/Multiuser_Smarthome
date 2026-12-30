@@ -36,6 +36,8 @@ export interface HealthProfile {
   /** view: chỉ xem, edit: nhập giúp, manage: toàn quyền. */
   access: 'view' | 'edit' | 'manage';
   open_alerts: number;
+  /** Số lần uống thuốc đã đến giờ mà chưa xác nhận. */
+  waiting_doses: number;
   latest: Partial<Record<HealthKind, HealthReading>>;
 }
 
@@ -65,4 +67,30 @@ export interface HealthThreshold {
   kind: HealthKind;
   is_custom: boolean;
   limits: HealthLimits | null;
+}
+
+export interface Medication {
+  id: string;
+  name: string;
+  dose: string | null;
+  note: string | null;
+  /** Giờ uống "HH:MM" theo giờ Việt Nam. */
+  times: string[];
+  /** Bit 0 là thứ Hai, bit 6 là Chủ nhật. */
+  days: number;
+  light_device_id: string | null;
+  is_active: boolean;
+}
+
+/** Một lần uống trong ngày. */
+export interface Dose {
+  medication_id: string;
+  name: string;
+  dose: string | null;
+  note: string | null;
+  due_at: string;
+  /** upcoming: chưa tới giờ, due: đến giờ, late: quá giờ chưa xác nhận. */
+  status: 'upcoming' | 'due' | 'late' | 'taken' | 'skipped';
+  marked_at: string | null;
+  marked_by: string | null;
 }

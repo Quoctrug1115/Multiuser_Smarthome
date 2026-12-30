@@ -37,6 +37,7 @@ Dự án gồm 4 thành phần chính:
   - Luật cảm biến chạy một lần mỗi khi điều kiện chuyển từ sai sang đúng, nên không giành quyền với người vừa tắt thiết bị bằng tay.
 - **Khách có thời hạn (`Guest`)**: mặc định chỉ được xem; chủ nhà cấp quyền điều khiển trong một số giờ và thu hồi bất cứ lúc nào.
 - **Sổ sức khỏe gia đình**: huyết áp, nhịp tim, SpO2, nhiệt độ, đường huyết, cân nặng, kèm biểu đồ 7/30/90 ngày và cảnh báo khi vượt ngưỡng.
+- **Nhắc uống thuốc**: lịch theo giờ và ngày trong tuần, ghi ai đã xác nhận, có thể bật đèn để nhắc. Quá 30 phút chưa xác nhận thì báo người được chia sẻ. Điện thoại Android vẫn nhắc khi tắt app; thông báo không ghi tên người hay tên thuốc.
   - Riêng tư mặc định: chỉ chính người đó xem được, kể cả Chủ nhà cũng không, cho tới khi người đó chia sẻ (chỉ xem hoặc nhập giúp). Khách không bao giờ xem được.
   - Hồ sơ của người không có tài khoản (ông bà, trẻ nhỏ) do Chủ nhà và Admin quản lý.
   - Chỉ để theo dõi, không chẩn đoán và không thay thế bác sĩ. Ngưỡng mặc định dành cho người từ 18 tuổi và sửa được cho từng người. Ngưỡng SpO2, nhịp tim và nhiệt độ là **giá trị tạm, cần người có chuyên môn y tế xác nhận**.
@@ -69,7 +70,7 @@ smarthome/
 │       ├── controllers/        # Auth, House, Room, Device, Automation, Energy, AI, User, Guest, health/ (sổ sức khỏe)
 │       ├── db/                 # Kết nối (pool), bổ sung bảng/cột (schema) & smarthome.sql
 │       ├── models/             # Structs & DTOs
-│       └── services/           # JWT, phiên đăng nhập, chặn dò mật khẩu, RBAC, nhật ký thiết bị, đo điện năng, health_* (quyền xem, ngưỡng, cảnh báo sức khỏe)
+│       └── services/           # JWT, phiên đăng nhập, chặn dò mật khẩu, RBAC, nhật ký thiết bị, đo điện năng, health_* (quyền xem, ngưỡng, cảnh báo sức khỏe), hẹn giờ nhắc thuốc
 ├── esp32_firmware/              # Firmware ESP32 (PlatformIO + Wokwi)
 │   ├── platformio.ini
 │   ├── diagram.json             # Sơ đồ phần cứng Wokwi (ESP32, LED, Button, DHT22, LDR, PIR)
@@ -84,7 +85,7 @@ smarthome/
 │       ├── hooks/useSmartHomeSocket.ts
 │       ├── components/          # AuthScreen, Sidebar, TopHeader, EnergyAnalyticsPanel & các tab
 │       │   └── tabs/devices/    # Các phần của tab Thiết bị: form thêm, bộ lọc, nhập Excel
-│       │   └── tabs/health/     # Các phần của tab Sức khỏe: nhập số đo, biểu đồ, chia sẻ, ngưỡng
+│       │   └── tabs/health/     # Các phần của tab Sức khỏe: nhập số đo, thuốc, biểu đồ, chia sẻ, ngưỡng
 │       └── utils/               # API helper & Excel helper
 ├── mobile/                      # Ứng dụng Flutter
 │   ├── pubspec.yaml
@@ -242,8 +243,8 @@ Mã chip và mật khẩu nằm trong `esp32_firmware/include/secrets.h` do `bac
 ### Chạy kiểm thử
 
 ```bash
-cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng sức khỏe
-cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe
+cd backend && cargo test      # điều kiện tự động hóa, lọc sự kiện WebSocket, chặn dò mật khẩu, ngưỡng sức khỏe, lịch uống thuốc
+cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách, màn Sức khỏe, lịch nhắc thuốc trên điện thoại
 ```
 
 [`backend/tests/e2e.py`](backend/tests/e2e.py) thử toàn bộ luồng (đăng nhập, quyền, MQTT, tự động hóa, quyền riêng tư của sổ sức khỏe). Script tạo dữ liệu thử, nên chỉ chạy với database và broker riêng để kiểm thử, qua các biến môi trường ghi ở đầu file.
@@ -254,7 +255,7 @@ cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách,
 
 | Nhóm | Method & Endpoint | Mô tả |
 | :--- | :--- | :--- |
-| **WebSocket** | `GET /ws?token=<JWT>` | Nhận sự kiện realtime `SENSOR_UPDATE`, `DEVICE_UPDATE`, `AI_ALERT`, `AI_SUGGESTION`, `HEALTH_ALERT`, `HEALTH_CHANGED` (hai loại sau chỉ gửi cho người được xem hồ sơ) và gửi `TOGGLE_DEVICE` |
+| **WebSocket** | `GET /ws?token=<JWT>` | Nhận sự kiện realtime `SENSOR_UPDATE`, `DEVICE_UPDATE`, `AI_ALERT`, `AI_SUGGESTION`, `HEALTH_ALERT`, `HEALTH_CHANGED`, `MEDICATION_DUE` (ba loại sau chỉ gửi cho người được xem hồ sơ) và gửi `TOGGLE_DEVICE` |
 | **Auth** | `POST /api/v1/auth/register` | Đăng ký tài khoản Chủ nhà (`Owner`) |
 | | `POST /api/v1/auth/login` | Đăng nhập và nhận JWT token |
 | | `POST /api/v1/auth/logout` | Đăng xuất, hủy phiên ở máy chủ |
@@ -280,6 +281,8 @@ cd mobile && flutter test     # lưu phiên đăng nhập, quyền của khách,
 | | `GET/PUT /api/v1/health/profiles/{id}/thresholds` | Ngưỡng nhắc nhở và ngưỡng khẩn |
 | | `GET/PUT /api/v1/health/profiles/{id}/viewers`, `GET /api/v1/health/members` | Ai được xem hoặc nhập giúp |
 | | `GET /api/v1/health/profiles/{id}/export` | Tải toàn bộ dữ liệu của một hồ sơ |
+| | `GET/POST /api/v1/health/profiles/{id}/medications`, `PUT/DELETE /api/v1/health/medications/{id}` | Thuốc và lịch uống |
+| | `GET /api/v1/health/profiles/{id}/doses`, `POST /api/v1/health/medications/{id}/doses` | Các lần uống hôm nay; xác nhận, bỏ qua hoặc hoàn tác |
 | | `GET /api/v1/health/alerts`, `POST /api/v1/health/alerts/{id}/ack` | Cảnh báo sức khỏe và xác nhận đã biết |
 | **Người dùng** | `GET/POST /api/v1/users`, `PUT/DELETE /api/v1/users/{id}` | Quản lý tài khoản phụ (`Admin`, `Member`, `Guest`) |
 | **Khách** | `GET/POST /api/v1/guests`, `POST /api/v1/guests/{id}/revoke` | Cấp và thu hồi quyền điều khiển có thời hạn |

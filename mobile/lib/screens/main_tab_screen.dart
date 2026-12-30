@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/api_service.dart';
+import '../services/medication_reminders.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
@@ -32,6 +33,8 @@ class _MainTabScreenState extends State<MainTabScreen> {
   StreamSubscription? _alertSub;
   StreamSubscription? _suggestionSub;
   StreamSubscription? _healthSub;
+  StreamSubscription? _statusSub;
+  final _reminders = MedicationReminders.instance;
 
   @override
   void initState() {
@@ -53,27 +56,67 @@ class _MainTabScreenState extends State<MainTabScreen> {
         setState(() => _unreadAlerts++);
       }
     });
-    _healthSub = ws.healthStream.listen((data) {
-      if (!mounted || data['event'] != 'HEALTH_ALERT') return;
-      if (_current == _Tab.health) return;
-      // Người khác có thể đang nhìn màn hình: không ghi tên hay số đo
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            data['severity'] == 'urgent'
-                ? 'Có cảnh báo sức khỏe khẩn'
-                : 'Có nhắc nhở sức khỏe mới',
-          ),
-          backgroundColor: AppColors.accent,
-          duration: const Duration(seconds: 10),
-          action: SnackBarAction(
-            label: 'Xem',
-            textColor: Colors.white,
-            onPressed: () => setState(() => _current = _Tab.health),
-          ),
-        ),
-      );
+    _healthSub = ws.healthStream.listen(_onHealthEvent);
+    // Lịch thuốc có thể đã đổi ở máy khác trong lúc app này đóng
+    _reminders.opened.addListener(_openHealth);
+    _reminders.sync();
+    _statusSub = ws.statusStream.listen((connected) {
+      if (connected) _reminders.sync();
     });
+  }
+
+  void _openHealth() {
+    if (mounted) setState(() => _current = _Tab.health);
+  }
+
+  // Người khác có thể đang nhìn màn hình: không ghi tên, số đo hay tên thuốc
+  Future<void> _onHealthEvent(Map<String, dynamic> data) async {
+    switch (data['event']) {
+      case 'HEALTH_CHANGED':
+        _reminders.sync();
+      case 'HEALTH_ALERT':
+        _showHealthSnack(
+          data['severity'] == 'urgent'
+              ? 'Có cảnh báo sức khỏe khẩn'
+              : 'Có nhắc nhở sức khỏe mới',
+          AppColors.accent,
+        );
+      case 'MEDICATION_DUE':
+        if (await _shouldRemind(data['profile_id'])) {
+          _showHealthSnack('Đến giờ uống thuốc', AppColors.secondary);
+        }
+    }
+  }
+
+  /// Chỉ nhắc thuốc của mình và của người không có tài khoản; người khác đã
+  /// được nhắc trên máy của họ.
+  Future<bool> _shouldRemind(Object? profileId) async {
+    try {
+      final profiles = await ApiService().getHealthProfiles();
+      return profiles.any(
+        (p) =>
+            p['id'] == profileId &&
+            (p['is_mine'] == true || p['has_account'] != true),
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _showHealthSnack(String message, Color color) {
+    if (!mounted || _current == _Tab.health) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: color,
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: 'Xem',
+          textColor: Colors.white,
+          onPressed: _openHealth,
+        ),
+      ),
+    );
   }
 
   @override
@@ -81,6 +124,8 @@ class _MainTabScreenState extends State<MainTabScreen> {
     _alertSub?.cancel();
     _suggestionSub?.cancel();
     _healthSub?.cancel();
+    _statusSub?.cancel();
+    _reminders.opened.removeListener(_openHealth);
     super.dispose();
   }
 

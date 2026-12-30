@@ -28,7 +28,7 @@ class WebSocketService extends ChangeNotifier {
   Stream get aiAlertStream => _aiAlertController.stream;
   Stream get aiSuggestionStream => _aiSuggestionController.stream;
 
-  /// Cảnh báo sức khỏe mới, hoặc có hồ sơ vừa thay đổi. Máy chủ chỉ gửi cho
+  /// Cảnh báo sức khỏe mới, đến giờ uống thuốc, hoặc hồ sơ vừa thay đổi. Máy chủ chỉ gửi cho
   /// người được xem hồ sơ đó.
   Stream<Map<String, dynamic>> get healthStream => _healthController.stream;
   Stream<bool> get statusStream => _statusController.stream;
@@ -124,7 +124,11 @@ class WebSocketService extends ChangeNotifier {
         if (sugOwner.isEmpty || myOwner.isEmpty || sugOwner == myOwner) {
           _aiSuggestionController.add(mapPayload);
         }
-      } else if (type == 'HEALTH_ALERT' || type == 'HEALTH_CHANGED') {
+      } else if (const {
+        'HEALTH_ALERT',
+        'HEALTH_CHANGED',
+        'MEDICATION_DUE',
+      }.contains(type)) {
         _healthController.add({...mapPayload, 'event': type});
       }
     } catch (e) {

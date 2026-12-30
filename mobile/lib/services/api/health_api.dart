@@ -82,4 +82,27 @@ extension HealthApi on ApiService {
 
   Future<void> acknowledgeHealthAlert(String id) =>
       _health('POST', '/alerts/$id/ack');
+
+  Future<JsonList> getMedications(String profileId) async =>
+      _maps(await _health('GET', '/profiles/$profileId/medications'));
+
+  /// Tạo mới khi [id] trống, ngược lại thì sửa.
+  Future<void> saveMedication(String profileId, JsonMap fields, {String? id}) =>
+      id == null
+      ? _health('POST', '/profiles/$profileId/medications', fields)
+      : _health('PUT', '/medications/$id', fields);
+
+  Future<void> deleteMedication(String id) =>
+      _health('DELETE', '/medications/$id');
+
+  /// Các lần uống thuốc trong hôm nay.
+  Future<JsonList> getDoses(String profileId) async =>
+      _maps(await _health('GET', '/profiles/$profileId/doses'));
+
+  /// [status]: taken, skipped, hoặc pending để hoàn tác.
+  Future<void> markDose(JsonMap dose, String status) => _health(
+    'POST',
+    '/medications/${dose['medication_id']}/doses',
+    {'due_at': dose['due_at'], 'status': status},
+  );
 }

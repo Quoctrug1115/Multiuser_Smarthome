@@ -5,5 +5,6 @@ pub mod health_access;
 pub mod health_alerts;
 pub mod health_rules;
 pub mod login_guard;
+pub mod medication;
 pub mod rbac_service;
 pub mod session;

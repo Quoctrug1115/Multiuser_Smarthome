@@ -38,6 +38,15 @@ export const formatTime = (iso: string) =>
     year: 'numeric',
   });
 
+export const formatClock = (iso: string) =>
+  new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** Thứ tự khớp với các bit trong `Medication.days`. */
+export const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+
+export const formatDays = (days: number) =>
+  days === 127 ? 'Hằng ngày' : WEEKDAYS.filter((_, i) => days & (1 << i)).join(', ');
+
 /** Đọc số người dùng gõ, nhận cả dấu phẩy lẫn dấu chấm. Trống là null, sai là NaN. */
 export function parseNumber(text: string): number | null {
   const trimmed = text.trim();

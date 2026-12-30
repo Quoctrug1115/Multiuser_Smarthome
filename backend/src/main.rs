@@ -50,6 +50,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     services::energy_meter::start(state.clone());
     ai::service::start_ai_worker(state.clone()).await;
     automation::start_scheduler(state.clone());
+    services::medication::start_scheduler(state.clone());
 
     // Lắng nghe trên cổng cấu hình (mặc định 3000)
     let port: u16 = std::env::var("PORT")

@@ -4,7 +4,7 @@ use crate::SqlPool;
 
 /// Liên kết tới dbo.users không tự xóa theo: xóa tài khoản phải xóa sổ sức khỏe trước
 /// (xem user_controller::delete_user), nếu không SQL Server sẽ từ chối.
-const TABLES: [(&str, &str); 5] = [
+const TABLES: [(&str, &str); 7] = [
     (
         "health_profiles",
         r#"
@@ -84,6 +84,39 @@ const TABLES: [(&str, &str); 5] = [
             acked_at DATETIMEOFFSET NULL
         );
         CREATE INDEX idx_health_alerts_profile ON dbo.health_alerts(profile_id, created_at DESC);
+        "#,
+    ),
+    // times: "07:00,19:00". days: bit 0 là thứ Hai, bit 6 là Chủ nhật.
+    (
+        "medications",
+        r#"
+        CREATE TABLE dbo.medications (
+            id UNIQUEIDENTIFIER PRIMARY KEY,
+            profile_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.health_profiles(id) ON DELETE CASCADE,
+            name NVARCHAR(100) NOT NULL,
+            dose NVARCHAR(100) NULL,
+            note NVARCHAR(300) NULL,
+            times NVARCHAR(60) NOT NULL,
+            days INT NOT NULL,
+            light_device_id UNIQUEIDENTIFIER NULL,
+            is_active BIT NOT NULL DEFAULT 1,
+            updated_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+        );
+        CREATE INDEX idx_medications_profile ON dbo.medications(profile_id);
+        "#,
+    ),
+    (
+        "medication_logs",
+        r#"
+        CREATE TABLE dbo.medication_logs (
+            medication_id UNIQUEIDENTIFIER NOT NULL REFERENCES dbo.medications(id) ON DELETE CASCADE,
+            due_at DATETIMEOFFSET NOT NULL,
+            status NVARCHAR(10) NOT NULL DEFAULT N'pending',
+            alerted BIT NOT NULL DEFAULT 0,
+            marked_by UNIQUEIDENTIFIER NULL,
+            marked_at DATETIMEOFFSET NULL,
+            PRIMARY KEY (medication_id, due_at)
+        );
         "#,
     ),
 ];

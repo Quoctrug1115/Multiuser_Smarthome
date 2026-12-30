@@ -19,6 +19,37 @@ Future<bool> showHealthSheet(BuildContext context, Widget sheet) async {
   return saved ?? false;
 }
 
+/// Hỏi lại trước khi xóa. Trả về true khi người dùng đồng ý.
+Future<bool> confirmHealthDelete(
+  BuildContext context,
+  String title,
+  String body,
+) async {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final agreed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Hủy'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.getDanger(isDark),
+            foregroundColor: AppColors.getOnDanger(isDark),
+          ),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Xóa'),
+        ),
+      ],
+    ),
+  );
+  return agreed ?? false;
+}
+
 /// Khung chung của các biểu mẫu sức khỏe: tiêu đề, báo lỗi, nút Đóng và Lưu.
 class HealthSheet extends StatefulWidget {
   final String title;

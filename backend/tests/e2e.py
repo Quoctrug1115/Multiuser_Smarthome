@@ -19,6 +19,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
@@ -383,6 +384,48 @@ latest = next(p for p in call("GET", H, token=u)[1] if p["id"] == pid)["latest"]
 check("số mới nhất của từng chỉ số", latest["blood_pressure"]["value"] == 185 and latest["glucose"]["level"] == "notice", latest)
 data = call("GET", f"{H}/{pid}/export", token=u)[1]
 check("xuất toàn bộ dữ liệu của mình", len(data["readings"]) >= 8 and data["shared_with"], data)
+
+print("\n-- Sức khỏe: nhắc uống thuốc")
+VN = timezone(timedelta(hours=7))
+M = f"{H}/{pid}/medications"
+now_vn = datetime.now(VN)
+soon = now_vn + timedelta(minutes=1 if now_vn.second < 50 else 2)
+later = now_vn + timedelta(hours=1)
+# Sau 23 giờ thì "một tiếng nữa" sang ngày khác: dùng luôn giờ sắp tới
+later = later if later.date() == now_vn.date() else soon
+body = {"name": "Amlodipine", "dose": "1 viên 5 mg", "times": [later.strftime("%H:%M")], "days": 127}
+status, med = call("POST", M, body, u)
+check("thêm thuốc", status == 201, med)
+mid = med["id"]
+doses = lambda token=u: call("GET", f"{H}/{pid}/doses", token=token)[1]
+check("lần uống hôm nay", [d["status"] for d in doses()] == ["upcoming"], doses())
+share([{"user_id": w_id, "can_edit": False}])
+check("người chỉ xem thấy lịch thuốc", len(doses(w)) == 1)
+mark = lambda st, due, token=u, m=mid: call("POST", f"/health/medications/{m}/doses", {"due_at": due, "status": st}, token)
+dose_at = doses()[0]["due_at"]
+leaks = [who for who, t in {"Chủ nhà": a, "Khách": v, "hộ khác": b}.items() if [call("GET", M, token=t)[0], call("GET", f"{H}/{pid}/doses", token=t)[0], call("POST", M, body, t)[0], call("PUT", f"/health/medications/{mid}", body, t)[0], call("DELETE", f"/health/medications/{mid}", token=t)[0], mark("taken", dose_at, t)[0]] != [404] * 6]
+check("người không được chia sẻ không thấy, không sửa được", not leaks, leaks)
+check("người chỉ xem không xác nhận hộ được", mark("taken", dose_at, w)[0] == 403)
+share([{"user_id": w_id, "can_edit": True}])
+check("người nhập giúp xác nhận hộ được", mark("taken", dose_at, w)[0] == 204 and doses()[0]["status"] == "taken" and doses()[0]["marked_by"] == "con")
+check("không xác nhận hai lần", mark("taken", dose_at)[0] == 409)
+check("hoàn tác", mark("pending", dose_at)[0] == 204 and doses()[0]["status"] == "upcoming")
+check("giờ không có trong lịch bị từ chối", mark("taken", (datetime.now(timezone.utc) + timedelta(minutes=7, seconds=13)).isoformat())[0] == 400)
+bad = [call("POST", M, {**body, **x}, u)[0] for x in ({"times": []}, {"times": ["25:00"]}, {"days": 0}, {"name": " "}, {"light_device_id": str(uuid.uuid4())}, {"light_device_id": a_dev["fan"]})]
+check("lịch sai bị từ chối, và chỉ nhắc được bằng đèn", bad == [400] * 6, bad)
+is_on = lambda name: next(d["is_on"] for d in call("GET", "/devices", token=a)[1] if d["id"] == a_dev[name])
+call("POST", f"/devices/{a_dev['light']}/control", {"is_on": False}, a)
+check("tắt đèn trước khi thử nhắc", wait_for(lambda: not is_on("light")))
+due_seen = {who: len([e for e in ws.events if e["type"] == "MEDICATION_DUE"]) for who, ws in sockets.items()}
+status, med2 = call("POST", M, {**body, "name": "Vitamin D", "times": [soon.strftime("%H:%M")], "light_device_id": a_dev["light"]}, u)
+got = lambda who: len([e for e in sockets[who].events if e["type"] == "MEDICATION_DUE"]) > due_seen[who]
+check("tới giờ thì báo người uống và người nhập giúp", wait_for(lambda: got("me") and got("con"), 130))
+check("đèn nhắc tự bật", wait_for(lambda: is_on("light")))
+check("người khác không nhận báo giờ thuốc", not any(got(who) for who in ("Chủ nhà", "Khách", "hộ khác")))
+check("lời báo không có tên thuốc", "Vitamin" not in str([e for e in sockets["me"].events if e["type"] == "MEDICATION_DUE"]))
+check("lần uống đang chờ xác nhận", next(p for p in call("GET", H, token=u)[1] if p["id"] == pid)["waiting_doses"] == 1 and any(d["status"] == "due" for d in doses()))
+check("ngừng thuốc thì hết nhắc", call("PUT", f"/health/medications/{med2['id']}", {**body, "name": "Vitamin D", "times": [soon.strftime("%H:%M")], "is_active": False}, u)[0] == 200 and all(d["name"] != "Vitamin D" for d in doses()))
+check("xóa thuốc", call("DELETE", f"/health/medications/{med2['id']}", token=u)[0] == 204 and len(call("GET", M, token=u)[1]) == 1)
 
 print("\n-- Sức khỏe: hồ sơ không có tài khoản")
 kid = {"full_name": "Bé Na", "birth_date": f"{datetime.now().year - 6}-01-01"}

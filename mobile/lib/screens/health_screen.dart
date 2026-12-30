@@ -8,6 +8,7 @@ import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
 import '../utils/health_format.dart';
+import '../widgets/health/doses_section.dart';
 import '../widgets/health/health_alerts_section.dart';
 import '../widgets/health/health_sheet.dart';
 import '../widgets/health/kind_grid.dart';
@@ -114,32 +115,6 @@ class _HealthScreenState extends State<HealthScreen> {
     if (await showHealthSheet(context, sheet)) await _load();
   }
 
-  Future<bool> _confirm(String title, String body) async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final agreed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Hủy'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.getDanger(isDark),
-              foregroundColor: AppColors.getOnDanger(isDark),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Xóa'),
-          ),
-        ],
-      ),
-    );
-    return agreed ?? false;
-  }
-
   void _openProfileForm({JsonMap? profile, bool forSelf = false}) => _open(
     ProfileSheet(
       profile: profile,
@@ -165,9 +140,10 @@ class _HealthScreenState extends State<HealthScreen> {
       case ProfileAction.edit:
         _openProfileForm(profile: profile);
       case ProfileAction.delete:
-        final agreed = await _confirm(
+        final agreed = await confirmHealthDelete(
+          context,
           'Xóa hồ sơ của ${profile['full_name']}?',
-          'Toàn bộ số đo, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại '
+          'Toàn bộ số đo, thuốc, ngưỡng và cảnh báo sẽ mất vĩnh viễn, không lấy lại '
               'được. Nếu cần giữ, hãy tải dữ liệu về trên bản web trước.',
         );
         if (agreed) {
@@ -177,7 +153,8 @@ class _HealthScreenState extends State<HealthScreen> {
   }
 
   Future<void> _deleteReading(JsonMap r) async {
-    final agreed = await _confirm(
+    final agreed = await confirmHealthDelete(
+      context,
       'Xóa số đo này?',
       '${formatHealthReading(r)} lúc '
           '${formatHealthTime(r['measured_at'].toString())}',
@@ -294,6 +271,16 @@ class _HealthScreenState extends State<HealthScreen> {
                 profile: profile,
                 isDark: isDark,
                 onAction: (action) => _onAction(profile, action),
+              ),
+              const SizedBox(height: 10),
+              DosesSection(
+                key: ValueKey('thuoc-${profile['id']}'),
+                profile: profile,
+                version: _version,
+                isDark: isDark,
+                onMark: (dose, status) =>
+                    _run(() => _api.markDose(dose, status)),
+                onChanged: _load,
               ),
               const SizedBox(height: 10),
               KindGrid(

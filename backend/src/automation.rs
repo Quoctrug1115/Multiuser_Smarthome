@@ -409,21 +409,49 @@ async fn load_targets(state: &AppState, owner_id: Uuid) -> Vec<Target> {
         .collect()
 }
 
-/// Chỉ gửi lệnh tới /control. Trạng thái trong DB và trên giao diện đổi khi ESP32 phản hồi /state.
 async fn send_command(state: &AppState, rule: &Rule, target: &Target, reason: &str, log: bool) {
-    let command = if rule.want_on { "ON" } else { "OFF" };
+    publish_command(state, &rule.name, rule.want_on, target, reason, log).await;
+}
+
+/// Đèn này có thuộc hộ này không.
+pub async fn is_light_of(state: &AppState, owner_id: Uuid, device_id: Uuid) -> bool {
+    load_targets(state, owner_id)
+        .await
+        .iter()
+        .any(|t| t.id == device_id && t.device_type.to_lowercase().contains("light"))
+}
+
+/// Bật đèn để nhắc việc. Đèn đang bật sẵn hoặc mất kết nối thì bỏ qua.
+pub async fn turn_on_light(state: &AppState, owner_id: Uuid, device_id: Uuid) {
+    let targets = load_targets(state, owner_id).await;
+    if let Some(light) = targets.iter().find(|t| t.id == device_id && t.is_online && !t.is_on) {
+        // Nhật ký thiết bị cả nhà đều xem được, nên không ghi là nhắc uống thuốc
+        publish_command(state, "Nhắc việc bằng đèn", true, light, "tới giờ", true).await;
+    }
+}
+
+/// Chỉ gửi lệnh tới /control. Trạng thái trong DB và trên giao diện đổi khi ESP32 phản hồi /state.
+async fn publish_command(
+    state: &AppState,
+    name: &str,
+    want_on: bool,
+    target: &Target,
+    reason: &str,
+    log: bool,
+) {
+    let command = if want_on { "ON" } else { "OFF" };
     let topic = format!("{}/control", target.mqtt_topic.trim().trim_end_matches('/'));
     if let Err(e) = state
         .mqtt_client
         .publish(&topic, QoS::AtLeastOnce, false, command.as_bytes())
         .await
     {
-        eprintln!("❌ [AUTOMATION] '{}' gửi lệnh lỗi: {}", rule.name, e);
+        eprintln!("❌ [AUTOMATION] '{}' gửi lệnh lỗi: {}", name, e);
         return;
     }
-    println!("⚡ [AUTOMATION] '{}' ({}) -> {} = {}", rule.name, reason, topic, command);
+    println!("⚡ [AUTOMATION] '{}' ({}) -> {} = {}", name, reason, topic, command);
     if log {
-        let data = json!({ "action": command, "rule": rule.name, "reason": reason });
+        let data = json!({ "action": command, "rule": name, "reason": reason });
         log_device_event(&state.db_pool, target.id, AUTOMATION, data, None).await;
     }
 }
@@ -485,7 +513,7 @@ pub async fn on_telemetry(state: &AppState, owners: &[Uuid], reading: SensorRead
     phases.extend(seen);
 }
 
-fn vietnam_offset() -> FixedOffset {
+pub fn vietnam_offset() -> FixedOffset {
     FixedOffset::east_opt(7 * 3600).expect("múi giờ hợp lệ")
 }
 

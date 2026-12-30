@@ -87,6 +87,30 @@ class _Server {
           'limits': {'notice_high': 135.0, 'notice_high2': 85.0},
         },
       ]),
+      '/profiles/p1/doses' => send([
+        {
+          'medication_id': 'm1',
+          'name': 'Amlodipine',
+          'dose': '1 viên',
+          'note': null,
+          'due_at': '2026-12-30T00:00:00Z',
+          'status': 'due',
+          'marked_at': null,
+          'marked_by': null,
+        },
+      ]),
+      '/profiles/p1/medications' => send([
+        {
+          'id': 'm1',
+          'name': 'Amlodipine',
+          'dose': '1 viên',
+          'note': null,
+          'times': ['07:00', '19:00'],
+          'days': 21,
+          'light_device_id': null,
+          'is_active': true,
+        },
+      ]),
       _ => send({'error': 'không có'}, 404),
     };
   }
@@ -190,6 +214,52 @@ void main() {
       await tester.pumpAndSettle();
       expect(server.writes, isEmpty);
     });
+  });
+
+  testWidgets('xác nhận đã uống gửi đúng lần uống', (tester) async {
+    final server = _Server(access: 'edit');
+    await open(tester, server, () async {
+      expect(find.text('Đến giờ uống'), findsOneWidget);
+      await tester.tap(find.text('Đã uống'));
+      await tester.pumpAndSettle();
+      final (method, path, body) = server.writes.single;
+      expect((method, path), ('POST', '/medications/m1/doses'));
+      expect(body, {'due_at': '2026-12-30T00:00:00Z', 'status': 'taken'});
+    });
+  });
+
+  testWidgets('người chỉ được xem không xác nhận hay sửa thuốc được', (
+    tester,
+  ) async {
+    await open(tester, _Server(access: 'view'), () async {
+      expect(find.textContaining('Amlodipine'), findsOneWidget);
+      expect(find.text('Đã uống'), findsNothing);
+      await tester.tap(find.text('Xem lịch thuốc'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('T2, T4, T6'), findsOneWidget);
+      expect(find.text('Thêm thuốc'), findsNothing);
+      expect(find.byTooltip('Sửa Amlodipine'), findsNothing);
+    });
+  });
+
+  testWidgets('sửa thuốc giữ nguyên phần không đổi', (tester) async {
+    final server = _Server(access: 'edit');
+    await open(tester, server, () async {
+      await tester.tap(find.text('Quản lý thuốc'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Sửa Amlodipine'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilterChip, 'CN'));
+      await tester.tap(find.byTooltip('Bỏ giờ 19:00'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu thuốc'));
+      await tester.pumpAndSettle();
+      final (method, path, body) = server.writes.single;
+      expect((method, path), ('PUT', '/medications/m1'));
+      expect(body['name'], 'Amlodipine');
+      expect(body['times'], ['07:00']);
+      expect(body['days'], 21 + 64);
+    }, size: const Size(320, 2800));
   });
 
   testWidgets('màn hình hẹp 320 không bị tràn', (tester) async {

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../services/api_service.dart';
+import '../services/medication_reminders.dart';
 import '../services/websocket_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_provider.dart';
@@ -392,6 +393,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               onPressed: () {
                 wsService.disconnect();
+                MedicationReminders.instance.clear();
                 apiService.signOut();
                 Navigator.pushNamedAndRemoveUntil(
                   context,

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Biểu tượng này chỉ được gọi từ Dart, bản phát hành sẽ tưởng là thừa và bỏ đi -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_medication" />

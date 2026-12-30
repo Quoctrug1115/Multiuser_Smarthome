@@ -1,6 +1,7 @@
 //! API theo dõi sức khỏe: /api/v1/health/...
 
 pub mod alerts;
+pub mod medications;
 pub mod profiles;
 pub mod readings;
 pub mod sharing;
@@ -30,6 +31,10 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/profiles/{id}/thresholds", get(thresholds::list).put(thresholds::save))
         .route("/profiles/{id}/readings", get(readings::list).post(readings::create))
         .route("/readings/{id}", delete(readings::remove))
+        .route("/profiles/{id}/medications", get(medications::list).post(medications::create))
+        .route("/profiles/{id}/doses", get(medications::today))
+        .route("/medications/{id}", put(medications::update).delete(medications::remove))
+        .route("/medications/{id}/doses", post(medications::mark))
         .route("/alerts", get(alerts::list))
         .route("/alerts/{id}/ack", post(alerts::acknowledge))
 }

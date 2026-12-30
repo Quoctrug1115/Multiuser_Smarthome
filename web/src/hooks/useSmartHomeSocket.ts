@@ -136,9 +136,10 @@ export function useSmartHomeSocket({
                 setAiAlerts((prev) => [msg.data, ...prev].slice(0, 30));
                 appendLog(`AI ALERT: ${msg.data.message}`);
               }
-            } else if (msg.type === 'HEALTH_ALERT' || msg.type === 'HEALTH_CHANGED') {
+            } else if (['HEALTH_ALERT', 'HEALTH_CHANGED', 'MEDICATION_DUE'].includes(msg.type)) {
               onHealthChange();
               // Nhật ký hiện ở Tổng quan, có thể đang mở trên tivi: không ghi tên hay số đo
+              if (msg.type === 'MEDICATION_DUE') appendLog('Đến giờ uống thuốc.');
               if (msg.type === 'HEALTH_ALERT') appendLog('Có cảnh báo sức khỏe mới.');
             }
           } catch {
